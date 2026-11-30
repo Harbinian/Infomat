@@ -13,7 +13,7 @@ import { handoffRequestUnresolved } from './dataMapHandoffRequest.js';
 import './handoff-upgrade-publication.css';
 
 const base = '/api/data-map-handoffs';
-const kindLabels = { object: '对象', field: '字段', data_element: '数据项定义', context: '数据使用范围', rule: '生命周期规则', authority: '数据来源认定' };
+const kindLabels = { object: '对象', field: '字段', data_element: '数据项定义', context: '数据使用范围', rule: '数据生存周期规则', authority: '数据来源认定' };
 const scopeLabel = value => value === 'current' ? '现行范围' : value === 'historical' ? '历史范围' : '适用范围尚未明确';
 function Report({report,publication}) {
   if(!report)return null;

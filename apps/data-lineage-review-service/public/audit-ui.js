@@ -30,14 +30,18 @@ export function bindAuditViews({ request }) {
     try {
       const info = await request('/api/fields/' + encodeURIComponent(field.id) + '/name-reference');
       if (ticket !== nameTicket) return;
-      byId('name-reference-status').textContent = info.labelStatus === 'needs_verification' ?
+      const offline = info.labelStatus === 'offline_label_candidate';
+      const json = info.labelStatus === 'json_declared_name';
+      byId('name-reference-status').textContent = json ? 'JSON原文声明 · 业务属性待核对' : offline ? '原表标签候选 · ' + info.labelSource : info.labelStatus === 'needs_verification' ?
         '含义待核实 · ' + info.labelSource : '名称依据 · ' + info.labelSource;
-      byId('name-reference-status').classList.toggle('name-pending', info.labelStatus === 'needs_verification');
+      byId('name-reference-status').classList.toggle('name-pending', json || offline || info.labelStatus === 'needs_verification');
+      if (offline) byId('name-reference-technical').textContent = info.sourceFile + ' ／ ' + info.sourceLocation + ' ／ SHA-256 ' + info.sourceSha256;
+      if (json) byId('name-reference-technical').textContent = info.sourceFile + ' #' + info.sourcePointer + ' ／ SHA-256 ' + info.sourceSha256;
       const rows = info.evidence.map(item => {
         const card = node('section', undefined, 'name-evidence-card');
         card.append(node('h3', item.caption || '待补中文定义'),
-          node('p', dictionaryNames[item.dictionary] || '数据库字段来源元数据', 'muted'));
-        if (item.context) card.append(node('p', '字典上下文：' + item.context, 'muted'));
+          node('p', json ? '流程JSON原始文件与字段位置' : offline ? '线下提交原表与位置' : dictionaryNames[item.dictionary] || '数据库字段来源元数据', 'muted'));
+        if (item.context) card.append(node('p', (json ? '原文位置：' : offline ? '提取说明：' : '字典上下文：') + item.context, 'muted'));
         if (item.section) card.append(node('p', '字段分区：' + (item.section === 'T' ? '单据主表' : '单据明细'), 'muted'));
         return card;
       });
@@ -62,7 +66,9 @@ export function bindAuditViews({ request }) {
       try {
         const audit = await request('/api/catalog-audit');
         if (audit.available === false) { status.textContent = '当前版本未加载结构核查快照。'; return; }
-        status.textContent = audit.tables.length + ' 个表/视图 · ' + audit.expectedSelectableFields + ' 个可见字段 · 字段含义待核实 ' + audit.pendingNameCount + ' 项';
+        status.textContent = audit.tables.length + ' 个表/视图 · 结构目录 ' + audit.expectedSelectableFields + ' 个字段' +
+          (audit.usage ? ' · 当前评审范围 ' + audit.usage.reviewable + ' 个 · 全表为空已排除 ' + audit.usage.excluded +
+            ' 个 · 使用情况待核查 ' + audit.usage.unknown + ' 个' : '') + ' · 范围内含义待核实 ' + audit.pendingNameCount + ' 项';
         byId('audit-rows').replaceChildren(...audit.summary.map(system => {
           const row = node('tr');
           for (const value of [system.system, system.tables, system.fields, system.addedFields, system.namesPending]) row.append(node('td', value));
@@ -72,6 +78,9 @@ export function bindAuditViews({ request }) {
         byId('audit-download').hidden = false;
         byId('audit-source').textContent = '核查快照：' + new Date(audit.snapshotAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) +
           '（北京时间）。范围为当前底册、候选、父级参考及9997已引用对象；排除 ' + audit.excludedTables.length + ' 个ES对象和 ' + audit.excludedColumns + ' 个ExcelServer列。';
+        if (audit.usage) byId('audit-source').textContent += ' 全表统计快照：' +
+          new Date(audit.usage.snapshotAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) +
+          '（北京时间）；全空字段不计入名称缺口。空表及统计失败保持待核查，已有记录保留。';
       } catch (error) { status.textContent = (error.message || '核查结果读取失败。') + ' 可关闭后重新打开重试。'; }
     },
   };

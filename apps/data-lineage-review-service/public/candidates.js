@@ -1,6 +1,6 @@
 import { describeLocation, fieldLabel, tableLabel, referenceLabel } from '/field-presentation.js';
 
-const scopeLabels = { first_batch: '首批目标', selectable: '底册内待选', missing: '待补底册', in_batch: '已纳入后续批次' };
+const scopeLabels = { first_batch: '首批目标', selectable: '底册内待选', missing: '待补底册', in_batch: '已纳入后续批次', excluded: '全表为空，仅保留追溯' };
 const evidenceLabels = { has_evidence: '已有取值、生成或计算依据', needs_verification: '待核证' };
 const canDraft = target => target.scope === 'selectable' || target.scope === 'missing';
 
@@ -41,6 +41,7 @@ export function bindCandidateBrowser({ request, openTarget, compareTarget, getFi
   let preview;
   let previewKind;
   const draft = new Set();
+  let excludedDraft = [];
   title.tabIndex = -1;
 
   function describe(target) {
@@ -111,8 +112,9 @@ export function bindCandidateBrowser({ request, openTarget, compareTarget, getFi
       list.append(empty);
     }
     result.textContent = '显示 ' + visible.length + ' / ' + data.targets.length + ' 项 · 已拟选 ' + draft.size + ' 项' +
+      (excludedDraft.length ? ' · 另保留 ' + excludedDraft.length + ' 项范围外拟选（全表为空）' : '') +
       (storageAvailable ? '' : ' · 请导出备查');
-    download.disabled = draft.size === 0;
+    download.disabled = draft.size === 0 && excludedDraft.length === 0;
     checkDraft.disabled = checking || draft.size === 0;
     importDraft.disabled = checking;
     choose.disabled = checking;
@@ -138,6 +140,8 @@ export function bindCandidateBrowser({ request, openTarget, compareTarget, getFi
         for (const target of data.targets) {
           if (Array.isArray(previous) && previous.includes(target.id)) draft.add(target.id);
         }
+        excludedDraft = (data.excludedTargets ?? []).filter(target => Array.isArray(previous) && previous.includes(target.id));
+        if (excludedDraft.length) checkMessage.textContent = '已有拟选字段全表为空，不再纳入当前批次。导出草案会保留这些项供追溯。';
       } catch {
         storageAvailable = false;
       }
@@ -174,7 +178,7 @@ export function bindCandidateBrowser({ request, openTarget, compareTarget, getFi
   });
   function rememberDraft() {
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify([...draft]));
+      sessionStorage.setItem(storageKey, JSON.stringify([...draft, ...excludedDraft.map(target => target.id)]));
     } catch {
       storageAvailable = false;
     }
@@ -183,7 +187,8 @@ export function bindCandidateBrowser({ request, openTarget, compareTarget, getFi
 
   function makeDraft() {
     return { format: 'field-review-batch-draft-v1', source: data.source, exportedAt: new Date().toISOString(),
-      targets: data.targets.filter(target => draft.has(target.id)) };
+      targets: data.targets.filter(target => draft.has(target.id)),
+      ...(excludedDraft.length ? { excludedTargets: excludedDraft } : {}) };
   }
 
   function downloadJson(payload, name) {
@@ -196,11 +201,19 @@ export function bindCandidateBrowser({ request, openTarget, compareTarget, getFi
   }
 
   function updatePlanButton() {
-    exportPlan.disabled = !preview || !batchName.value.trim() || !preview.targets.every(target => target.scope === 'selectable');
+    exportPlan.disabled = !preview || !preview.targets.length || !batchName.value.trim() || !preview.targets.every(target => target.scope === 'selectable');
   }
 
   async function validate(payload, kind) {
     if (!await load() || checking) return;
+    if (kind === 'import' && Array.isArray(payload?.targets)) {
+      const excludedIds = new Set((data.excludedTargets ?? []).map(target => target.id));
+      const moved = payload.targets.filter(target => excludedIds.has(target?.id));
+      if (moved.length && (payload.excludedTargets === undefined || Array.isArray(payload.excludedTargets))) {
+        payload = { ...payload, targets: payload.targets.filter(target => !excludedIds.has(target?.id)),
+          excludedTargets: [...(payload.excludedTargets ?? []), ...moved] };
+      }
+    }
     checking = true;
     preview = undefined;
     previewKind = undefined;
@@ -219,13 +232,13 @@ export function bindCandidateBrowser({ request, openTarget, compareTarget, getFi
       const ready = preview.targets.filter(target => target.scope === 'selectable').length;
       const missing = preview.targets.filter(target => target.scope === 'missing').length;
       previewCount.textContent = '可收集 ' + ready + ' 项 · 待补底册 ' + missing + ' 项 · 已在批次 ' +
-        (preview.targets.length - ready - missing) + ' 项';
-      previewTargets.replaceChildren(...preview.targets.map(target => {
+        (preview.targets.length - ready - missing) + ' 项' + (preview.excludedTargets?.length ? ' · 范围外保留 ' + preview.excludedTargets.length + ' 项' : '');
+      previewTargets.replaceChildren(...[...preview.targets, ...(preview.excludedTargets ?? [])].map(target => {
         const row = document.createElement('li');
         row.textContent = describe(target) + ' · ' + (target.scope === 'selectable' ? '可收集' : scopeLabels[target.scope]);
         return row;
       }));
-      merge.hidden = kind !== 'import' || !preview.targets.some(canDraft);
+      merge.hidden = kind !== 'import' || (!preview.targets.some(canDraft) && !preview.excludedTargets?.length);
       batchName.value = '';
       updatePlanButton();
       checkMessage.textContent = '';
@@ -272,11 +285,14 @@ export function bindCandidateBrowser({ request, openTarget, compareTarget, getFi
   });
   merge.addEventListener('click', () => {
     for (const target of preview.targets.filter(canDraft)) draft.add(target.id);
+    const retained = new Map(excludedDraft.map(target => [target.id, target]));
+    for (const target of preview.excludedTargets ?? []) retained.set(target.id, target);
+    excludedDraft = [...retained.values()];
     search.value = '';
     scope.value = 'draft';
     rememberDraft();
     merge.hidden = true;
-    checkMessage.textContent = '可拟选字段已并入本页草案。';
+    checkMessage.textContent = '可拟选字段已并入本页草案；范围外项仅保留追溯，不纳入批次。';
     scope.focus();
   });
   batchName.addEventListener('input', updatePlanButton);

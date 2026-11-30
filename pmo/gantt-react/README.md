@@ -19,7 +19,11 @@ npm run preview
 
 ## 本机 Docker 部署（5173）
 
-当前已开启Infomat工作空间样式，镜像为`infomat-pmo:workspace-20261112130123`，仅叠加样式和8项Canvas界面色；既有业务代码、挂载和运行参数保留。当前镜像已在本机准备，启动时使用`up -d --no-build`。下方完整重建命令用于后续已核对的源码更新，须先通过`PMO_IMAGE_TAG`设置新的镜像标签，避免覆盖本次恢复基线。
+当前5173使用`infomat-pmo:contribution-20261127-r2`，在既有PMO镜像之上接入已验收贡献积分算法，保留工作空间样式及原PMO功能。默认启动使用`up -d --no-build`；后续源码更新应使用新的`PMO_IMAGE_TAG`，保留现有镜像供回退。
+
+顶部「里程碑考核（演练）」及`/project-rewards/`打开合成数据工具，支持独立成果、计划分工、截止时点评分、实际贡献及验收、批准的事件及资格、异议、演练审批和版本化结算。奖金按已验收贡献分配，不采用均分或承接系数；调出积分保留分母，PMO取全部有效非PMO角色平均分再扣本人责任，每角色向下取整到分。健康元数据为`/project-rewards/api/deployment`，返回计算版本和规则确认状态，`formalSettlementEnabled`固定为`false`。独立演练库挂载在`artifacts/pmo/project-rewards-demo/`，不连接正式数据库或写入员工目录；演练审批不构成正式审批和真实支付。
+
+本轮增量镜像通过`Dockerfile.rewards`复用已核验的本地PMO镜像，只复制相关代码及页面，构建上下文仍采用白名单。完整`Dockerfile`同步包含奖励工具，以便后续完整构建。回退时按发布记录恢复原镜像并重建PMO容器，保留期间的数据目录；不回退或删除业务数据。
 
 容器保留 Vite 服务及交付物插件，因此读取、上传、状态写回和行动项发布仍可使用。它是原有内部开发服务的容器化运行方式，不是带登录鉴权的生产发布服务。只在受信任的内网使用，不对公网开放。
 
@@ -34,11 +38,11 @@ docker compose -f pmo/gantt-react/compose.yaml up -d --no-build
 
 默认基镜像为 `node:24-bookworm-slim`。本机无法拉取 Docker Hub 镜像时，可复用已存在且验证过的本地 Node 24 镜像：先设置 `$env:PMO_NODE_IMAGE='infomat-node:24.21.0'`，再运行构建命令。镜像必须事先存在；该名称不是公共镜像。
 
-容器名为 `infomat-pmo-5173`，监听 `0.0.0.0:5173`，使用非 root 用户、只读根文件系统和临时 Vite 缓存。Compose 将 `pmo/deliverables/`、`pmo/weekly-issues/` 及 `artifacts/pmo/deliverables/` 挂载为三个可写目录，分别保存交付物正本、周会事项文件正本和上传/历史产物；重建容器不会删除这些宿主机文件。`public/`、`信息化项目_部门主备对接人名单.md`、流程地图和 ECharts 从原路径只读挂载，重新生成任务数据或调整主备对接人后刷新页面即可。
+容器名为 `infomat-pmo-5173`，监听 `0.0.0.0:5173`，使用非 root 用户、只读根文件系统和临时 Vite 缓存。Compose将`pmo/deliverables/`、`pmo/weekly-issues/`、`artifacts/pmo/deliverables/`及`artifacts/pmo/project-rewards-demo/`挂载为四个可写目录，分别保存交付物正本、周会事项文件正本、上传/历史产物及合成考核演练；重建容器不会删除这些宿主机文件。`public/`、`信息化项目_部门主备对接人名单.md`、流程地图和ECharts从原路径只读挂载，重新生成任务数据或调整主备对接人后刷新页面即可。
 
 名册是发布行动项的责任部门来源。它缺失时责任部门下拉会为空（插件启动日志会显式告警），因此修改该文件后无需重建镜像，重启容器或让挂载生效即可。
 
-构建上下文采用白名单，不包含 `.env`、其他应用或交付物正本。更新前应备份上述三个可写目录；回退软件不会自动回退期间发生的数据修改。dev/容器中的周会事项写入 `pmo/weekly-issues/ledger.json`；静态构建或插件不可用时降级为浏览器 `localStorage`，页面标明模式。浏览器数据按访问来源隔离，不能替代文件正本备份。
+构建上下文采用白名单，不包含`.env`、无关应用或交付物正本。更新前应备份上述四个可写目录；回退软件不会自动回退期间发生的数据修改。dev/容器中的周会事项写入`pmo/weekly-issues/ledger.json`；静态构建或插件不可用时降级为浏览器`localStorage`，页面标明模式。浏览器数据按访问来源隔离，不能替代文件正本备份。
 
 `scripts/smoke-docker.mjs` 只读检查首页、前端模块、任务及清单文件摘要、流程地图、ECharts、交付物列表和详情，不写入业务数据。候选容器的写回测试必须使用隔离交付物目录。
 

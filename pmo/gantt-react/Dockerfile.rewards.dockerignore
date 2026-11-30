@@ -1,0 +1,7 @@
+**
+!**/
+!pmo/gantt-react/src/App.jsx
+!pmo/gantt-react/vite.config.js
+!pmo/gantt-react/plugins/pmoProjectRewardsPlugin.js
+!apps/project-rewards-service/*.mjs
+!apps/project-rewards-service/public/**

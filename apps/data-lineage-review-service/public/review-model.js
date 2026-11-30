@@ -1,4 +1,4 @@
-export const actions = { create: 'C 新建', read: 'R 查询', update: 'U 更新', retire: 'D 删除或停用' };
+export const actions = { create: 'C 创建', read: 'R 读取', update: 'U 更新', retire: 'D 删除或停用' };
 export const roles = { R: 'R 执行', A: 'A 最终负责', C: 'C 征询', I: 'I 知会' };
 export const lineageInputs = { writeRule: '写入或取值时点', changeRule: '上游变更后的处理' };
 
@@ -15,8 +15,21 @@ export function recordState(record, references) {
   ]));
   const lineageNotes = Object.fromEntries(references.map(({ id }) => [id,
     Object.fromEntries(Object.keys(lineageInputs).map(key => [key, record?.lineageNotes?.[id]?.[key] ?? '']))]));
-  return { values, priorOptions, legacy, lineageNotes };
+  const masterData = record?.masterData === true;
+  return { values, priorOptions, legacy, lineageNotes, masterData, baseMasterData: masterData,
+    hasReview: Boolean(record?.matrix) };
 }
+
+export function matrixMatchesBase(state) {
+  return JSON.stringify(state.values) === JSON.stringify(state.base) &&
+    JSON.stringify(state.lineageNotes) === JSON.stringify(state.baseLineageNotes);
+}
+
+export function onlyMasterDataChanged(state) {
+  return state.masterData !== state.baseMasterData && state.completed === state.baseCompleted && matrixMatchesBase(state);
+}
+
+export const masterDataSavedMessage = review => review.masterData ? '已保存主数据待认定标记' : '已取消主数据待认定标记';
 
 export const noteComplete = values => Object.values(values).every(value => value.trim());
 export const notesComplete = notes => Object.values(notes).every(noteComplete);
@@ -65,14 +78,20 @@ export function mergeReview(active, latest, positions) {
       mergedNotes[id][key] = value;
     }
   }
-  return { merged, mergedNotes, lines, state };
+  const masterData = active.masterData === active.baseMasterData ? state.masterData : active.masterData;
+  return { merged, mergedNotes, masterData, lines, state };
 }
 
 export function reviewPayload(field, catalog, draft, references) {
-  return {
+  const revision = {
     catalogDigest: field.catalogDigest ?? (field.supplemental ? catalog.fieldCatalogDigest : catalog.catalogDigest),
+    expectedVersion: draft.version, submissionId: draft.submissionId, masterData: draft.masterData,
+  };
+  if (onlyMasterDataChanged(draft)) return revision;
+  return {
+    ...revision,
     positionCatalogDigest: catalog.positionCatalog.digest,
-    expectedVersion: draft.version, submissionId: draft.submissionId, selections: draft.values, completed: draft.completed,
+    selections: draft.values, completed: draft.completed,
     ...(references.length ? { lineageNotes: draft.lineageNotes } : {}),
   };
 }

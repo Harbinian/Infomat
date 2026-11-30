@@ -49,7 +49,7 @@ async function load(){
  $('checks-link').href='/order-checks'+(selected==='legacy'?'':suffix);
  $('materials-link').href='/material-checks'+(selected==='legacy'?'':suffix);
  history.replaceState(null,'','/quantity-review?batch='+encodeURIComponent(selected));
- $('selection-note').textContent=selected==='legacy'?'原独立报告保留；没有补写到历史盘点。':'从订单核对明细“开始全量盘点”，每次一起只读重查。';
+ $('selection-note').textContent=selected==='legacy'?'原独立报告保留；没有补写到历史盘点。':'从订单数据核对明细“开始全量盘点”，每次一起只读重查。';
  try{
   const response=await fetch('/api/quantity-review?batch='+encodeURIComponent(selected),{signal:controller.signal});const value=await response.json();if(current!==request)return;
   if(!response.ok)throw new Error(value.error||'读取失败');

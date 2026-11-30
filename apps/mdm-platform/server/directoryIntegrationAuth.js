@@ -35,10 +35,10 @@ function authenticateDirectoryClient(header, clients, now = Date.now()) {
   return matched;
 }
 
-function requireDirectoryClient(req, res, next) {
+function requireDirectoryClient(req, res, next, env = process.env) {
   res.set('Cache-Control', 'no-store');
   let clients;
-  try { clients = configuredClients(); }
+  try { clients = configuredClients(env); }
   catch {
     securityLog(req).write({ event: 'dependency_degraded', code: 'DIRECTORY_CLIENT_CONFIG_INVALID', status: 503 });
     return res.status(503).json({ code: 'DIRECTORY_CLIENT_CONFIG_INVALID', error: '目录接口访问配置尚未就绪' });

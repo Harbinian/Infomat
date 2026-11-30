@@ -19,14 +19,14 @@ const icons = {
 };
 const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.grid}</svg>`;
 const categories = [
-  { id: 'governance', name: '流程与治理', icon: 'flow', caption: '流程编制、治理与跨部门评审。' },
-  { id: 'data', name: '数据与血缘', icon: 'network', caption: '查阅系统关系，核对字段和血缘。' },
-  { id: 'query', name: '查询与核对', icon: 'orders', caption: '查看订单链路、单据归属与核对结果。' },
+  { id: 'governance', name: '业务流程与数据治理', icon: 'flow', caption: '编制和评审业务流程，维护主数据。' },
+  { id: 'data', name: '数据架构与数据质量', icon: 'network', caption: '查阅元数据和数据血缘，核对字段并查看有值比例。' },
+  { id: 'query', name: '业务数据查询与核对', icon: 'orders', caption: '查阅订单关联关系、单据归属和数据核对结果。' },
   { id: 'collaboration', name: '项目与参考', icon: 'gantt', caption: '跟进项目安排，查阅职能与流程参考。' },
   { id: 'engineering', name: '开发与维护', icon: 'code', caption: '定位程序结构、依赖与源码快照。' }
 ];
 let services = [];
-let activeView = 'all';
+let activeView = location.hash === '#favorites' || categories.some(category => category.id === location.hash.slice(1)) ? location.hash.slice(1) : 'all';
 let statusById = new Map();
 let preferencesAvailable = true;
 let favoriteIds = new Set();
@@ -37,8 +37,9 @@ try {
 
 const isLocalVisitor = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
 function applicationUrl(service) {
+  if (service.access === 'portal') return new URL(service.path, location.origin).href;
   const host = service.access === 'loopback' ? '127.0.0.1' :
-    service.access === 'fixed' && !isLocalVisitor ? service.host : location.hostname;
+    service.access === 'fixed' ? service.host : location.hostname;
   return `http://${host}:${service.port}${service.path}`;
 }
 function notify(message) {
@@ -51,7 +52,7 @@ function buttonForView(id, name, icon, count) {
   button.dataset.view = id;
   if (activeView === id) button.setAttribute('aria-current', 'page');
   button.innerHTML = `${svg(icon)}<span>${name}</span><span class="nav-count">${count}</span>`;
-  button.addEventListener('click', () => { activeView = id; render(); });
+  button.addEventListener('click', () => { activeView = id; history.replaceState(null, '', id === 'all' ? location.pathname + location.search : '#' + id); render(); });
   return button;
 }
 function renderNavigation() {
@@ -97,7 +98,7 @@ function cardFor(service) {
   const status = card.querySelector('.card-status');
   status.textContent = statusText(state);
   if (state) status.classList.add(state);
-  status.title = `端口 ${service.port} · 门户服务器检查结果`;
+  status.title = service.access === 'portal' ? '门户内置分析页 · 门户服务器检查结果' : `端口 ${service.port} · 门户服务器检查结果`;
   const link = card.querySelector('.app-link');
   if (service.access === 'loopback' && !isLocalVisitor) {
     link.removeAttribute('target');
@@ -106,6 +107,7 @@ function cardFor(service) {
     link.title = '请在运行 Infomat 的服务器上通过本机门户打开此应用';
   } else {
     link.href = applicationUrl(service);
+    if (service.access === 'portal') link.querySelector('span').textContent = '查看分析';
     link.title = `${service.name} · ${link.href} · 在新标签页打开`;
   }
   return card;

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>齐套性检查 · Infomat</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/material-readiness.css">
+  <script type="module" src="/material-readiness.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a href="/">Infomat <span>订单数据核对</span></a>
+    <span>用友 U8 · 333 账套</span>
+  </header>
+  <main>
+    <h1>齐套性检查</h1>
+    <p class="intro">按生产订单用料核对原材料及半成品出库，开立和已审核单据均计入净出库量。</p>
+
+    <div class="layout">
+      <form id="check-form" class="panel entry" autocomplete="off">
+        <h2>粘贴查询编号</h2>
+        <fieldset>
+          <legend>查询类型</legend>
+          <label><input type="radio" name="mode" value="part" checked> 零件编号</label>
+          <label><input type="radio" name="mode" value="order"> 生产订单号</label>
+        </fieldset>
+        <label for="codes" class="field-label">Excel 单列</label>
+        <textarea id="codes" rows="10" spellcheck="false" aria-describedby="input-hint input-limit" required></textarea>
+        <p id="input-hint" class="hint"></p>
+        <p id="input-limit" class="hint">每行一个编号，可带表头。一次最多 5,000 行，重复编号只查一次。</p>
+        <div class="entry-actions">
+          <button id="check" class="primary" type="submit">开始检查</button>
+          <button id="clear" type="button">清空</button>
+          <button id="cancel" type="button" hidden>取消检查</button>
+        </div>
+        <p id="feedback" role="status" class="feedback" hidden></p>
+        <p id="error" role="alert" class="error" hidden></p>
+      </form>
+
+      <section id="results" class="panel results" aria-labelledby="results-title">
+        <div class="results-heading">
+          <div><h2 id="results-title">检查结果</h2><p id="read-time" class="hint" hidden></p></div>
+          <div class="export-actions">
+            <button id="export-xlsx" type="button" disabled>导出 Excel</button>
+            <button id="export" type="button" disabled>导出全部 CSV</button>
+          </div>
+        </div>
+        <p id="export-error" role="alert" class="error" hidden></p>
+        <div id="result-content" hidden>
+          <div class="metrics" aria-label="按查询编号统计" id="metrics"></div>
+          <div class="toolbar">
+            <div class="views" aria-label="结果视图">
+              <button id="summary-view" type="button" aria-pressed="true">编号汇总</button>
+              <button id="material-view" type="button" aria-pressed="false">物料明细</button>
+            </div>
+            <button id="clear-scope" type="button" hidden></button>
+            <label class="filter">状态 <select id="status-filter"></select></label>
+          </div>
+          <div class="table-scroll" id="table-scroll" role="region" aria-label="检查结果表格" tabindex="0">
+            <table id="result-table">
+              <thead><tr id="table-head"></tr></thead>
+              <tbody id="table-body"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span id="page-info" role="status"></span>
+            <div><button id="previous" type="button">上一页</button><button id="next" type="button">下一页</button></div>
+          </div>
+        </div>
+        <div id="empty" class="empty"><p>等待检查</p><span>粘贴编号并点击「开始检查」。</span></div>
+      </section>
+    </div>
+    <p class="scope-note">齐套结论限当前生产明细的订单用料和对应材料出库单。净出库量已抵扣红字和退料。</p>
+  </main>
+</body>
+</html>

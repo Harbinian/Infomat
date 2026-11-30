@@ -2,6 +2,7 @@
 // it grants no general directory-editing authority and never revokes the old grant.
 const { identityInteger, sameIdentityInteger } = require('./sessionSubject');
 const { policyState, ROLE_CODE } = require('./departmentAccountability');
+const { personAuthorityReadLock } = require('./directoryAuthorityLock');
 const fail = (statusCode, code, message, details) => Object.assign(new Error(message), { statusCode, code, ...(details ? { details } : {}) });
 const exact = value => { const id = identityInteger(value); return id === null ? null : String(id); };
 const one = async (db, sql, params = []) => (await db.execute(sql, params))[0][0] || null;
@@ -18,7 +19,7 @@ async function prepareDepartmentHeadAppointment(db, personId, assignment, payloa
   // creating one; confirmation still requires the normal active-account gate.
   await one(db, 'SELECT CAST(account_id AS CHAR) account_id FROM user_accounts WHERE person_id=CAST(? AS SIGNED) FOR UPDATE', [exact(personId)]);
   const person = await one(db, `SELECT CAST(person_id AS CHAR) person_id,CAST(current_department_id AS CHAR) current_department_id,status,employment_status
-    FROM person WHERE person_id=CAST(? AS SIGNED) FOR UPDATE`, [exact(personId)]);
+    FROM person WHERE person_id=CAST(? AS SIGNED) ${personAuthorityReadLock()}`, [exact(personId)]);
   if (!person || person.status !== 'active' || person.employment_status !== 'active') throw fail(422, 'PERSON_INACTIVE', '部门负责人必须是有效在职人员');
   if (!sameIdentityInteger(person.current_department_id, assignment.scopeDepartmentId)) throw fail(422, 'ROLE_SCOPE_DEPARTMENT_MISMATCH', '部门负责人只能登记为人员所属部门的负责人');
   const department = await one(db, `SELECT CAST(id AS CHAR) id,status,CAST(final_responsible_person_id AS CHAR) final_responsible_person_id,

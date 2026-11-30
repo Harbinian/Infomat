@@ -13,8 +13,10 @@ import {ProcessCaseControls,ProcessCaseHistory,CaseSubmissionFields,emptyCaseSub
 import { printDiagram } from './presentation/chartTheme.js';
 import { DepartmentAccountability, accountabilityFailureText, accountabilitySnapshot } from './DepartmentAccountability.jsx';
 import {ProcessReviewContent} from './ProcessReviewContent.jsx';
+import {ProcessReviewWorkspace} from './ProcessReviewWorkspace.jsx';
 import './process-review-workspace.css';
 import './process-authoring-entry.css';
+import './process-review-online.css';
 import { modificationOpinion, reviewCaseLabel, reviewProgress, decisionContext } from './processReviewPresentation.js';
 import {processIssuePresentation,processChecksPresentation} from './processActionGuidance.js';
 
@@ -46,13 +48,24 @@ function loadDiagramAssets() {
   })().catch(error => { diagramAssets = null; throw error; });
   return diagramAssets;
 }
-function Diagram({ documentData, revision, authoringEnabled }) {
+function Diagram({ documentData, revision, authoringEnabled, onSelect, selectedBehavior, embedded = false, disabled = false }) {
+  const selection = useRef({onSelect, disabled, selectedBehavior}); selection.current = {onSelect, disabled, selectedBehavior};
   const [mode, setMode] = useState('process');
   const [dataRef, setDataRef] = useState(documentData.data_objects?.[0]?.data_ref || '');
   const [focus, setFocus] = useState(null);
   const [error, setError] = useState(''); const [retry, setRetry] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [graphReady, setGraphReady] = useState(0);
   const canvas = useRef(null), instance = useRef(null);
+  function focusReadingContext() {
+    const cy=instance.current?.cy;
+    if (!cy || !embedded) return;
+    const node=cy.nodes('.behavior-node').filter(value=>value.data('focusRef')===selection.current.selectedBehavior).first();
+    const locked=cy.autounselectify(); cy.autounselectify(false); cy.elements().unselect(); if(node.length)node.select(); cy.autounselectify(locked);
+    if (!node.length) { instance.current.fit(); return; }
+    const fontSize=parseFloat(node.style('font-size'))||18;
+    cy.zoom(Math.min(cy.maxZoom(),Math.max(cy.minZoom(),18/fontSize))); cy.center(node);
+  }
   useEffect(() => {
     let active = true, observer; setError(''); setFocus(null);
     loadDiagramAssets().then(() => {
@@ -61,15 +74,29 @@ function Diagram({ documentData, revision, authoringEnabled }) {
         if (typeof kind === 'object') { ref = kind.ref; kind = kind.kind; }
         const row = kind === 'behavior' ? documentData.behaviors?.find(v => v.behavior_ref === ref) : kind === 'data' ? documentData.data_objects?.find(v => v.data_ref === ref) : documentData.flow_relations?.find(v => v.relation_ref === ref);
         setFocus(row || { ref });
+        if (kind === 'behavior' && !selection.current.disabled) selection.current.onSelect?.(ref);
       };
       const options = { container: canvas.current, documentData, editable: false, onFocus };
       instance.current = mode === 'process' ? window.ProcessDiagram.mount(options) : window.DataRelationDiagram.mount({ ...options, selectedDataRef: dataRef });
-      instance.current.fit();
-      observer = new ResizeObserver(() => { instance.current?.cy.resize(); instance.current?.fit(); });
+      if (embedded) instance.current.cy.style().append([
+        {selector: '.lane-header-node, .pool-title-node', style: {'background-color':'#e6eedf','border-color':'#b1c2a5',color:'#365c43'}},
+        {selector: '.lane-body-node', style: {'background-color':'#fafbf8','border-color':'#dce3d7'}},
+        {selector: '.behavior-node.node-action', style: {'background-color':'#fff','border-color':'#7e9b75',color:'#26382e'}},
+        {selector: 'edge', style: {'line-color':'#647968','target-arrow-color':'#647968','source-arrow-color':'#647968',color:'#26382e'}},
+        {selector: '.behavior-node:selected', style: {'border-color':'#365c43','border-width':3}}
+      ]).update();
+      if (embedded) focusReadingContext(); else instance.current.fit();
+      observer = new ResizeObserver(() => { instance.current?.cy.resize(); if (embedded) focusReadingContext(); else instance.current?.fit(); });
       observer.observe(canvas.current);
+      setGraphReady(value => value + 1);
     }).catch(e => { if (active) setError(e.message); });
     return () => { active = false; observer?.disconnect(); instance.current?.destroy(); instance.current = null; };
   }, [documentData, mode, dataRef, retry]);
+  useEffect(() => {
+    const cy = instance.current?.cy;
+    if (!cy || !embedded) return;
+    focusReadingContext();
+  }, [selectedBehavior, embedded, graphReady]);
   async function download() {
     if (!instance.current || exporting) return;
     setExporting(true); setError('');
@@ -85,14 +112,14 @@ function Diagram({ documentData, revision, authoringEnabled }) {
     } catch (e) { setError(e.message); } finally { setExporting(false); }
   }
   return <section className="preview-graph"><div className="import-actions">
-    <label>图形视图<select aria-label="图形视图" value={mode} onChange={e => setMode(e.target.value)}><option value="process">流程图</option><option value="data">数据关系图</option></select></label>
+    {!embedded && <label>图形视图<select aria-label="图形视图" value={mode} onChange={e => setMode(e.target.value)}><option value="process">流程图</option><option value="data">数据关系图</option></select></label>}
     {mode === 'data' && <label>图中数据对象<select aria-label="图中数据对象" value={dataRef} onChange={e => setDataRef(e.target.value)}>{(documentData.data_objects || []).map(d => <option key={d.data_ref} value={d.data_ref}>{d.data_name}</option>)}</select></label>}
-    <button onClick={() => instance.current?.fit()}>完整视图</button><button onClick={() => instance.current?.reset()}>清晰视图</button><button disabled={exporting || mode === 'data' && !dataRef} onClick={download}>下载图形PNG</button>
+    <button onClick={() => instance.current?.fit()}>完整视图</button><button onClick={() => embedded ? focusReadingContext() : instance.current?.reset()}>清晰视图</button><button disabled={exporting || mode === 'data' && !dataRef} onClick={download}>下载图形PNG</button>
   </div>{error && <StatusPanel kind="error" title="图形加载未完成" onRetry={() => setRetry(v => v + 1)}>{userMessage(error)}</StatusPanel>}
     {mode === 'data' && !dataRef && <p>当前修订没有数据对象。</p>}
     <div className="preview-canvas" ref={canvas} aria-label="当前修订图形" />
     <p>点击节点查看原文；拖动空白处平移，滚轮缩放。{authoringEnabled?'需要修改内容时，进入本案例的编制草稿，保存并提交新修订。':'图形内容的修改仍在3001完成。'}</p>
-    {focus && <JsonDetails title="所选节点原文" value={focus} />}
+    {focus && !embedded && <JsonDetails title="所选节点原文" value={focus} />}
   </section>;
 }
 
@@ -181,7 +208,7 @@ export function ProcessPreview({ api, draft, setDraft, onNavigate }) {
   function discard() { return !draftRef.current || window.confirm('当前有未提交输入，是否明确放弃？'); }
   function selectCase(id) {
     if (busyRef.current || !discard()) return;
-    setDraft(null); setDetail(null); setHistoricalCase(null); setWork(null); setNotice(''); setShowDiagram(false); setSelected(String(id));
+    setDraft(null); setDetail(null); setHistoricalCase(null); setWork(null); setNotice(''); setShowDiagram(false); setSelectedBehavior(''); setView('review'); setSelected(String(id));
     const url = new URL(location.href); id ? url.searchParams.set('case', id) : url.searchParams.delete('case');
     history.replaceState(history.state, '', url);
   }
@@ -299,29 +326,7 @@ export function ProcessPreview({ api, draft, setDraft, onNavigate }) {
   const visibleCases = openedFromAssignment ? [detail.case, ...listedCases] : listedCases;
   const progress = reviewProgress(detail);
   const selectedDecision = decisionContext(detail,draft?.itemId);
-  return <div className="process-preview">
-    <section className="card review-case-picker">
-      <div className="import-actions"><button disabled={busy || loading} onClick={() => load()}>刷新案例与当前修订</button>{list?.allowed_actions?.includes('create_case') && <button disabled={busy || loading} onClick={() => start('create')}>新建流程预览案例</button>}</div>
-      {feature?.enabled === false && <StatusPanel title="流程预览与核对尚未开启">请联系维护人员核对启用范围。{draft && '当前输入仍保留在页面中。'}</StatusPanel>}
-      {feature?.enabled && <label>选择流程案例<select aria-label="选择流程案例" value={selected} disabled={busy || loading} onChange={e => selectCase(e.target.value)}><option value="">请选择案例</option>{visibleCases.map(c => <option key={c.id} value={c.id}>{c.process_name} · {c.historical_only?'历史记录，仅供查阅':reviewCaseLabel(c, detail, label)}</option>)}</select></label>}
-      {list && !selected && <p>当前返回{list.items?.length || 0}条（最多200条）；待本部门办理{list.my_action_count || 0}项。</p>}
-      {authoringFeature?.enabled && onNavigate && <div className="authoring-case-actions"><a href="/app/process-authoring" onClick={event=>onNavigate(event,'/app/process-authoring')}>打开流程编制与草稿</a>{selected&&detail&&<a href={'/app/process-authoring?case='+encodeURIComponent(selected)+'&case_revision='+encodeURIComponent(detail.case.current_revision_no)+'&case_hash='+encodeURIComponent(detail.case.current_content_hash)} onClick={event=>onNavigate(event,event.currentTarget.href)}>在MDM平台继续编制本案例</a>}</div>}
-      <details><summary>办理说明</summary><p>{authoringFeature?.enabled?'接收从编制草稿提交的流程材料，由有权主对接人提交、参与部门负责人核对本修订事实，再由归口部门负责人对正式材料最终确认。需要修改时可在MDM平台打开原案例续修，也可下载编制文件，经AI对话编辑后重新上传核对。保存草稿、预览核对均不表示正式发布。':'接收主对接人上传的流程编制文件，由参与部门负责人核对本修订事实，再由归口部门负责人对正式材料最终确认。需要修改时回3001修订，再向原案例上传；预览核对不表示已正式发布。'}</p></details>
-      {openedFromAssignment && <p>当前案例由责任或争议事项入口打开，已按当前身份核对查阅权限。</p>}
-      {list?.items?.length === 0 && !detail && <p>当前范围暂无案例。有权限的人员可上传文件建立案例。</p>}
-      {list?.allowed_actions?.includes('department_overview') && <button disabled={busy || loading} onClick={() => loadOverview()}>查看本部门流程全貌</button>}
-    </section>
-    {overview && <section className="card"><h2>本部门流程全貌</h2><p>按案例编号逐页查阅当前归口本部门的全部案例，包括他人上传的案例；每页20条，跨页不是同一数据库快照。选择案例后核对完整材料、待处理核对项、退回依据与交接记录。</p>
-      <div className="analysis-table-wrap"><table><thead><tr><th>流程</th><th>编制者</th><th>进度</th><th>待核对项</th><th>退回依据</th><th>查阅</th></tr></thead><tbody>{overview.items.map(c => <tr key={c.id}><td>{c.process_name}</td><td>{c.compiler_name || '编制归属未确立'}</td><td> · 预览{reviewCaseLabel(c, detail, label)}；正式{c.formal_status ? label(c.formal_status) : '尚未提升'}</td><td>{c.pending_item_count}</td><td>{c.return_reason || '暂无正式退回记录'}</td><td><button disabled={busy || loading} onClick={() => selectCase(c.id)}>查看案例{businessName(c)}</button></td></tr>)}</tbody></table></div>
-      {!overview.items.length && <p>本页暂无案例。</p>}<div className="import-actions"><button disabled={busy || !overviewTrail.length} onClick={() => loadOverview(overviewTrail.at(-1), overviewTrail.slice(0,-1))}>上一页部门流程</button><button disabled={busy || !overview.next_cursor} onClick={() => loadOverview(overview.next_cursor, [...overviewTrail, overviewCursor])}>下一页部门流程</button></div>
-    </section>}
-    {loading && <StatusPanel kind="loading" title="正在读取案例…">当前输入保留，读取完成后再办理。</StatusPanel>}
-    {error && <StatusPanel kind="error" title="操作未完成">{userMessage(error)}</StatusPanel>}
-    {notice && <StatusPanel title="保存完成">{notice}</StatusPanel>}
-    {detail && !loading && progress?.awaitingRecheck && <StatusPanel title={progress.label}>案例 {businessName(detail.case)} 的 已提交。原核对意见和历史记录仍保留，请相应部门负责人核对本次修改后记录新的意见；重新提交不表示原意见已解决或审核通过。</StatusPanel>}
-    {historicalCase&&!loading&&<ProcessCaseHistory key={historicalCase.id} api={api} caseRow={historicalCase}/>}
-    {detail&&<><nav className="review-view-nav" aria-label="案例查阅视图">{[['review','本次核对'],['diagram','流程图'],['content','流程内容'],['records','责任与历史']].map(([key,title])=><button key={key} aria-pressed={view===key} disabled={Boolean(draft)||busy||loading} onClick={()=>setView(key)}>{title}</button>)}<span>案例{businessName(detail.case)} · {detail.case.owning_department_name||'归口待分派'}</span></nav>{draft&&<p className="review-edit-notice" role="status">当前有未结束的输入，请完成或明确放弃后切换视图。</p>}</>}
-    {draft && !isGovernanceDraft(draft) && draft.kind !== 'case-control' && <section className="card preview-editor" ref={editor} tabIndex={-1}><h2>{{ create: '新建流程预览案例', revision: '上传新修订', decision: '本部门核对', owner: '分派归口部门', scope: '记录范围决定', transfer: '编制前转办', coordinate: '记录协调事项', author: '记录编制说明', issueReply: '答复关联治理问题' }[draft.kind]}</h2>
+  const editorPanel = draft && !isGovernanceDraft(draft) && draft.kind !== 'case-control' && <section className="card preview-editor" ref={editor} tabIndex={-1}><h2>{{ create: '新建流程预览案例', revision: '上传新修订', decision: '本部门核对', owner: '分派归口部门', scope: '记录范围决定', transfer: '编制前转办', coordinate: '记录协调事项', author: '记录编制说明', issueReply: '答复关联治理问题' }[draft.kind]}</h2>
       <p>输入仅保留在当前页面内存中，提交成功前不会写入核对记录。</p>
       {draft.kind==='decision'&&<div className="review-confirm-context"><p>本次核对流程：《{detail?.case.process_name||'流程名称未记录'}》。</p><h3>{selectedDecision.title}</h3><p>归口部门：{selectedDecision.origin}；参与部门：{selectedDecision.target}。</p><p>所选事项的角色或责任说明：{selectedDecision.responsibility}</p><p>请就以上事项填写本部门结论和依据。保存后，在本页对应核对项查看本部门结果；另一部门仍须由其负责人本人核对。</p></div>}
       {stale && <StatusPanel kind="error" title="来源已变化，当前输入仍保留">请复制保留意见后明确放弃本次编辑，再按最新修订重新核对。系统不会把旧意见自动应用到新修订。</StatusPanel>}
@@ -338,11 +343,39 @@ export function ProcessPreview({ api, draft, setDraft, onNavigate }) {
             : <><label>核对结果<select aria-label="核对结果" value={draft.decision} required onChange={e => update({ decision: e.target.value })}><option value="">请选择</option>{(draft.kind === 'scope' ? scopeOptions : ['confirmed', 'needs_changes', 'pending_evidence', 'disputed'].map(v => [v, label(v)])).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label><label>核对依据<textarea aria-label="核对依据" rows="4" required maxLength={4000} value={draft.basis} onChange={e => update({ basis: e.target.value })} /></label></>}
         <button type="submit" className="primary">{busy ? '正在处理…' : draft.kind === 'issueReply' ? '保存问题答复' : draft.kind === 'revision' ? draft.comparison ? '确认上传新修订' : '比较新修订影响' : '保存预览核对记录'}</button>
       </fieldset></form><button disabled={busy} onClick={() => { if (discard()) setDraft(null); }}>放弃本次编辑</button>
+    </section>;
+  return <div className="process-preview">
+    <section className="card review-case-picker">
+      <div className="import-actions"><button disabled={busy || loading} onClick={() => load()}>刷新案例与当前修订</button>{list?.allowed_actions?.includes('create_case') && <button disabled={busy || loading} onClick={() => start('create')}>新建流程预览案例</button>}</div>
+      {feature?.enabled === false && <StatusPanel title="流程预览与核对尚未开启">请联系维护人员核对启用范围。{draft && '当前输入仍保留在页面中。'}</StatusPanel>}
+      {feature?.enabled && <label>选择流程案例<select aria-label="选择流程案例" value={selected} disabled={busy || loading} onChange={e => selectCase(e.target.value)}><option value="">请选择案例</option>{visibleCases.map(c => <option key={c.id} value={c.id}>{c.process_name} · {c.historical_only?'历史记录，仅供查阅':reviewCaseLabel(c, detail, label)}</option>)}</select></label>}
+      {list && !selected && <p>当前返回{list.items?.length || 0}条（最多200条）；待本部门办理{list.my_action_count || 0}项。</p>}
+      {authoringFeature?.enabled && onNavigate && selected && detail && <a className="online-continue-route" href={'/app/process-authoring?case='+encodeURIComponent(selected)+'&case_revision='+encodeURIComponent(detail.case.current_revision_no)+'&case_hash='+encodeURIComponent(detail.case.current_content_hash)} onClick={event=>onNavigate(event,event.currentTarget.href)}>在MDM平台继续编制本案例</a>}
+      <details className="online-material-entry"><summary>材料、编制与办理说明</summary>
+      {authoringFeature?.enabled && onNavigate && <div className="authoring-case-actions"><a href="/app/process-authoring" onClick={event=>onNavigate(event,'/app/process-authoring')}>打开流程编制与草稿</a></div>}
+      <details><summary>办理说明</summary><p>{authoringFeature?.enabled?'接收从编制草稿提交的流程材料，由有权主对接人提交、参与部门负责人核对本修订事实，再由归口部门负责人对正式材料最终确认。需要修改时可在MDM平台打开原案例续修，也可下载编制文件，经AI对话编辑后重新上传核对。保存草稿、预览核对均不表示正式发布。':'接收主对接人上传的流程编制文件，由参与部门负责人核对本修订事实，再由归口部门负责人对正式材料最终确认。需要修改时回3001修订，再向原案例上传；预览核对不表示已正式发布。'}</p></details>
+      </details>
+      {openedFromAssignment && <p>当前案例由责任或争议事项入口打开，已按当前身份核对查阅权限。</p>}
+      {list?.items?.length === 0 && !detail && <p>当前范围暂无案例。有权限的人员可上传文件建立案例。</p>}
+      {list?.allowed_actions?.includes('department_overview') && <button disabled={busy || loading} onClick={() => loadOverview()}>查看本部门流程全貌</button>}
+    </section>
+    {list && !selected && feature?.enabled && !loading && !draft && <section className="card online-case-start"><span className="online-kicker">线上流程核对</span><h2>选择流程，开始本次核对</h2><p>先阅读当前修订，再按本人的办理资格核对事项。部门意见、材料确认与正式发布分别办理。</p><div className="online-case-catalog">{(list.items||[]).map(row=><button key={row.id} onClick={()=>selectCase(row.id)}><strong>{row.process_name}</strong><span>{row.owning_department_name||'归口待分派'}</span><small>{row.historical_only?'历史记录，仅供查阅':reviewCaseLabel(row,null,label)} →</small></button>)}</div>{!list.items?.length&&<p>当前范围暂无可查流程。可从上方材料入口查看本人可用的编制或上传操作。</p>}</section>}
+    {overview && <section className="card"><h2>本部门流程全貌</h2><p>按案例编号逐页查阅当前归口本部门的全部案例，包括他人上传的案例；每页20条，跨页不是同一数据库快照。选择案例后核对完整材料、待处理核对项、退回依据与交接记录。</p>
+      <div className="analysis-table-wrap"><table><thead><tr><th>流程</th><th>编制者</th><th>进度</th><th>待核对项</th><th>退回依据</th><th>查阅</th></tr></thead><tbody>{overview.items.map(c => <tr key={c.id}><td>{c.process_name}</td><td>{c.compiler_name || '编制归属未确立'}</td><td> · 预览{reviewCaseLabel(c, detail, label)}；正式{c.formal_status ? label(c.formal_status) : '尚未提升'}</td><td>{c.pending_item_count}</td><td>{c.return_reason || '暂无正式退回记录'}</td><td><button disabled={busy || loading} onClick={() => selectCase(c.id)}>查看案例{businessName(c)}</button></td></tr>)}</tbody></table></div>
+      {!overview.items.length && <p>本页暂无案例。</p>}<div className="import-actions"><button disabled={busy || !overviewTrail.length} onClick={() => loadOverview(overviewTrail.at(-1), overviewTrail.slice(0,-1))}>上一页部门流程</button><button disabled={busy || !overview.next_cursor} onClick={() => loadOverview(overview.next_cursor, [...overviewTrail, overviewCursor])}>下一页部门流程</button></div>
     </section>}
-    {detail && selected && <div hidden={view!=='review'}><ProcessCaseControls key={`${detail.case.id}:${detail.case.current_revision_no}:${detail.case.current_content_hash}`} api={api} detail={detail} refreshKey={detail} draft={draft} setDraft={setDraft} disabled={busy||loading||!feature?.enabled} onBusyChange={value=>{busyRef.current=value;setBusy(value);}} onSaved={()=>load()} onNavigate={onNavigate}/></div> }
-    {detail&&view==='review'&&detail.items?.length>0&&<section className="card">      <h3>跨部门核对项</h3><DepartmentAccountability value={detail.department_accountability} />{!detail.items?.length && <p>当前没有跨部门核对项，请同时检查范围卡口。</p>}
+    {loading && <StatusPanel kind="loading" title="正在读取案例…">当前输入保留，读取完成后再办理。</StatusPanel>}
+    {error && <StatusPanel kind="error" title="操作未完成">{userMessage(error)}</StatusPanel>}
+    {notice && <StatusPanel title="保存完成">{notice}</StatusPanel>}
+    {detail && !loading && progress?.awaitingRecheck && <StatusPanel title={progress.label}>案例 {businessName(detail.case)} 的 已提交。原核对意见和历史记录仍保留，请相应部门负责人核对本次修改后记录新的意见；重新提交不表示原意见已解决或审核通过。</StatusPanel>}
+    {historicalCase&&!loading&&<ProcessCaseHistory key={historicalCase.id} api={api} caseRow={historicalCase}/>}
+    {detail&&<><nav className="review-view-nav" aria-label="案例查阅视图">{[['review','本次核对'],['diagram','流程图'],['content','流程内容'],['records','责任与历史']].map(([key,title])=><button key={key} aria-pressed={view===key} disabled={Boolean(draft)||busy||loading} onClick={()=>setView(key)}>{title}</button>)}<span>案例{businessName(detail.case)} · {detail.case.owning_department_name||'归口待分派'}</span></nav>{draft&&<p className="review-edit-notice" role="status">当前有未结束的输入，请完成或明确放弃后切换视图。</p>}</>}
+    {detail && view==='review' && <ProcessReviewWorkspace key={detail.case.id+':'+detail.case.current_revision_no} detail={detail} progress={progress} label={label} departmentStatus={departmentStatus} selectedBehavior={selectedBehavior} onBehaviorChange={setSelectedBehavior} onDecision={item=>start('decision',item)} disabled={Boolean(draft)||busy||loading} editor={draft?.kind==='decision'?editorPanel:null} blockers={blockers} onConditions={()=>document.getElementById('online-review-conditions')?.scrollIntoView({behavior:'smooth',block:'start'})} diagram={focusRef=><Diagram documentData={detail.revision.document} revision={detail.case.current_revision_no} authoringEnabled={authoringFeature?.enabled} onSelect={setSelectedBehavior} selectedBehavior={focusRef} embedded disabled={Boolean(draft)||busy||loading}/>}/> }
+    {!(draft?.kind==='decision'&&detail&&view==='review') && editorPanel}
+    {detail && selected && <div id="online-review-conditions" hidden={view!=='review'}><ProcessCaseControls key={`${detail.case.id}:${detail.case.current_revision_no}:${detail.case.current_content_hash}`} api={api} detail={detail} refreshKey={detail} draft={draft} setDraft={setDraft} disabled={busy||loading||!feature?.enabled} onBusyChange={value=>{busyRef.current=value;setBusy(value);}} onSaved={()=>load()} onNavigate={onNavigate}/></div> }
+    {detail&&view==='review'&&detail.items?.length>0&&<details className="online-review-followup"><summary>全部核对项与负责人办理条件</summary><section className="card">      <h3>跨部门核对项</h3><DepartmentAccountability value={detail.department_accountability} />{!detail.items?.length && <p>当前没有跨部门核对项，请同时检查范围卡口。</p>}
       {(detail.items || []).map(item => <article className="preview-item" key={item.id}><h4>{item.behavior_name}</h4><p>{item.origin_department_name}：{departmentStatus(item, 'origin', detail)}；{item.target_department_name}：{departmentStatus(item, 'counterparty', detail)}；{label(item.carry_state)}</p><p>归口部门依据：{item.origin_basis || '尚未记录'}</p><p>承接部门依据：{item.counterparty_basis || '尚未记录'}</p>{detail.revision.document.behaviors?.some(behavior=>behavior.behavior_ref===item.behavior_ref)?<a href={'#source-' + item.behavior_ref} onClick={e => { e.preventDefault(); if(draft)return;setSelectedBehavior(item.behavior_ref);setView('content'); }}>查看问题所在环节与数据依据</a>:<details><summary>查看此项参与部门责任及范围依据</summary><p>本项针对{businessText(item.target_department_name,'参与部门名称未记录')}提交的责任范围，不对应单一流程环节。</p><p>责任说明：{businessText(item.item_snapshot?.participant?.responsibilities,'原事项未记录责任说明')}</p><p>参与依据：{businessText(item.item_snapshot?.participant?.basis,'原事项未记录参与依据')}</p><p>涉及环节：{item.item_snapshot?.participant?.behavior_refs?.length?item.item_snapshot.participant.behavior_refs.map(ref=>detail.revision.document.behaviors?.find(behavior=>behavior.behavior_ref===ref)?.behavior_name||'原环节名称未记录').join('、'):'完整当前流程'}</p></details>}<JsonDetails title="核对项绑定的完整事实快照" value={item.item_snapshot} />{item.allowed_actions?.includes('record_department_decision') ? <button disabled={busy || detail.department_accountability?.eligible !== true} onClick={() => start('decision', item)}>记录本部门核对结果</button> : <p>当前身份只读，须由该参与部门负责人本人核对。</p>}</article>)}
-</section>}
+</section></details>}
     {detail&&view==='review'&&blockers.some(issue=>!issue.code.startsWith('PROCESS_CASE_'))&&<section className="card"><h3>本修订还需处理的核对条件</h3><ul>{blockers.filter(issue=>!issue.code.startsWith('PROCESS_CASE_')).map((issue,index)=><li key={index}>{userMessage(issue.message)}{issue.fieldLocation&&<details><summary>查看问题所在填写项</summary><p>表单：{issue.fieldLocation.formName}；区域：{issue.fieldLocation.areaName}；填写项：{issue.fieldLocation.itemName}。</p><BusinessDetails value={issue.fieldLocation.item}/></details>}</li>)}</ul><ProcessChecks authoringEnabled={authoringFeature?.enabled} onLocate={ref=>{if(!draft){setSelectedBehavior(ref);setView('content');}}} checks={processChecksPresentation(detail.content_checks,detail.revision?.document)}/></section>}
     {detail&&view==='diagram'&&<section className="card"><h2>{detail.case.process_name}</h2><p className="muted">当前 · 原文只读</p><Diagram authoringEnabled={authoringFeature?.enabled} key={detail.case.current_content_hash} documentData={detail.revision.document} revision={detail.case.current_revision_no}/></section>}
     {detail&&view==='content'&&<ProcessReviewContent key={detail.case.current_content_hash} source={detail.revision.document} selectedBehavior={selectedBehavior} onBehaviorChange={setSelectedBehavior}/>}

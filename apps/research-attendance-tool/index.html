@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>研发工时统计</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="node_modules/exceljs/dist/exceljs.min.js"></script>
+  <script defer src="attendance.js"></script>
+  <script defer src="calendar.js"></script>
+  <script defer src="organization.js"></script>
+  <script defer src="page.js"></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <div>
+        <p class="department" id="scope-name">工程技术部</p>
+        <h1>研发工时统计</h1>
+      </div>
+      <button id="download" class="primary" type="button" disabled>下载工时核对表</button>
+    </header>
+
+    <div class="workspace">
+      <aside class="settings" aria-label="导入和日类型设置">
+        <section id="organization-panel" class="panel" hidden>
+          <h2>组织筛选</h2>
+          <p id="organization-info" role="status">正在读取组织人员服务的目录…</p>
+          <a id="directory-link" href="/" hidden>前往组织人员服务登录</a>
+          <label id="organization-control" hidden>查看范围
+            <select id="organization"></select>
+          </label>
+        </section>
+        <section class="panel">
+          <h2>导入刷脸打卡记录</h2>
+          <label class="file-label" for="input">选择 Excel 文件</label>
+          <input id="input" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          <p id="file-info" class="file-info">选择包含“刷脸记录”工作表的 .xlsx 文件。</p>
+          <p id="file-error" class="error" role="alert" hidden></p>
+        </section>
+
+        <section class="panel" aria-labelledby="calendar-heading">
+          <h2 id="calendar-heading">设置日类型</h2>
+          <p id="calendar-info">导入后按日历预设，可逐日调整。</p>
+          <div id="date-settings"></div>
+        </section>
+
+        <details class="panel rules">
+          <summary>查看工时计算规则</summary>
+          <ul>
+            <li>首次打卡向后、末次打卡向前取到最近的半小时整点。整点和半点直接使用。</li>
+            <li>工作日上午有打卡，按 08:30 起算。12:00–13:00 不计工时。</li>
+            <li>工作日原始末次打卡晚于 20:10，13:00–20:00 全计，20:00 后计至取整后的末次时间。</li>
+            <li>工作日原始末次打卡不晚于 20:10，扣除与 17:00–17:30 重叠的时间。仅下午有多条记录时，从取整后的首次打卡起算。</li>
+            <li>节假日按取整后的首次至末次打卡计算。打卡不足以确定起止时间时，标为待核对。</li>
+          </ul>
+        </details>
+      </aside>
+
+      <section class="panel preview" aria-labelledby="preview-heading">
+        <div class="preview-header">
+          <div>
+            <h2 id="preview-heading">工时预览</h2>
+            <p id="preview-period">导入考勤文件后，自动按日历计算工时。</p>
+          </div>
+          <label id="review-filter" class="filter" hidden><input id="only-review" type="checkbox"> 仅看待核对人员</label>
+        </div>
+        <div id="totals" class="totals" hidden aria-live="polite">
+          <div><span>人数</span><strong id="people-count">—</strong></div>
+          <div><span>打卡记录</span><strong id="punch-count">—</strong></div>
+          <div><span>已计算工时</span><strong id="total-hours">—</strong></div>
+          <div><span>待核对人日</span><strong id="review-count">—</strong></div>
+        </div>
+        <p id="download-note" role="status" hidden></p>
+        <details id="source-issues" class="source-issues" hidden>
+          <summary id="source-issue-count"></summary>
+          <ul id="source-issue-list"></ul>
+        </details>
+        <div id="empty" class="empty">导入后，按人员和日期查看打卡时间及工时。</div>
+        <div id="table-wrap" class="table-wrap" tabindex="0" aria-label="人员每日工时预览" hidden></div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="day-detail" aria-labelledby="detail-title">
+    <div class="detail-header">
+      <h2 id="detail-title"></h2>
+      <button id="close-detail" type="button" autofocus>关闭</button>
+    </div>
+    <p id="detail-status"></p>
+    <p id="detail-counted-time" hidden></p>
+    <h3>打卡时间（同秒去重）</h3>
+    <p id="detail-punches"></p>
+  </dialog>
+</body>
+</html>

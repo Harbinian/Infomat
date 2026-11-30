@@ -2,6 +2,18 @@
 
 人工质量审计的受控结构准备复用`manage-governance-deployment.js`，显式增加`--component quality-audit`；省略该参数仍执行原有治理准备。`--inspect`只读，`--apply`仍要求准确目标、UUID、盘点摘要、实际备份与独立恢复回执、停写证据及授权。只创建新增审计结构及标记，不开启`QUALITY_AUDIT_ENABLED`，不回填旧检查器。完整参数和恢复条件见[DOCKER.md](../DOCKER.md)，操作合同见[QUALITY_AUDIT.md](../QUALITY_AUDIT.md)。
 
+组织人员服务接管前可通过同一入口盘点源库。使用获准读取目录表、审计表和相关元数据的账号，显式传入 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD`。从应用目录执行：
+
+```text
+node scripts/manage-governance-deployment.js --component organization-directory --inspect --target <host:port/database> --server-uuid <服务器UUID> --deployment-id <本次部署UUID>
+```
+
+输出包含六张源表的结构摘要及行数、组织与人员目录的外键和关联视图、触发器，以及组织和人员发布历史及关联审计的计数。MySQL 按查询账号的权限显示元数据，验证依赖是否完整时须用获准查看相关对象的盘点账号。`applicable` 表示已读取的源表检查通过。盘点和执行可用 `--directory-database` 明确绑定目标目录库。
+
+`--apply` 需要指定目录库、当前盘点摘要、正式授权、停写依据，以及完整备份和独立恢复凭证。`--revert` 使用同一部署编号、源库、目录库及恢复凭证，并要求重新停写。目录表回移后，切换以来的发布及审计仍由原 MDM 库保留。命令负责数据库结构阶段，容器、连接账号和有效 SQL 授权应按[部署说明](../DOCKER.md)核对。
+
+有已确认的首批维护名单时，可追加 `--maintainer-employee-nos <逗号分隔的六位工号>`。该项只核对名单内人员的在职和部门状态、MDM 账号状态、登录名与工号的匹配和占用、首次改密状态及当前目录授权。目录写权限与账号启用状态分别显示，均须核对。结果包含内部工号，仅用于受控维护核对。
+
 本轮专项：`node --test scripts/test-quality-audit-configuration.js`仅检查配置与静态就绪探针；`node scripts/test-quality-audit-migration-mysql.js --output <新证据目录>`创建并清理自有tmpfs MySQL，核验备份、独立恢复和受控迁移；`node scripts/test-quality-audit-workflow-mysql-api.js --output <新证据目录>`仅从明确标为合成的历史persona导出恢复自有库，通过真实身份、负责人确认、事务和HTTP核验闭环。后者不预填成功审计记录，不连接正式库。脚本不得换成正式导出或默认连接。
 
 本目录维护 MDM平台 的运行、结构准备、兼容工具及本机专项验证。当前功能和接口分别见 [README](../README.md)、[编制合同](../PROCESS_AUTHORING.md)、[目录合同](../DIRECTORY_API.md)、[术语合同](../TERMINOLOGY_GOVERNANCE.md)和[数据承接合同](../DATA_MAP_HANDOFF.md)。目标运行状态和恢复入口由 [DOCKER.md](../DOCKER.md) 维护，每次操作实时核对，不重放历史发布脚本。

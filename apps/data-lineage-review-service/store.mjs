@@ -138,13 +138,22 @@ export function hasLineageNotes(references, notes) {
 
 export function validateMatrixSubmission(body, digest, positions, getVersion, references = []) {
   validateRevision(body, digest);
+  if (body.masterData !== undefined && typeof body.masterData !== 'boolean') {
+    throw new ReviewError(400, '主数据标记无效。');
+  }
   if (body.completed !== undefined && typeof body.completed !== 'boolean') {
     throw new ReviewError(400, '评审完成状态无效。');
+  }
+  const prior = body.expectedVersion ? getVersion(body.expectedVersion) : null;
+  const { expectedVersion, submissionId } = body;
+  if (body.masterData !== undefined && body.selections === undefined &&
+      body.lineageNotes === undefined && body.completed === undefined) {
+    const { itemId, version, savedAt, ...previous } = prior ?? {};
+    return { expectedVersion, submissionId, record: { ...previous, masterData: body.masterData } };
   }
   if (body.positionCatalogDigest !== positions.digest) {
     throw new ReviewError(409, '岗位清单已更新。请核对本次填写后重新打开页面。');
   }
-  const prior = body.expectedVersion ? getVersion(body.expectedVersion) : null;
   let lineageNotes = prior?.lineageNotes;
   if (body.lineageNotes !== undefined) {
     const notes = body.lineageNotes;
@@ -189,10 +198,12 @@ export function validateMatrixSubmission(body, digest, positions, getVersion, re
       positionSelections[action][role] = selected;
     }
   }
-  return { expectedVersion: body.expectedVersion, submissionId: body.submissionId,
+  const masterData = body.masterData ?? prior?.masterData;
+  return { expectedVersion, submissionId,
     record: { matrix, positionSelections, positionCatalogDigest: positions.digest,
       ...(body.completed === undefined ? {} : { completed: body.completed }),
-      ...(lineageNotes === undefined ? {} : { lineageNotes }) } };
+      ...(lineageNotes === undefined ? {} : { lineageNotes }),
+      ...(masterData === undefined ? {} : { masterData }) } };
 }
 
 export function validateSubmission(body, item, digest) {
@@ -252,9 +263,18 @@ export class Store {
     return { itemId: row.item_id, version: row.version, savedAt: row.saved_at, ...JSON.parse(row.record) };
   }
 
-  history(itemId) {
+  registerCatalog({digest,catalog}) {
+    this.db.prepare('INSERT OR IGNORE INTO catalogs (digest, content) VALUES (?,?)').run(digest,JSON.stringify(catalog));
+  }
+
+  history(itemId, digest = this.digest) {
     return this.db.prepare('SELECT * FROM review_events WHERE catalog_digest=? AND item_id=? ORDER BY version DESC')
-      .all(this.digest, itemId).map(row => this.decode(row));
+      .all(digest, itemId).map(row => this.decode(row));
+  }
+
+  architectureHistory() {
+    return this.db.prepare("SELECT * FROM review_events WHERE item_id GLOB 'ARCH:*' ORDER BY catalog_digest,item_id,version")
+      .all().map(row => ({ ...this.decode(row), catalogDigest: row.catalog_digest }));
   }
 
   latest(itemId, digest = this.digest) {

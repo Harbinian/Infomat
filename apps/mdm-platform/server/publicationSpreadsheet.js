@@ -2,6 +2,7 @@
 const crypto = require('node:crypto');
 const ExcelJS = require('exceljs');
 const { parse } = require('csv-parse/sync');
+const { normalizeEmployment, normalizePersonnelDetails } = require('./directoryPersonnel');
 
 const MAX_ROWS = 5000;
 const MAX_COLUMNS = 64;
@@ -30,6 +31,18 @@ const FIELDS = {
   master_data: []
 };
 
+const PERSONNEL_FIELDS = [
+  { key:'job_title', label:'人员职务', aliases:['人员职务','职务','job_title'] },
+  { key:'gender', label:'性别', aliases:['性别','gender'] },
+  { key:'hire_date', label:'入职时间', aliases:['入职时间','入职日期','hire_date'] },
+  { key:'personnel_category', label:'人员类别', aliases:['人员类别','员工类别','personnel_category'] },
+  { key:'oa_no', label:'OA号', aliases:['OA号','OA账号','oa_no'] }
+];
+
+function publicationFields(kind, personnelDetails = false) {
+  return kind === 'roster' && personnelDetails ? [...FIELDS.roster, ...PERSONNEL_FIELDS] : FIELDS[kind] || [];
+}
+
 function failure(message, code = 'PUBLICATION_INPUT_INVALID', details = {}) {
   const error = new Error(message);
   error.statusCode = 422;
@@ -40,6 +53,13 @@ function failure(message, code = 'PUBLICATION_INPUT_INVALID', details = {}) {
 
 function text(value) { return String(value == null ? '' : value).trim(); }
 function folded(value) { return text(value).toLocaleLowerCase('en-US'); }
+
+function spreadsheetOriginalName(name) {
+  if ([...name].every(character => character.charCodeAt(0)<=255)) {
+    try { return new TextDecoder('utf-8',{fatal:true}).decode(Buffer.from(name,'latin1')); } catch { /* Legacy filename already decoded. */ }
+  }
+  return name;
+}
 
 function validateMatrix(headers, rows, sourceRows) {
   if (!Array.isArray(headers) || !headers.length || headers.length > MAX_COLUMNS) throw failure(`表格必须包含1至${MAX_COLUMNS}列`);
@@ -93,7 +113,7 @@ function checkWorkbookSize(buffer) {
   }
 }
 
-async function parseSpreadsheet(buffer, filename, sheetName = '') {
+async function parseSpreadsheet(buffer, filename, sheetName = '', { discoverSheets = false } = {}) {
   let matrix;
   let sheets = [];
   let selectedSheet = '';
@@ -112,6 +132,7 @@ async function parseSpreadsheet(buffer, filename, sheetName = '') {
     const workbook = new ExcelJS.Workbook();
     try { await workbook.xlsx.load(buffer); } catch (_) { throw failure('Excel文件无法读取，请上传有效的.xlsx文件'); }
     sheets = workbook.worksheets.map(sheet => sheet.name);
+    if (discoverSheets && !sheetName && sheets.length > 1) return { sheets, sheetName:'', headers:[] };
     const sheet = sheetName ? workbook.getWorksheet(sheetName) : workbook.worksheets[0];
     if (!sheet) throw failure('所选工作表不存在');
     selectedSheet = sheet.name;
@@ -129,16 +150,16 @@ async function parseSpreadsheet(buffer, filename, sheetName = '') {
   return { ...validated, sheets, sheetName: selectedSheet };
 }
 
-function suggestedMapping(kind, headers) {
+function suggestedMapping(kind, headers, {personnelDetails = false} = {}) {
   const mapping = {};
-  for (const field of FIELDS[kind] || []) {
+  for (const field of publicationFields(kind,personnelDetails)) {
     const matches = headers.filter(header => field.aliases.some(alias => folded(alias) === folded(header)));
     if (matches.length === 1) mapping[field.key] = matches[0];
   }
   return mapping;
 }
 
-function normalizePublication(input) {
+function normalizePublication(input, {personnelDetails = false} = {}) {
   if (!input || !KINDS.has(input.kind)) throw failure('发布类型无效');
   const matrix = validateMatrix(input.headers, input.rows, input.sourceRows);
   const title = text(input.title);
@@ -146,7 +167,8 @@ function normalizePublication(input) {
   const sourceFileName = text(input.sourceFileName).split(/[\\/]/).pop();
   if (!sourceFileName || sourceFileName.length > 255) throw failure('缺少有效的原始文件名');
   const mapping = {};
-  for (const field of FIELDS[input.kind]) {
+  const fields = publicationFields(input.kind,personnelDetails);
+  for (const field of fields) {
     const header = text(input.mapping && input.mapping[field.key]);
     if (!header && field.required) throw failure(`请选择“${field.label}”对应的文件列`);
     if (header && !matrix.headers.includes(header)) throw failure(`“${field.label}”对应的文件列不存在`);
@@ -165,22 +187,23 @@ function normalizePublication(input) {
     seen.set(folded(key), rowNumber);
     const record = {};
     for (const [field, header] of Object.entries(mapping)) record[field] = text(row[matrix.headers.indexOf(header)]);
-    for (const field of FIELDS[input.kind].filter(field => field.required)) if (!record[field.key]) throw failure(`第${rowNumber}行的${field.label}为空`);
+    for (const field of fields.filter(field => field.required)) if (!record[field.key]) throw failure(`第${rowNumber}行的${field.label}为空`);
     if(input.kind==='organization') {
       record.unit_type=({部门:'department',办公室:'office'})[record.unit_type]||record.unit_type||'department';
       if(!['department','office'].includes(record.unit_type))throw failure(`第${rowNumber}行的组织层级只能是部门或办公室`);
       if(record.unit_type==='office'&&!record.owning_department_code)throw failure(`第${rowNumber}行的办公室缺少归口部门编码`);
       if(record.unit_type==='office'&&/[;；、\n]/.test(record.code))throw failure(`第${rowNumber}行的办公室编码不能包含成员关系分隔符`);
     }
-    const limits = { code:128, name:255, parent_code:128, owning_department_code:128, manager_employee_no:128, department_type:64, employee_no:128, person_name:255, department_code:128, department_name:255, mobile:64, email:255 };
-    for (const [field, value] of Object.entries(record)) if (limits[field] && value.length > limits[field]) throw failure(`第${rowNumber}行的${FIELDS[input.kind].find(item => item.key === field).label}超过${limits[field]}个字符`);
+    const limits = { code:128, name:255, parent_code:128, owning_department_code:128, manager_employee_no:128, department_type:64, employee_no:128, person_name:255, department_code:128, department_name:255, mobile:64, email:255, job_title:128, oa_no:128 };
+    for (const [field, value] of Object.entries(record)) if (limits[field] && value.length > limits[field]) throw failure(`第${rowNumber}行的${fields.find(item => item.key === field).label}超过${limits[field]}个字符`);
     if (input.kind === 'organization' && record.status) {
       record.status = ({ 有效:'active', 启用:'active', 停用:'inactive', 归档:'archived' })[record.status] || record.status;
       if (!['active', 'inactive', 'archived'].includes(record.status)) throw failure(`第${rowNumber}行的部门状态无效`);
     }
-    if (input.kind === 'roster' && record.employment_status) {
-      record.employment_status = ({ 在职:'active', 离职:'leave', 停职:'suspended', 停用:'inactive' })[record.employment_status] || record.employment_status;
-      if (!['active', 'leave', 'suspended', 'inactive'].includes(record.employment_status)) throw failure(`第${rowNumber}行的在职状态无效`);
+    if (input.kind === 'roster') {
+      const invalid = message => failure(`第${rowNumber}行的${message}`);
+      if (record.employment_status) record.employment_status = normalizeEmployment(record.employment_status,{personnelDetails,invalid});
+      if (personnelDetails) normalizePersonnelDetails(record,invalid);
     }
     return record;
   });
@@ -188,15 +211,18 @@ function normalizePublication(input) {
   return { content, records, contentHash: crypto.createHash('sha256').update(JSON.stringify(content)).digest('hex') };
 }
 
-async function exportSpreadsheet(content) {
+async function exportSpreadsheet(content, {textHeaders = []} = {}) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('发布数据');
   sheet.addRow(content.headers);
   content.rows.forEach(row => sheet.addRow(row.map(value => String(value == null ? '' : value))));
   sheet.getRow(1).font = { bold: true };
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
-  sheet.columns.forEach(column => { column.width = 24; });
+  sheet.columns.forEach((column,index) => {
+    column.width = 24;
+    if (textHeaders.includes(content.headers[index])) column.numFmt = '@';
+  });
   return await workbook.xlsx.writeBuffer();
 }
 
-module.exports = { MAX_ROWS, MAX_COLUMNS, FIELDS, failure, parseSpreadsheet, suggestedMapping, normalizePublication, exportSpreadsheet };
+module.exports = { MAX_ROWS, MAX_COLUMNS, FIELDS, publicationFields, failure, validateMatrix, parseSpreadsheet, suggestedMapping, normalizePublication, exportSpreadsheet, spreadsheetOriginalName };

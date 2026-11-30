@@ -1,10 +1,10 @@
 [
   {
     "id": "mdm",
-    "name": "MDM平台",
-    "label": "流程与数据治理",
+    "name": "主数据管理平台（MDM）",
+    "label": "业务流程与数据治理",
     "category": "governance",
-    "description": "进入流程编制、草稿提交与审核，以及组织、人员和数据治理工作。",
+    "description": "编制业务流程、提交和审核草稿，办理数据治理及账号授权。",
     "port": 3000,
     "path": "/app/",
     "access": "host",
@@ -15,16 +15,31 @@
       "组织",
       "人员",
       "审核",
-      "MDM"
+      "MDM",
+      "MDM平台"
     ],
     "pageMarker": "MDM"
   },
   {
+    "id": "organization-directory",
+    "name": "组织与员工目录",
+    "label": "组织与员工主数据维护",
+    "category": "governance",
+    "description": "维护部门、办公室和员工信息，核对批量导入并查看变更记录。",
+    "port": 3130,
+    "path": "/",
+    "access": "host",
+    "icon": "building",
+    "color": "green",
+    "tags": ["行政人事", "组织", "员工", "工号", "变更审计", "组织人员服务"],
+    "pageMarker": "id=\"login-title\""
+  },
+  {
     "id": "authoring",
     "name": "单流程编制",
-    "label": "独立编制工作台",
+    "label": "业务流程独立编制",
     "category": "governance",
-    "description": "编写和检查单个流程，下载 JSON 后手工交接至 MDM平台。",
+    "description": "编制和检查单个业务流程，下载 JSON 后手工交接至主数据管理平台。",
     "port": 3001,
     "path": "/workbench/",
     "access": "host",
@@ -82,9 +97,9 @@
   {
     "id": "data-map",
     "name": "数据地图",
-    "label": "系统、表与字段链路",
+    "label": "元数据与数据血缘",
     "category": "data",
-    "description": "浏览用友、勤哲与转换平台的表字段关系，定位字段及关联线索。",
+    "description": "查阅用友、勤哲与转换平台的表和字段元数据，定位跨系统数据血缘及关联线索。",
     "port": 9997,
     "path": "/",
     "access": "host",
@@ -96,16 +111,17 @@
       "KFU",
       "表",
       "字段",
-      "血缘"
+      "血缘",
+      "表字段链路"
     ],
-    "pageMarker": "表字段链路"
+    "pageMarker": "用友、勤哲与KFU"
   },
   {
     "id": "lineage-review",
-    "name": "字段血缘与主键评审",
-    "label": "字段收集与职责核对",
+    "name": "字段元数据评审",
+    "label": "主键、数据血缘与数据职责",
     "category": "data",
-    "description": "进入字段收集工作台，核对职责矩阵、血缘、取值与待确认事项。",
+    "description": "采集字段说明，核对主键、数据血缘、字段取值及职责矩阵，查看待确认事项。",
     "port": 9992,
     "path": "/matrix",
     "access": "host",
@@ -117,16 +133,33 @@
       "血缘",
       "CRUD",
       "RACI",
-      "矩阵"
+      "矩阵",
+      "字段血缘与主键评审",
+      "字段收集"
     ],
-    "pageMarker": "字段评审"
+    "pageMarker": "id=\"table-field-rail\""
+  },
+  {
+    "id": "reference-data",
+    "name": "字段有值分析",
+    "label": "基于静态快照的数据剖析",
+    "category": "data",
+    "description": "逐字段查阅中文说明和原字段名，查看最早关联日期及各时段的字段有值比例。",
+    "port": 8080,
+    "path": "/reference-data/",
+    "access": "portal",
+    "icon": "matrix",
+    "color": "purple",
+    "tags": ["数据质量", "数据剖析", "字段", "漏斗", "有值", "时间", "快照", "9998", "参考数据", "字段有值时间"],
+    "pageMarker": "字段有值分析 | Infomat 工作门户",
+    "note": "使用本机配置的静态快照"
   },
   {
     "id": "orders",
-    "name": "订单链路核对",
-    "label": "跨系统订单盘点",
+    "name": "订单数据核对",
+    "label": "跨系统订单关联与差异",
     "category": "query",
-    "description": "查看订单链路、批次快照和跨系统核对结果，定位差异与依据。",
+    "description": "查阅订单关联关系、批次数据快照和跨系统核对结果，定位差异及其依据。",
     "port": 9998,
     "path": "/",
     "access": "host",
@@ -138,13 +171,28 @@
       "对账",
       "差异",
       "用友",
-      "勤哲"
+      "勤哲",
+      "订单链路核对"
     ],
-    "pageMarker": "订单核对"
+    "pageMarker": "id=\"batch-select\""
+  },
+  {
+    "id": "material-readiness",
+    "name": "齐套性检查",
+    "label": "批量核对订单用料出库",
+    "category": "query",
+    "description": "粘贴 Excel 的零件编号或生产订单号，核对原材料及半成品的出库数量并导出结果。",
+    "port": 9998,
+    "path": "/material-readiness",
+    "access": "host",
+    "icon": "box",
+    "color": "amber",
+    "tags": ["保管员", "领料", "材料出库", "半成品", "Excel", "齐套"],
+    "pageMarker": "齐套性检查"
   },
   {
     "id": "u8-query",
-    "name": "出入库订单查询",
+    "name": "出入库订单归属查询",
     "label": "用友单据归属核查",
     "category": "query",
     "description": "只读查询出入库订单归属，核查销售质量编号及相关单据信息。",
@@ -158,16 +206,17 @@
       "U8",
       "出入库",
       "质量编号",
-      "查询"
+      "查询",
+      "出入库订单查询"
     ],
     "pageMarker": "出入库订单归属查询"
   },
   {
     "id": "functions",
     "name": "部门职能参考",
-    "label": "职能、能力域与流程参考",
+    "label": "部门职能与业务能力分类",
     "category": "collaboration",
-    "description": "按部门浏览职能原文、能力域分类和流程配套建议，辅助查阅与讨论。",
+    "description": "按部门查阅职能原文、业务能力分类和流程配套建议。",
     "port": 9999,
     "path": "/",
     "access": "host",
@@ -176,6 +225,7 @@
     "tags": [
       "职能",
       "部门",
+      "业务能力",
       "能力域",
       "桑基图",
       "参考"

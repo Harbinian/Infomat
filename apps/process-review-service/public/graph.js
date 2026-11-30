@@ -2,10 +2,19 @@ import {routeOrthogonal,segmentStyle} from './orthogonal.js';
 import {describeActor,classifyHandoffs} from './handoffs.js';
 import {layoutSwimlanes,mountLaneBackdrop,LANE_GUTTER} from './swimlanes.js';
 import {stepTypes} from './walk-edits.js';
+import {mountRelationDetails} from './relation-details.js';
+import {placeEdgeLabels} from './edge-label-layout.js';
+
+export const wheelZoomSpeeds = [
+  { value: 'slow', label: '慢速', sensitivity: 1 },
+  { value: 'standard', label: '标准', sensitivity: 2 },
+  { value: 'fast', label: '快速', sensitivity: 4 }
+];
 
 let graphInstance = null;
 let pluginRegistered = false;
 let laneBackdrop = null;
+let relationDetails = null;
 
 export function classifyWalkEntries(steps, relations) {
   if (!steps.length) return { entry: null, candidates: [], reason: 'empty' };
@@ -38,6 +47,7 @@ export function classifyWalkEntries(steps, relations) {
 }
 
 export function destroyGraph() {
+  relationDetails?.destroy();relationDetails=null;
   laneBackdrop?.destroy();laneBackdrop=null;
   graphInstance?.destroy();
   graphInstance = null;
@@ -48,7 +58,7 @@ export function mountGraph(container, document, handlers = {}) {
   const warnings = [];
   if (!window.cytoscape || !window.dagre) {
     container.textContent = '本地图形组件尚未加载，请检查服务资源后重试。';
-    return { warnings: ['本地图形组件不可用'],lanes:[],fit(){},focus(){},zoom(){},resize(){},handoffFocus(){},focusRelation(){},focusLane(){},reset(){} };
+    return { warnings: ['本地图形组件不可用'],lanes:[],fit(){},focus(){},zoom(){},resize(){},handoffFocus(){},focusRelation(){},focusLane(){},reset(){},viewport(){return null;},restoreViewport(){},refreshControls(){} };
   }
   if (!pluginRegistered && window.cytoscapeDagre) {
     window.cytoscape.use(window.cytoscapeDagre);
@@ -56,6 +66,7 @@ export function mountGraph(container, document, handlers = {}) {
   }
   const behaviors = Array.isArray(document.behaviors) ? document.behaviors : [];
   const relations = Array.isArray(document.flow_relations) ? document.flow_relations : [];
+  const hasLongLabels=relations.some(relation=>[...(relation.condition||'')].length>12);
   const entryInfo = classifyWalkEntries(behaviors, relations);
   const { entry } = entryInfo;
   const handoffs=classifyHandoffs(document,handlers.departments||[],handlers.actorRoles);
@@ -73,11 +84,11 @@ export function mountGraph(container, document, handlers = {}) {
     const title=behavior===entry?`入口 · ${name}`:name;
     const parallel=behavior.node_type==='parallel_split'||behavior.node_type==='parallel_join';
     const kindLabel=parallel?`${stepTypes.find(item=>item.value===behavior.node_type).label} · `:'';
-    const label=`${title}\n〔${kindLabel}${actor.department||'部门待核对'}〕`;
+    const label=`${title}\n〔${kindLabel}${actor.department||actor.scopeLabel||'部门待核对'}〕`;
     const units=[...title].reduce((sum,character)=>sum+(character.charCodeAt(0)>255?1:.55),0);
     const decision=behavior.node_type==='decision';
     const height=decision?Math.max(148,(Math.ceil(units/8)+1)*20+62):Math.max(90,(Math.ceil(units/11)+1)*20+28);
-    return {classes:behavior===entry?'walk-entry':'',data:{id:`node-${index}`,label,height,department:actor.department,kind:behavior.node_type||'activity',reference:behavior.behavior_ref||'',original:behavior}};
+    return {classes:behavior===entry?'walk-entry':'',data:{id:`node-${index}`,label,height,department:actor.department,scope:actor.scope||'',kind:behavior.node_type||'activity',reference:behavior.behavior_ref||'',original:behavior}};
   });
   relations.forEach((relation, index) => {
     const from = referenceMap.get(relation.from_behavior_ref);
@@ -89,7 +100,7 @@ export function mountGraph(container, document, handlers = {}) {
     const condition=relation.condition||'';
     const handoff=handoffs[index];
     elements.push({ classes:`handoff-${handoff.kind}`,data: { id: `edge-${index}`, source: from[0], target: to[0],logicalIndex:index,handoffKind:handoff.kind,
-      label: [...condition].length>12?[...condition].slice(0,11).join('')+'…':condition|| (handoff.kind==='cross'?'跨部门交接':''), reference: relation.relation_ref || '', original: relation } });
+      label: condition|| (handoff.kind==='cross'?'跨部门交接':''), reference: relation.relation_ref || '', original: relation } });
   });
   graphInstance = window.cytoscape({
     container, elements, minZoom: .02, maxZoom: 2.4, autoungrabify:true,
@@ -108,7 +119,7 @@ export function mountGraph(container, document, handlers = {}) {
       { selector: 'node.walk-entry', style: { 'background-color': '#e4f5ee', 'border-color': '#087d68', 'border-width': 3 } },
       { selector: 'edge', style: { 'width': 1.8, 'line-color': '#839ab8', 'target-arrow-color': '#839ab8',
         'target-arrow-shape': 'triangle', 'curve-style': 'taxi', 'taxi-direction':'horizontal', 'label': 'data(label)',
-        'font-size': 12, 'color': '#415978', 'text-wrap': 'wrap', 'text-overflow-wrap': 'anywhere', 'text-max-width': 100,
+        'font-size': 13, 'font-family':'Microsoft YaHei', 'line-height':1.3, 'color': '#415978', 'text-wrap': 'wrap', 'text-overflow-wrap': 'anywhere', 'text-max-width': 260,
         'text-background-color': '#f7faff', 'text-background-opacity': .95, 'text-background-padding': 3,
         'text-rotation': 'none','line-outline-width':2,'line-outline-color':'#ffffff' } },
       { selector: 'node.related', style: {'border-color':'#488caa','background-color':'#f0fafb'} },
@@ -122,15 +133,25 @@ export function mountGraph(container, document, handlers = {}) {
       { selector: 'edge.handoff-cross:selected', style: {'line-color':'#006c64','target-arrow-color':'#006c64','width':4} },
       { selector: 'node.routing-point', style: {'width':1,'height':1,'padding':0,'border-width':0,'opacity':0,'events':'no','label':''} }
     ],
-    layout: { name: 'dagre', rankDir: 'LR', nodeSep: 70, rankSep: 110, edgeSep: 30, padding: 35, fit: false }
+    layout: { name: 'dagre', rankDir: 'LR', nodeSep: hasLongLabels?110:70, rankSep: hasLongLabels?340:110, edgeSep: hasLongLabels?80:30, padding: 35, fit: false }
   });
   const cy=graphInstance;
-  const swimlanes=layoutSwimlanes(cy.nodes().map(node=>({id:node.id(),...node.position(),department:node.data('department'),width:node.outerWidth(),height:node.outerHeight()})));
+  relationDetails=mountRelationDetails(container,document);
+  const swimlanes=layoutSwimlanes(cy.nodes().map(node=>({id:node.id(),...node.position(),department:node.data('department'),scope:node.data('scope'),width:node.outerWidth(),height:node.outerHeight()})));
   cy.batch(()=>{for(const lane of swimlanes.lanes)for(const id of lane.nodeIds){const node=cy.getElementById(id);node.position(swimlanes.positions.get(id));node.data('laneId',lane.id);}});
   cy.scratch('reviewLanes',swimlanes.lanes);
   const nodes=cy.nodes().map(node=>({id:node.id(),...node.position(),width:node.outerWidth(),height:node.outerHeight(),kind:node.data('kind')}));
+  const sectionStarts=[];
+  const sectionSpan=760; // Model pixels, sized for readable navigation at the desktop viewport.
+  for(const node of [...nodes].sort((a,b)=>a.x-b.x||a.y-b.y)){
+    const previous=sectionStarts.at(-1);
+    if(!previous||node.x-previous.x>sectionSpan)sectionStarts.push(node);
+  }
+  const sections=sectionStarts.map((node,index)=>{
+    const step=Number(node.id.slice('node-'.length));
+    return {value:String(step),label:`${index+1} · ${behaviors[step].behavior_name||'未命名步骤'}`};
+  });
   const routes=routeOrthogonal(nodes,cy.edges().map(edge=>({id:edge.id(),source:edge.source().id(),target:edge.target().id()})));
-  const labels=[];
   for(const route of routes){
     const edge=cy.getElementById(route.id);
     if(route.error){warnings.push(`关系${edge.data('reference')||route.id}：${route.error}，请从关系详情核对。`);edge.style('visibility','hidden');continue;}
@@ -140,38 +161,26 @@ export function mountGraph(container, document, handlers = {}) {
       const helper=`loop-${route.id}`;
       cy.add({group:'nodes',data:{id:helper},position:pivot,classes:'routing-point'});
       edge.remove();
-      const first=cy.add({group:'edges',classes:`handoff-${data.handoffKind}`,data:{...data,target:helper,routePoints:route.points.slice(0,split+1)}});
-      const last=cy.add({group:'edges',classes:`handoff-${data.handoffKind}`,data:{...data,id:`${route.id}-return`,source:helper,label:'',routePoints:route.points.slice(split)}});
+      const condition = data.original.condition;
+      const first=cy.add({group:'edges',classes:`handoff-${data.handoffKind}`,data:{...data,target:helper,label:condition?'':data.label,routePoints:route.points.slice(0,split+1)}});
+      const last=cy.add({group:'edges',classes:`handoff-${data.handoffKind}`,data:{...data,id:`${route.id}-return`,source:helper,label:condition||'',routePoints:route.points.slice(split)}});
       first.style({...segmentStyle(first.data('routePoints'),first.source().position(),pivot),'target-arrow-shape':'none'});
       last.style(segmentStyle(last.data('routePoints'),pivot,last.target().position()));
     }else edge.style(segmentStyle(route.points,edge.source().position(),edge.target().position()));
   }
+  const labelBoxOptions={includeNodes:false,includeEdges:false,includeLabels:true,includeMainLabels:true,includeSourceLabels:false,includeTargetLabels:false,includeOverlays:false};
   cy.elements().boundingBox();
-  for(const edge of cy.edges()){
-    if(!edge.data('label'))continue;
-    const points=edge.data('routePoints');if(!points)continue;
-    const labelWidth=Math.min(100,[...edge.data('label')].length*12)+12;
-    const labelHeight=Math.ceil([...edge.data('label')].length*12/100)*15+8;
-    const candidates=[];
-    for(let i=1;i<points.length;i++){
-      const a=points[i-1],b=points[i],horizontal=Math.abs(a.y-b.y)<.01;
-      for(const fraction of [.5,.3,.7]){
-        const x=a.x+(b.x-a.x)*fraction,y=a.y+(b.y-a.y)*fraction;
-        for(const offset of [-1,1,-2,2,-3,3,-4,4]){
-          const p={x:x+(horizontal?0:offset*(labelWidth/2+6)),y:y+(horizontal?offset*(labelHeight/2+5):0)};
-          const box={x1:p.x-labelWidth/2,x2:p.x+labelWidth/2,y1:p.y-labelHeight/2,y2:p.y+labelHeight/2};
-          const overlap=other=>box.x1<other.x2&&box.x2>other.x1&&box.y1<other.y2&&box.y2>other.y1;
-          const blocked=nodes.some(n=>overlap({x1:n.x-n.width/2-3,x2:n.x+n.width/2+3,y1:n.y-n.height/2-3,y2:n.y+n.height/2+3}));
-          if(!blocked)candidates.push({p,box,score:labels.filter(overlap).length*10000-(Math.abs(a.x-b.x)+Math.abs(a.y-b.y))+(horizontal?0:30)+Math.abs(offset)*80});
-        }
-      }
-    }
-    candidates.sort((a,b)=>a.score-b.score);
-    const selected=candidates[0];
-    if(selected){const mid=edge.midpoint();if(mid){edge.style({'text-margin-x':selected.p.x-mid.x,'text-margin-y':selected.p.y-mid.y});labels.push(selected.box);}}
-  }
+  const labels=cy.edges().filter(edge=>Boolean(edge.data('label'))&&Boolean(edge.data('routePoints'))).map(edge=>{
+    const box = edge.boundingBox(labelBoxOptions);
+    const nearTarget = Boolean(edge.data('original').condition);
+    const padding = nearTarget ? 0 : 8;
+    return {id:edge.id(), nearTarget, width:box.w+padding, height:box.h+padding, center:{x:(box.x1+box.x2)/2,y:(box.y1+box.y2)/2}};
+  });
+  const labelPositions=placeEdgeLabels(nodes,labels,cy.edges().map(edge=>({id:edge.id(),points:edge.data('routePoints')||[]})));
+  for(const label of labels){const placement=labelPositions.get(label.id);if(placement)cy.getElementById(label.id).style({'text-margin-x':placement.p.x-label.center.x,'text-margin-y':placement.p.y-label.center.y});}
   let handoffFocus=false;
   function emphasize(elements){
+    relationDetails.select(elements?.edges().first().data('original'));
     cy.elements().removeClass('dimmed related handoff-muted').unselect();
     if(handoffFocus)cy.edges('.handoff-internal').addClass('handoff-muted');
     if(!elements?.length)return;
@@ -182,6 +191,7 @@ export function mountGraph(container, document, handlers = {}) {
   let overview=true;
   cy.on('tap', 'node', event => {if(event.target.hasClass('routing-point'))return;overview=false;emphasize(event.target);handlers.onNode?.(event.target.data('original'));});
   cy.on('tap', 'edge', event => {overview=false;emphasize(event.target);handlers.onEdge?.(event.target.data('original'));});
+  cy.on('dbltap','edge',event=>{relationDetails.select(event.target.data('original'));relationDetails.open();});
   cy.on('dragpan scrollzoom',()=>{overview=false;});
   laneBackdrop=mountLaneBackdrop(container,cy,swimlanes);
   function center(elements){
@@ -197,6 +207,10 @@ export function mountGraph(container, document, handlers = {}) {
     cy.zoom(zoom);cy.pan({x:LANE_GUTTER+24+(width-(box.x2-box.x1)*zoom)/2-box.x1*zoom,y:18+(height-(box.y2-box.y1)*zoom)/2-box.y1*zoom});
   }
   fit(cy.elements(),true);
+  if(hasLongLabels){
+    const first=entry?cy.nodes().filter(node=>node.data('original')===entry):cy.nodes().not('.routing-point').sort((a,b)=>a.position('x')-b.position('x')).first();
+    if(first.length){overview=false;cy.zoom(1);cy.pan({x:LANE_GUTTER+40+first.outerWidth()/2-first.position('x'),y:Math.min(container.clientHeight/2,150)-first.position('y')});}
+  }
   function focusNode(node){
     if(node.length!==1)return;
     overview=false;
@@ -204,8 +218,17 @@ export function mountGraph(container, document, handlers = {}) {
     if(cy.zoom()<1)cy.zoom(1);
     center(node);
   }
+  function setWheelZoomSpeed(speed) {
+    const option = wheelZoomSpeeds.find(item => item.value === speed);
+    // The pinned Cytoscape renderer reads this setting for every wheel event.
+    if (option) cy.renderer().wheelSensitivity = option.sensitivity;
+  }
+  setWheelZoomSpeed(handlers.wheelZoomSpeed);
   return {
-    warnings,entryInfo,lanes:swimlanes.lanes,
+    warnings,entryInfo,lanes:swimlanes.lanes,sections,setWheelZoomSpeed,
+    viewport:()=>({zoom:cy.zoom(),pan:{...cy.pan()},width:container.clientWidth,height:container.clientHeight}),
+    restoreViewport:(viewport,{center=false}={})=>{cy.resize();cy.viewport({zoom:viewport.zoom,pan:{x:viewport.pan.x+(center?(container.clientWidth-viewport.width)/2:0),y:viewport.pan.y+(center?(container.clientHeight-viewport.height)/2:0)}});},
+    refreshControls:()=>{relationDetails?.destroy();relationDetails=mountRelationDetails(container,document);relationDetails.select(cy.edges(':selected').first().data('original'));},
     resize: () => {const selected=cy.elements(':selected');cy.resize();if(overview)fit(cy.elements(),true);else if(selected.length)center(selected);},
     handoffFocus: enabled => {const selected=cy.elements(':selected');handoffFocus=enabled;emphasize(selected);},
     focusRelation:index=>{const selected=cy.edges().filter(edge=>edge.data('logicalIndex')===index);if(!selected.length)return;overview=false;emphasize(selected);fit(selected.union(selected.connectedNodes()));},

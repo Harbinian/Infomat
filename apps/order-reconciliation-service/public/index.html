@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>订单核对 · 9998</title>
+  <title>订单数据核对 · 9998</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" type="module"></script>
@@ -11,9 +11,18 @@
 <body>
   <header class="masthead">
     <div class="brand-mark" aria-hidden="true">核</div>
-    <div><div class="eyebrow">用友 · 转换平台 · 勤哲</div><h1>订单核对</h1></div>
-    <nav class="page-nav" aria-label="页面导航"><a href="/" aria-current="page">订单核对明细</a><a id="statistics-link" href="/statistics">异常统计</a><a id="quantity-link" href="/quantity-review">数量与 BOM 核查</a><a id="checks-link" href="/order-checks">逐单数量复核</a><a id="materials-link" href="/material-checks">入库与领料核查</a><a id="chain-link" href="/chain-checks">链路风险核查</a><a id="processing-link" href="/processing-checks">加工流转核查</a></nav>
-    <div class="service-note"><span class="status-dot"></span>仅查询，不修改原单据<span class="separator">/</span>订单核对工具</div>
+    <div><div class="eyebrow">用友 · 转换平台 · 勤哲</div><h1>订单数据核对</h1></div>
+    <nav class="page-nav" aria-label="页面导航">
+      <a href="/" aria-current="page">订单数据核对明细</a>
+      <a id="statistics-link" href="/statistics">异常统计</a>
+      <a id="quantity-link" href="/quantity-review">数量与 BOM 核查</a>
+      <a id="checks-link" href="/order-checks">逐单数量复核</a>
+      <a id="materials-link" href="/material-checks">入库与领料核查</a>
+      <a href="/material-readiness">齐套性检查</a>
+      <a id="chain-link" href="/chain-checks">链路风险核查</a>
+      <a id="processing-link" href="/processing-checks">加工流转核查</a>
+    </nav>
+    <div class="service-note"><span class="status-dot"></span>仅查询，不修改原单据<span class="separator">/</span>订单数据核对工具</div>
   </header>
   <main>
     <section class="batch-bar" aria-label="盘点记录">
@@ -39,6 +48,6 @@
     </section>
     <section class="source-window" aria-label="各系统查询时间"><strong>数据来源</strong><div id="source-reads">尚无完整读取记录。</div><button id="coverage-button" class="coverage-button" type="button" disabled>查询及核对范围</button><p>查询数量含尚未对应到订单的记录，详见查询及核对范围。三个系统分别查询；任一系统查询失败，本次盘点失败。</p></section>
   </main>
-  <div id="drawer-overlay" class="drawer-overlay" hidden><aside id="detail-drawer" class="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="detail-title" tabindex="-1"><header class="drawer-heading"><div><div class="eyebrow">原单据内容与核对依据</div><h2 id="detail-title">订单核对详情</h2></div><button id="close-drawer" type="button" class="close-button" aria-label="关闭明细">×</button></header><div id="detail-content" class="detail-content"></div></aside></div>
+  <div id="drawer-overlay" class="drawer-overlay" hidden><aside id="detail-drawer" class="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="detail-title" tabindex="-1"><header class="drawer-heading"><div><div class="eyebrow">原单据内容与核对依据</div><h2 id="detail-title">订单数据核对详情</h2></div><button id="close-drawer" type="button" class="close-button" aria-label="关闭明细">×</button></header><div id="detail-content" class="detail-content"></div></aside></div>
 </body>
 </html>

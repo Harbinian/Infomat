@@ -1,9 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { themes, departments, suggestTheme } from './topics.mjs';
-import { materialWalkEdits, nextWalkIndex, projectWalkDocument, walkEditFields, walkEditText, walkElement, walkRemovalBlockers } from './public/walk-edits.js';
+import { materialWalkEdits, nextWalkIndex, projectWalkDocument, walkEditFields, walkEditText, walkElement, walkRelationPosition, walkRemovalBlockers } from './public/walk-edits.js';
 import { actorSelectionError } from './public/actor-selection.js';
+import { canHandleFeedback, canReadAllLedgerReplies, feedbackOwnerDepartments, listFeedback, opinionFeedbackKey } from './public/feedback-tasks.js';
+import { activeBatchMaterialIds, activeBatchVersion, batchVersions, isBatchReviewMaterial } from './public/batch-versions.js';
+import { isRoutineOpinion, opinionRemovalVersion, opinionSourceVersion } from './public/opinion-handling.js';
 import organizationCatalog from './config/organization-catalog.json' with { type: 'json' };
 import { executeJointCommand } from './joint-review.mjs';
+import { opinionAttribution } from './opinion-attribution.mjs';
 
 export class ReviewError extends Error {
   constructor(message, code = 'VALIDATION', status = 400) { super(message); this.code = code; this.status = status; }
@@ -13,6 +17,7 @@ const assert = (condition, message, code, status) => { if (!condition) fail(mess
 const now = () => new Date().toISOString();
 const id = prefix => `${prefix}-${randomUUID()}`;
 const clone = value => structuredClone(value);
+const opinionDepartments = Object.keys(organizationCatalog.roles_by_department);
 const text = (value, label, required = false, max = 100000) => {
   assert(value === undefined || value === null || typeof value === 'string', `${label}必须为文本`);
   const result = value ?? '';
@@ -64,12 +69,20 @@ export function createInitialState() {
 }
 export const initialState = createInitialState();
 
-export function getPublicState(state, actorId) {
+export function getPublicState(state, actorId, { includeIssueLedger = false } = {}) {
   const actor = record(state, 'users', actorId);
   const result = clone(state);
   result.currentUser = clone(actor);
   result.organizationCatalog = clone(organizationCatalog);
   result.opinions = result.opinions.filter(opinion => opinion.status === 'submitted' || opinion.authorId === actorId);
+  if (includeIssueLedger && canReadAllLedgerReplies(actor)) {
+    const submittedKeys = new Set(result.opinions.filter(opinion => opinion.status === 'submitted').map(opinion => opinionFeedbackKey(opinion.id)));
+    result.issueLedgerOpinionReplies = (result.feedbackReplies ?? []).filter(reply => submittedKeys.has(reply.key));
+    result.issueLedgerBatchReplies = listFeedback(state).filter(entry => !entry.opinion && entry.reply).map(entry => entry.reply);
+  }
+  const owners = feedbackOwnerDepartments(state);
+  result.feedbackReplies = (result.feedbackReplies ?? []).filter(reply =>
+    canHandleFeedback(actor, owners.get(reply.materialId)) || Boolean(reply.proposerDepartment && reply.proposerDepartment === actor.department));
   return result;
 }
 
@@ -174,7 +187,10 @@ function changeWalk(store, state, payload, actor, operation) {
   role(actor, 'participant');
   const material = record(state, 'materials', payload.materialId);
   const batchId = text(payload.batchId, '批次标识', false, 1000);
-  if (batchId) assert(record(state, 'batches', batchId).materialIds.includes(material.id), '修订引用的材料不属于该批次');
+  if (batchId || material.batchVersion) {
+    const batch = record(state,'batches',batchId);
+    assert(activeBatchMaterialIds(batch).includes(material.id), '请在批次当前评审版记录走查修订');
+  }
   const kind = oneOf(payload.kind, ['step', 'relation'], '元素类型');
   const original = store.material(material.id).document;
   const edits = materialWalkEdits(state.audit, material.id);
@@ -223,6 +239,7 @@ function changeWalk(store, state, payload, actor, operation) {
 function batchPayload(state, payload, batchId) {
   const title = text(payload.title, '批次名称', true, 300);
   const materialIds = materialReferences(state, payload.materialIds, 0);
+  assert(materialIds.every(value => !record(state,'materials',value).batchVersion), '请在批次版本管理中切换评审版本');
   for (const batch of state.batches) if (batch.id !== batchId) {
     assert(!materialIds.some(value => batch.materialIds.includes(value)), '同一材料快照只能进入一个主评审批次', 'DUPLICATE_BATCH');
   }
@@ -235,6 +252,64 @@ function batchPayload(state, payload, batchId) {
   const requiredDepartments = list(payload.requiredDepartments, '必需反馈部门');
   requiredDepartments.forEach(department => assert(departments.includes(department), '必需反馈部门不存在'));
   return { title, materialIds, memberIds, leadId, recorderId, requiredDepartments };
+}
+
+const pendingCoverage = () => ({ status: 'pending', note: '', feedbackByDepartment: {} });
+
+function submitBatchVersion(state, transaction, actor, p) {
+  const batch = record(state,'batches',p.batchId);
+  const baseline = record(state,'materials',p.baselineId);
+  assert(batch.materialIds.includes(baseline.id), '该材料不在此批次中', 'NOT_FOUND', 404);
+  const parent = record(state,'materials',activeBatchVersion(batch,baseline.id));
+  const owner = feedbackOwnerDepartments(state).get(parent.id);
+  assert(canHandleFeedback(actor,owner), '只有归口部门代表可以提交新版', 'FORBIDDEN', 403);
+  assert(p.materialId === parent.id, '批次当前评审版已变化。请核对当前版本后重新提交。', 'BATCH_VERSION_CHANGED', 409);
+  const note = text(p.changeNote, '修订说明', true);
+  const fileName = text(p.fileName, '修订文件名', true, 256);
+  assert(/^[^/\\\u0000-\u001f]+\.json$/iu.test(fileName), '请选择一个 JSON 文件');
+  const revision = readMaterialFile({sourcePath:baseline.sourcePath,content:p.content});
+  assert(revision.sourceRef === baseline.sourceRef, '新版须与原评审材料使用相同的流程标识');
+  assert(revision.declaredDepartment === baseline.declaredDepartment, '新版的归口部门须与原评审材料一致');
+  assert(revision.sha256 !== parent.sha256, '上传内容与当前评审版相同');
+  const versions = batchVersions(state,batch,baseline.id);
+  assert(!versions.some(item => item.predecessorId === parent.id && item.sha256 === revision.sha256), '这份新版已提交，请在版本列表核对');
+  const selected = list(p.feedbackReferences ?? [],'反馈引用');
+  const feedback = listFeedback(state);
+  const feedbackReferences = selected.map(value => {
+    const entry = feedback.find(item => JSON.stringify([item.key,item.version]) === value);
+    assert(entry && (!entry.batchId || entry.batchId === batch.id) &&
+      (entry.materialId === baseline.id || versions.some(item => item.id === entry.materialId && item.batchVersion.selectedAt)),
+      '所选反馈已更新或不属于该材料，请核对后重新选择', 'BATCH_FEEDBACK_CHANGED', 409);
+    return {key:entry.key,version:entry.version,materialId:entry.materialId,proposerDepartment:entry.proposerDepartment,text:entry.text};
+  });
+  revision.batchVersion = {batchId:batch.id,baselineId:baseline.id,number:2+versions.length,fileName,submittedBy:actor.id,submittedAt:now(),feedbackReferences};
+  revision.predecessorId = parent.id;
+  revision.changeNote = note;
+  revision.themeId = baseline.themeId || batch.themeId;
+  revision.sourceDepartment = baseline.sourceDepartment;
+  revision.sourcePath = `batch-versions/${batch.id}/${revision.id}/${fileName}`;
+  const {rawText,...metadata} = revision;
+  transaction.putMaterial(revision);
+  state.materials.push(metadata);
+  return {detail:{batchId:batch.id,targetId:revision.id,baselineId:baseline.id,previousId:parent.id}};
+}
+
+function selectBatchVersion(state,actor,p) {
+  role(actor,'pmo');
+  const batch = record(state,'batches',p.batchId);
+  const material = record(state,'materials',p.materialId);
+  const version = material.batchVersion;
+  assert(version?.batchId === batch.id && batch.materialIds.includes(version.baselineId), '此版本不属于批次内的材料', 'NOT_FOUND', 404);
+  const previousId = activeBatchVersion(batch,version.baselineId);
+  assert(p.previousId === previousId && material.predecessorId === previousId && !version.selectedAt,
+    '当前评审版已变化，或此稿已处理。请核对版本列表。','BATCH_VERSION_CHANGED',409);
+  const note = text(p.note,'确认说明',true);
+  (batch.selectedMaterialVersions ??= {})[version.baselineId] = material.id;
+  batch.coverage[material.id] = pendingCoverage();
+  if (batch.presenter?.materialId === previousId) batch.presenter = { materialId:'',nodeRef:'' };
+  Object.assign(version,{selectedBy:actor.id,selectedAt:now(),selectionNote:note});
+  history(batch,actor,'batch.version.select',{materialId:previousId},{after:{materialId:material.id},note});
+  return {detail:{batchId:batch.id,targetId:material.id,baselineId:version.baselineId,previousId}};
 }
 function validIssuePeople(state, issue, payload) {
   const assigneeId = optionalUser(state, payload.assigneeId);
@@ -260,15 +335,16 @@ function tryClose(issue) {
 export function executeCommand(store, { type, payload, expectedRevision, actorId }) {
   assert(typeof type === 'string', '缺少操作类型');
   assert(payload && typeof payload === 'object' && !Array.isArray(payload), '操作内容必须为对象');
-  return store.transaction(expectedRevision, actorId, type, state => {
+  return store.transaction(expectedRevision, actorId, type, (state, transaction = store) => {
     const actor = record(state, 'users', actorId);
-    if (type.startsWith('joint.')) return executeJointCommand(store, state, actor, type, payload);
+    if (type.startsWith('joint.')) return executeJointCommand(transaction, state, actor, type, payload);
     const p = payload;
     let targetId = '';
     switch (type) {
       case 'material.confirm': {
         role(actor, 'representative');
         const material = record(state, 'materials', p.materialId);
+        assert(!material.batchVersion, '请在批次版本管理中确认修订稿');
         const department = material.sourceDepartment || text(p.sourceDepartment, '来源部门', true, 100);
         assert(department === actor.department, '只能由该来源部门的代表确认', 'FORBIDDEN', 403);
         const themeId = record(state, 'themes', p.themeId).id;
@@ -283,6 +359,7 @@ export function executeCommand(store, { type, payload, expectedRevision, actorId
         role(actor, 'pmo');
         const material = record(state, 'materials', p.materialId);
         const predecessor = record(state, 'materials', p.predecessorId);
+        assert(!material.batchVersion && !predecessor.batchVersion, '批次修订稿的前版随提交记录保留');
         const changeNote = text(p.changeNote, '版本变更说明', true);
         assert(material.id !== predecessor.id, '材料不能关联自身为前版');
         let cursor = predecessor; const seen = new Set([material.id]);
@@ -300,7 +377,7 @@ export function executeCommand(store, { type, payload, expectedRevision, actorId
         const value = batchPayload(state, p);
         const themeId = record(state, 'themes', p.themeId).id;
         const batch = { id: id('batch'), ...value, themeId, status: 'planned', coverage: {}, presenter: { materialId: '', nodeRef: '' }, createdBy: actor.id, createdAt: now(), history: [] };
-        value.materialIds.forEach(materialId => batch.coverage[materialId] = { status: 'pending', note: '', feedbackByDepartment: {} });
+        value.materialIds.forEach(materialId => batch.coverage[materialId] = pendingCoverage());
         state.batches.push(batch); targetId = batch.id; break;
       }
       case 'batch.update': {
@@ -308,32 +385,41 @@ export function executeCommand(store, { type, payload, expectedRevision, actorId
         assert(batch.status === 'planned', '冻结后不能调整批次材料或参会名单');
         const before = snapshot(batch); const value = batchPayload(state, { ...batch, ...p }, batch.id);
         Object.assign(batch, value);
-        batch.coverage = Object.fromEntries(value.materialIds.map(materialId => [materialId, batch.coverage[materialId] || { status: 'pending', note: '', feedbackByDepartment: {} }]));
+        const keep = new Set(value.materialIds);
+        for (const material of state.materials) {
+          if (material.batchVersion?.batchId === batch.id) {
+            keep.add(material.id); keep.add(material.batchVersion.baselineId);
+          }
+        }
+        batch.coverage = Object.fromEntries([...keep].flatMap(materialId => batch.coverage[materialId] || value.materialIds.includes(materialId)
+          ? [[materialId,batch.coverage[materialId] || pendingCoverage()]] : []));
         history(batch, actor, type, before, { after: snapshot(batch) }); targetId = batch.id; break;
       }
       case 'batch.freeze': {
         role(actor, 'pmo'); const batch = record(state, 'batches', p.batchId);
         assert(batch.status === 'planned', '该批次已经冻结');
         assert(batch.materialIds.length && batch.memberIds.length && batch.leadId && batch.recorderId && batch.requiredDepartments.length, '冻结前必须明确材料、参会人、主持人、记录员和必需反馈部门');
-        batch.materialIds.forEach(value => { const material = record(state, 'materials', value); assert(material.status === 'confirmed', '冻结前需要来源部门代表确认全部材料'); assert(material.themeId === batch.themeId, '材料确认主题与批次主题不一致'); });
+        activeBatchMaterialIds(batch).forEach(value => { const material = record(state, 'materials', value); assert(material.status === 'confirmed' || material.batchVersion?.selectedAt, '冻结前需要确认全部材料'); assert(material.themeId === batch.themeId, '材料确认主题与批次主题不一致'); });
         batch.requiredDepartments.forEach(department => assert(batch.memberIds.some(value => { const member = record(state, 'users', value); return member.department === department && member.roles.includes('representative'); }), `参会名单缺少${department}代表`));
-        const before = snapshot(batch); batch.status = 'frozen'; batch.frozenAt = now(); batch.frozenBy = actor.id;
+        const before = snapshot(batch); batch.status = 'frozen'; batch.frozenAt = now(); batch.frozenBy = actor.id; batch.frozenMaterialIds = activeBatchMaterialIds(batch);
         history(batch, actor, type, before, { after: snapshot(batch) }); targetId = batch.id; break;
       }
+      case 'batch.version.submit': return submitBatchVersion(state,transaction,actor,p);
+      case 'batch.version.select': return selectBatchVersion(state,actor,p);
       case 'batch.feedback': {
         role(actor, 'representative'); const batch = record(state, 'batches', p.batchId);
         assert(batch.status === 'frozen', '批次冻结后才能记录部门反馈');
         assert(batch.memberIds.includes(actor.id), '当前身份不在该批次参会名单中', 'FORBIDDEN', 403);
-        assert(batch.materialIds.includes(p.materialId), '材料不属于该批次');
+        assert(activeBatchMaterialIds(batch).includes(p.materialId), '请对批次当前评审版记录反馈');
         const note = text(p.note, '部门反馈', true); const coverage = batch.coverage[p.materialId];
-        const before = clone(coverage); coverage.feedbackByDepartment[actor.department] = { actorId: actor.id, note, at: now() };
+        const before = clone(coverage); coverage.feedbackByDepartment[actor.department] = { actorId: actor.id, note, at: now(), feedbackRevision: state.revision + 1 };
         if (coverage.status === 'reviewed') coverage.status = 'needs_followup';
         history(batch, actor, type, before, { materialId: p.materialId, after: clone(coverage) }); targetId = batch.id; break;
       }
       case 'batch.coverage': {
         const batch = record(state, 'batches', p.batchId);
         assert(actor.id === batch.leadId || actor.id === batch.recorderId, '仅主持人或本批次记录员可记录评审覆盖', 'FORBIDDEN', 403);
-        assert(batch.materialIds.includes(p.materialId), '材料不属于该批次');
+        assert(activeBatchMaterialIds(batch).includes(p.materialId), '请对批次当前评审版记录走查');
         const status = oneOf(p.status, ['pending', 'needs_followup', 'reviewed'], '覆盖状态');
         const note = text(p.note, '逐项讲评记录', status === 'reviewed'); const coverage = batch.coverage[p.materialId];
         if (status === 'reviewed') {
@@ -346,42 +432,123 @@ export function executeCommand(store, { type, payload, expectedRevision, actorId
       case 'batch.present': {
         const batch = record(state, 'batches', p.batchId);
         assert(actor.id === batch.leadId || actor.id === batch.recorderId, '仅主持人或本批次记录员可切换讲解位置', 'FORBIDDEN', 403);
-        assert(batch.status === 'frozen' && batch.materialIds.includes(p.materialId), '讲解位置必须属于已冻结批次');
-        const nodeRef = text(p.nodeRef, '节点标识', false, 1000); validateAnchor(store, state, p.materialId, nodeRef, '');
-        batch.presenter = { materialId: p.materialId, nodeRef, actorId: actor.id, updatedAt: now() }; targetId = batch.id; break;
+        assert(batch.status === 'frozen' && activeBatchMaterialIds(batch).includes(p.materialId), '讲解位置必须属于已冻结批次的当前评审版');
+        const nodeRef = text(p.nodeRef, '节点标识', false, 1000);
+        const presenter = { materialId: p.materialId, nodeRef, actorId: actor.id, updatedAt: now() };
+        if (Object.hasOwn(p, 'relationIndex')) {
+          const { relationIndex } = p;
+          assert(!nodeRef && Number.isSafeInteger(relationIndex) && relationIndex >= 0, '请选择一个有效的连线位置');
+          const original = transaction.material(p.materialId).document;
+          const document = projectWalkDocument(original, materialWalkEdits(state.audit, p.materialId));
+          const relation = walkElement(document, 'relation', relationIndex);
+          assert(walkRelationPosition(document, relation) === relationIndex, '该连线或其两端步骤无法明确定位');
+          presenter.relationIndex = relationIndex;
+        } else validateAnchor(transaction, state, p.materialId, nodeRef, '');
+        batch.presenter = presenter; targetId = batch.id; break;
       }
       case 'walk.edit':
       case 'walk.create':
       case 'walk.remove':
-        return changeWalk(store, state, p, actor, type);
+        return changeWalk(transaction, state, p, actor, type);
       case 'opinion.save': {
         role(actor, 'participant');
         assert(typeof p.submit === 'boolean', '请明确是否提交意见');
         const material = record(state, 'materials', p.materialId);
         const batchId = text(p.batchId, '批次标识', false, 1000);
-        if (batchId) assert(record(state, 'batches', batchId).materialIds.includes(material.id), '意见引用的材料不属于该批次');
+        if (batchId || material.batchVersion) {
+          const batch = record(state,'batches',batchId);
+          assert(p.opinionId ? isBatchReviewMaterial(batch,material) : activeBatchMaterialIds(batch).includes(material.id),
+            '请在批次的当前评审版提交新意见，已有意见可在原版本续写');
+        }
         const nodeRef = text(p.nodeRef, '节点标识', false, 1000); const relationRef = text(p.relationRef, '连线标识', false, 1000);
-        validateAnchor(store, state, material.id, nodeRef, relationRef, true);
+        validateAnchor(transaction, state, material.id, nodeRef, relationRef, true);
         const body = text(p.text, '意见内容', true);
-        let opinion;
+        let opinion, before;
         if (p.opinionId) {
           opinion = record(state, 'opinions', p.opinionId);
-          assert(opinion.authorId === actor.id, '只能修改自己的意见', 'FORBIDDEN', 403);
+          assert(opinion.authorId === actor.id, '只能修改自己录入的意见', 'FORBIDDEN', 403);
+          assert(!opinion.removal?.deleted, '这条意见已删除，请先在「我的意见」恢复后再更正', 'OPINION_REMOVED', 409);
           assert(opinion.status !== 'submitted' || p.submit, '已提交意见不能退回草稿');
           assert(opinion.materialId === material.id && opinion.batchId === batchId && opinion.nodeRef === nodeRef && opinion.relationRef === relationRef, '修改意见不能改变其材料和定位；请新增意见');
-          const before = snapshot(opinion); opinion.text = body; opinion.status = p.submit ? 'submitted' : 'draft'; opinion.updatedAt = now();
-          history(opinion, actor, type, before, { after: snapshot(opinion) });
+          const attribution = opinionAttribution(p, actor, opinionDepartments, opinion);
+          before = snapshot(opinion); opinion.text = body; opinion.status = p.submit ? 'submitted' : 'draft'; opinion.updatedAt = now();
+          if (attribution) opinion.attribution = attribution;
         } else {
-          opinion = { id: id('opinion'), materialId: material.id, batchId, nodeRef, relationRef, text: body, status: p.submit ? 'submitted' : 'draft', authorId: actor.id, history: [], createdAt: now() };
+          const attribution = opinionAttribution(p, actor, opinionDepartments);
+          opinion = { id: id('opinion'), materialId: material.id, batchId, nodeRef, relationRef, text: body, status: p.submit ? 'submitted' : 'draft', authorId: actor.id, attribution, history: [], createdAt: now() };
+          opinion.originalEntry = { text: body, status: opinion.status, attribution: clone(attribution), createdAt: opinion.createdAt };
           state.opinions.push(opinion);
         }
+        if (p.submit) opinion.feedbackRevision = state.revision + 1;
+        if (before) history(opinion, actor, type, before, { after: snapshot(opinion) });
         targetId = opinion.id; break;
+      }
+      case 'opinion.delete':
+      case 'opinion.restore': {
+        role(actor, 'participant');
+        const opinion = record(state, 'opinions', p.opinionId);
+        assert(opinion.authorId === actor.id, '只能删除或恢复自己录入的意见', 'FORBIDDEN', 403);
+        assert(p.version === opinionRemovalVersion(opinion), '这条意见已有更新，请重新打开并核对后再操作', 'OPINION_VERSION_CHANGED', 409);
+        const deleted = type === 'opinion.delete';
+        if (Boolean(opinion.removal?.deleted) === deleted) return { unchanged: true };
+        opinion.removal = { deleted, revision: state.revision + 1, actorId: actor.id, at: now() };
+        return { detail: { targetId: opinion.id, materialId: opinion.materialId, removal: clone(opinion.removal), rehearsal: true } };
+      }
+      case 'feedback.reply': {
+        role(actor, 'representative');
+        const key = text(p.key, '反馈标识', true, 4096);
+        const version = text(p.version, '反馈版本', true, 128);
+        const body = text(p.text, '回复内容', true);
+        const feedback = listFeedback(state).find(entry => entry.key === key);
+        assert(feedback, '反馈不存在或尚未提交', 'NOT_FOUND', 404);
+        assert(canHandleFeedback(actor, feedback.ownerDepartment), '只有归口部门代表可以回复这条反馈', 'FORBIDDEN', 403);
+        assert(feedback.version === version, '反馈已更新，输入已保留。请关闭窗口，核对最新反馈后再提交。', 'FEEDBACK_CHANGED', 409);
+        assert(!feedback.reply, '这条反馈已有处理结果，输入已保留。请关闭窗口查看已提交的回复。', 'FEEDBACK_ALREADY_REPLIED', 409);
+        const reply = {
+          id: id('feedback-reply'), key, version, materialId: feedback.materialId, proposerDepartment: feedback.proposerDepartment,
+          ownerDepartment: actor.department, actorId: actor.id, text: body, at: now()
+        };
+        (state.feedbackReplies ??= []).push(reply);
+        return { detail: { targetId: reply.id, materialId: reply.materialId, rehearsal: true } };
+      }
+      case 'feedback.comment': {
+        role(actor,'pmo');
+        const reply = (state.feedbackReplies ?? []).find(item => item.id === p.replyId);
+        assert(reply,'请先选择已收到归口回复的反馈','NOT_FOUND',404);
+        const body = text(p.text,'评论内容',true);
+        const requestId = text(p.requestId,'评论提交标识',true,96);
+        const prior = state.audit.find(item => item.operation === type && item.actorId === actor.id && item.detail.requestId === requestId);
+        if (prior) {
+          assert(prior.detail.replyId === reply.id && prior.detail.text === body,'本次提交标识已用于另一条评论','COMMENT_CONFLICT',409);
+          return { unchanged:true };
+        }
+        const detail = { replyId:reply.id, materialId:reply.materialId, version:reply.version, text:body, requestId };
+        const opinion = state.opinions.find(item => item.status === 'submitted' && opinionFeedbackKey(item.id) === reply.key);
+        if (opinion) return { detail: { ...detail, opinionId:opinion.id } };
+        const source = listFeedback(state).find(entry => !entry.opinion && entry.reply?.id === reply.id);
+        assert(source,'这版批次反馈已更新，请核对当前版本及其归口回复。','FEEDBACK_CHANGED',409);
+        return { detail: { ...detail, batchId:source.batchId, proposerDepartment:source.proposerDepartment, feedbackAt:source.at } };
+      }
+      case 'opinion.handle': {
+        role(actor,'recorder');
+        const opinion = record(state,'opinions',p.opinionId);
+        const version = opinionSourceVersion(opinion);
+        assert(p.version === version,'意见已更新，请查看最新内容后再处理','OPINION_VERSION_CHANGED',409);
+        assert(!opinion.removal?.deleted && opinion.status === 'submitted' && isRoutineOpinion(opinion), '只能直接处理仍有效的「无保留意见」或「部门不涉及」');
+        assert(!state.issues.some(issue => issue.opinionIds?.includes(opinion.id)), '该意见已有问题记录，请在问题台账查阅');
+        // Older pages can still send this command for an automatically archived opinion.
+        return {unchanged:true};
       }
       case 'issue.create': {
         role(actor, 'recorder');
         const materialIds = materialReferences(state, p.materialIds);
         const opinionIds = list(p.opinionIds, '来源意见');
-        opinionIds.forEach(value => { const opinion = record(state, 'opinions', value); assert(opinion.status === 'submitted', '问题只能引用已提交的意见'); assert(materialIds.includes(opinion.materialId), '来源意见对应材料未包含在问题中'); });
+        for (const value of opinionIds) {
+          const opinion = record(state,'opinions',value);
+          assert(opinion.status === 'submitted' && !opinion.removal?.deleted,'问题只能引用已提交且尚未删除的意见');
+          assert(!isRoutineOpinion(opinion),'「无保留意见」或「部门不涉及」已自动归档，可在「已处理意见」中查看');
+          assert(materialIds.includes(opinion.materialId),'来源意见对应材料未包含在问题中');
+        }
         const scope = oneOf(p.scope, ['department', 'cross_department', 'policy'], '问题范围');
         const affectedDepartments = list(p.affectedDepartments, '受影响部门', scope === 'cross_department' ? 2 : 1);
         affectedDepartments.forEach(department => assert(departments.includes(department), '受影响部门不存在'));
@@ -457,5 +624,5 @@ export function executeCommand(store, { type, payload, expectedRevision, actorId
       default: fail('未知操作类型', 'UNKNOWN_COMMAND');
     }
     return { detail: { targetId, rehearsal: true } };
-  });
+  }, { materialId: payload.materialId });
 }

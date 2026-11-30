@@ -2,6 +2,10 @@ import {splitActorRole,actorRoleValue} from './actor-selection.js';
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 export const array = value => Array.isArray(value) ? value : [];
+export function reviewIdentityName(user) {
+  const name = user?.name || '';
+  return /^local-(?:pmo|recorder|dept-\d+|authority)$/u.test(user?.id) ? name.replace(/（演练）$/u, '') : name;
+}
 export const short = (value, limit = 70) => String(value || '').length > limit ? String(value).slice(0, limit) + '…' : String(value || '');
 export const statusNames = {pending:'待确认',confirmed:'已确认材料版本',planned:'计划中',frozen:'已冻结',needs_followup:'待续议',reviewed:'已完成走查',draft:'草稿',submitted:'已提交',open:'待跟进',in_progress:'跟进中',awaiting_review:'待指定人复核',closed:'已关闭',department:'部门内',cross_department:'跨部门',policy:'涉及制度决定',approve:'同意关闭',return:'退回补充'};
 export const tag = (value, label) => `<span class="tag ${['confirmed','reviewed','closed','approve'].includes(value)?'green':['pending','needs_followup','awaiting_review','planned'].includes(value)?'amber':value==='frozen'?'blue':''}">${escape(label || statusNames[value] || value || '待明确')}</span>`;
@@ -53,7 +57,7 @@ function controlHtml(item, value, attributes, labelId) {
   const control = `name="${name}" ${attributes} ${item.required?'required':''} ${item.max?`maxlength="${item.max}"`:''}`;
   if (item.type === 'textarea') return `<textarea ${control} rows="${item.rows||3}" ${item.readOnly?'readonly':''} placeholder="${escape(item.placeholder||'')}">${escape(value)}</textarea>`;
   if (item.type === 'select') return `<select ${control}>${options(item.choices, value, item.blank || '待明确 / 暂不指定')}</select>`;
-  if (item.type === 'file') return `<input type="file" ${control} accept=".json,application/json" multiple ${item.directory?'webkitdirectory':''}><span class="subtle-text">${value?.length?`已保留上次选择的 ${value.length} 个文件；重新选择将替换本项。`:''}</span>`;
+  if (item.type === 'file') return `<input type="file" ${control} accept=".json,application/json" ${item.multiple===false?'':'multiple'} ${item.directory?'webkitdirectory':''}><span class="subtle-text">${value?.length?`已保留上次选择的 ${value.length} 个文件；重新选择将替换本项。`:''}</span>`;
   return `<input type="${item.type || 'text'}" ${control} value="${escape(value)}" placeholder="${escape(item.placeholder||'')}">`;
 }
 function fieldHtml(item, value) {

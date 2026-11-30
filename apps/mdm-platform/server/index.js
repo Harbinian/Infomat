@@ -4,6 +4,13 @@ const path = require('path');
 const fs = require('fs');
 const { assertRuntimeConfig, legacyTestMode } = require('./runtimeBoundary');
 assertRuntimeConfig(process.env);
+const { directorySplitEnabled, assertIsolatedDirectoryTarget, formalDirectoryConfig } = require('./directoryAuthorityLock');
+if (directorySplitEnabled()) {
+  const formal = formalDirectoryConfig();
+  if (!formal) assertIsolatedDirectoryTarget();
+  else if (process.env.MYSQL_DATABASE !== formal.mdmDatabase) throw new Error('DIRECTORY_FORMAL_MDM_DATABASE_MISMATCH');
+  if (process.env.HOST !== '127.0.0.1') throw new Error('DIRECTORY_SPLIT_REQUIRES_LOOPBACK');
+}
 const { requireAuth } = require('./auth');
 const { securityHeaders, csrfProtection, issueCsrfToken } = require('./security');
 const { sendBodyParserError, bodyParserError } = require('./httpErrorContract');

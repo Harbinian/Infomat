@@ -4,12 +4,17 @@ import {batchFreezeBlockers, walkCoverageReadiness} from './review-status.js';
 import {actorSelectionError} from './actor-selection.js';
 import {isCurrentMaterial,materialSource} from './material-scope.js';
 import {runJointAction} from './joint-review.js';
+import {opinionEntryLabel, opinionHistoryText} from './opinion-entry.js';
+import {canHandleFeedback, listFeedback} from './feedback-tasks.js';
+import {activeBatchMaterialIds} from './batch-versions.js';
+import {runBatchVersionAction} from './batch-version-ui.js';
+import {isRoutineOpinion,opinionRemovalVersion} from './opinion-handling.js';
 
 const text = (name,label,extra={})=>({name,label,...extra});
 const long = (name,label,extra={})=>({name,label,type:'textarea',full:true,...extra});
 const select = (name,label,items,extra={})=>({name,label,type:'select',choices:items,...extra});
 const checks = (name,label,items,extra={})=>({name,label,type:'checks',choices:items,full:true,...extra});
-const userChoices = (c,predicate=()=>true)=>c.state.users.filter(predicate).map(user=>({value:user.id,label:`${user.name} · ${user.department||'公共角色'}`}));
+const userChoices = (c,predicate=()=>true)=>c.state.users.filter(predicate).map(user=>({value:user.id,label:`${c.userName(user.id)} · ${user.department||'公共角色'}`}));
 const materialChoices = c=>c.state.materials.map(item=>({value:item.id,label:`${item.name}（${item.sourceDepartment||'待认领'} / ${materialSource(item).split(/[\\/]/).slice(-3).join('/')}）`}));
 const departments = c=>[...new Set((array(c.state.departments).length?c.state.departments:c.state.users.filter(item=>array(item.roles).includes('representative')).map(item=>item.department)).filter(value=>typeof value==='string'&&value))].map(value=>({value,label:value}));
 function open(c,config){openDialog({...config,userId:c.user.id,baseRevision:c.state.revision,getRevision:()=>c.state.revision});}
@@ -129,10 +134,44 @@ function issueFields(c,issue){
   };
   const assignment=[select('assigneeId','跟进人（可暂不指定）',userChoices(c)),text('dueDate','跟进期限（可暂不指定）',{type:'date'}),checks('reviewerIds','指定复核人',reviewers,{help:'每个受影响部门至少选择一名部门代表，其他身份可作为补充复核人。调整复核人会重置本轮复核决定。',status:reviewerStatus}),select('authorityId','有权主体（涉及制度决定时必须指定）',userChoices(c,user=>array(user.roles).includes('authority')),{full:true})];
   if(issue)return assignment;
-  return [text('title','问题标题',{required:true,full:true}),long('description','问题描述与事实依据',{required:true}),long('impact','影响与待决定事项',{required:true}),select('scope','影响范围',[{value:'department',label:'部门内'},{value:'cross_department',label:'跨部门'},{value:'policy',label:'涉及制度决定'}],{required:true}),checks('affectedDepartments','受影响部门',departments(c)),checks('materialIds','关联材料快照',materialChoices(c)),checks('opinionIds','引用已提交意见',c.state.opinions.filter(item=>item.status==='submitted').map(item=>({value:item.id,label:`${c.userName(item.authorId)}：${item.text.slice(0,100)}`}))),...assignment];
+  return [text('title','问题标题',{required:true,full:true}),long('description','问题描述与事实依据',{required:true}),long('impact','影响与待决定事项',{required:true}),select('scope','影响范围',[{value:'department',label:'部门内'},{value:'cross_department',label:'跨部门'},{value:'policy',label:'涉及制度决定'}],{required:true}),checks('affectedDepartments','受影响部门',departments(c)),checks('materialIds','关联材料快照',materialChoices(c)),checks('opinionIds','可引用的已提交意见',c.state.opinions.filter(item=>item.status==='submitted'&&!item.removal?.deleted&&!isRoutineOpinion(item)).map(item=>({value:item.id,label:`${opinionEntryLabel(item,c.userName)}：${item.text.slice(0,100)}`}))),...assignment];
 }
 export async function runAction(action,id,c){
+  if(await runBatchVersionAction(action,id,c))return;
   if(await runJointAction(action,id,c))return;
+  if(action==='comment-feedback'){
+    if(!c.role('pmo'))return;
+    const reply=c.state.issueLedgerOpinionReplies?.find(item=>item.id===id) ?? c.state.issueLedgerBatchReplies?.find(item=>item.id===id);
+    if(!reply)return;
+    const batchFeedback=listFeedback(c.state).find(entry=>!entry.opinion&&entry.key===reply.key&&entry.version===reply.version);
+    const source=batchFeedback?`批次「${batchFeedback.batchTitle}」 · ${batchFeedback.proposerDepartment}提出 · `:'';
+    const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
+    open(c,{key:`feedback-comment:${id}`,title:'添加 PMO 评论',submit:'提交评论',
+      description:`${source}《${c.materialName(reply.materialId)}》 · ${reply.ownerDepartment}已回复。提交后，所有评审身份都可以查看这条评论。`,
+      fields:[long('text','评论内容',{required:true,rows:5})],values:{requestId},trackInitialValues:true,
+      onSubmit:async({text},revision,initial)=>{
+        await c.command('feedback.comment',{replyId:id,text,requestId:initial.requestId},revision);
+        c.toast('PMO 评论已提交。');
+      },
+      onSaved:()=>{
+        const button=document.querySelector(`[data-action="comment-feedback"][data-id="${CSS.escape(id)}"]`);
+        const section=button?.closest('details');
+        if(section)section.open=true;
+        button?.focus();
+      }
+    });return;
+  }
+  if(action==='reply-feedback'){
+    const feedback=listFeedback(c.state).find(entry=>entry.key===id);
+    if(!feedback?.requiresReply||feedback.reply||!canHandleFeedback(c.user,feedback.ownerDepartment))return;
+    const recipient=feedback.proposerDepartment?`${feedback.proposerDepartment}可在「我提出的反馈」查看回复。`:'原反馈未记录提出部门。';
+    open(c,{key:`feedback-reply:${id}`,title:'回复反馈',
+      description:`归口材料《${c.materialName(feedback.materialId)}》。提交后，这条反馈转为已处理。${recipient}`,
+      fields:[long('text','回复内容',{required:true,rows:6})],submit:'提交回复',
+      onSubmit:async({text},revision)=>{await c.command('feedback.reply',{key:id,version:feedback.version,text},revision);c.toast('回复已提交，这条反馈已处理。');},
+      onSaved:()=>document.querySelector('#feedback-tasks-title')?.focus()
+    });return;
+  }
   const walkAction=/^(create|edit|remove)-walk-(step|relation)$/.exec(action);
   if(walkAction){openWalkElement(c,walkAction[2],walkAction[1]);return;}
   const material=c.state.materials.find(item=>item.id===id);
@@ -141,7 +180,7 @@ export async function runAction(action,id,c){
   const opinion=c.state.opinions.find(item=>item.id===id);
   if(action==='go-batches'){c.navigate('batches');return;}
   if(action==='confirm-material'){
-    open(c,{key:`confirm:${id}`,title:'确认本次评审的材料版本',description:'请核对来源、边界和版本理由。此确认仅为本地演练，不替代正式业务批准；其他快照继续保留。',values:{themeId:material.themeId||'',note:material.confirmationNote||''},fields:[select('themeId','确认评审主题',choices(c.state.themes),{required:true,full:true}),...(!material.sourceDepartment?[select('sourceDepartment','明确认领提交部门',[{value:c.user.department,label:c.user.department}],{required:true,full:true})]:[]),long('note','版本确认理由 / 需保留的边界',{required:true,placeholder:'说明为何采用此快照，以及仍需讨论的范围或不确定事项。'})],submit:'确认材料版本',onSubmit:async(values,revision)=>{await c.command('material.confirm',{materialId:id,...values},revision);c.toast('材料版本已确认；确认操作已留痕。');}});return;
+    open(c,{key:`confirm:${id}`,title:'确认本次评审的材料版本',description:'请核对来源、边界和版本理由。这里记录本次选用的版本。实际部门批准须另行办理，其他快照继续保留。',values:{themeId:material.themeId||'',note:material.confirmationNote||''},fields:[select('themeId','确认评审主题',choices(c.state.themes),{required:true,full:true}),...(!material.sourceDepartment?[select('sourceDepartment','明确认领提交部门',[{value:c.user.department,label:c.user.department}],{required:true,full:true})]:[]),long('note','版本确认理由 / 需保留的边界',{required:true,placeholder:'说明为何采用此快照，以及仍需讨论的范围或不确定事项。'})],submit:'确认材料版本',onSubmit:async(values,revision)=>{await c.command('material.confirm',{materialId:id,...values},revision);c.toast('材料版本已确认；确认操作已留痕。');}});return;
   }
   if(action==='link-version'){
     open(c,{key:`version:${id}`,title:'明确关联前序材料版本',description:'当前材料作为后续快照，前序原文、历史评审和问题处理记录继续保留；不会继承审核或关闭状态。',fields:[select('predecessorId','选择前序材料快照',materialChoices(c).filter(item=>item.value!==id),{required:true,full:true}),long('changeNote','变化说明与需重审的内容',{required:true})],values:{predecessorId:material.predecessorId||'',changeNote:material.changeNote||''},submit:'保存版本关联',onSubmit:async(values,revision)=>{await c.command('material.link_version',{materialId:id,...values},revision);c.toast('版本关联已记录，需关注的问题将保留提示。');}});return;
@@ -158,17 +197,17 @@ export async function runAction(action,id,c){
     const existing=batch||{},occupied=new Set(c.state.batches.filter(item=>item.id!==existing.id).flatMap(item=>item.materialIds||[]));
     const metadata=new Map(c.state.materials.map(item=>[item.id,item]));
     const matchesTheme=item=>metadata.get(item.value).themeId===batch?.themeId;
-    const available=materialChoices(c).filter(item=>!occupied.has(item.value)&&(isCurrentMaterial(c.state,item.value)||array(existing.materialIds).includes(item.value)))
+    const available=materialChoices(c).filter(item=>!metadata.get(item.value)?.batchVersion&&!occupied.has(item.value)&&(isCurrentMaterial(c.state,item.value)||array(existing.materialIds).includes(item.value)))
       .sort((a,b)=>Number(matchesTheme(b))-Number(matchesTheme(a)))
       .map(item=>{
         const material=metadata.get(item.value);
         return {...item,label:`${item.label} · ${material.status==='confirmed'?'已确认':'待代表确认'} · ${c.themeName(material.themeId)}${isCurrentMaterial(c.state,material.id)?'':' · 历史快照（原选材保留）'}`};
       });
-    open(c,{key:`batch:${id||'new'}`,title:batch?'编辑评审批次计划':'创建评审批次',description:'主讲、记录员和交接部门均由本计划明确选择。冻结前可调整；冻结后参与者与材料清单不可修改。',values:{...existing},fields:[text('title','批次名称',{required:true,full:true}),...(!batch?[select('themeId','评审主题',choices(c.state.themes),{required:true,full:true})]:[]),checks('materialIds','选入材料快照',available,{help:'新增选材只列本轮尚未分入其他主批次的材料；既有历史选材原样保留。冻结要求每份材料都已确认，且主题与批次一致。'}),checks('memberIds','参与演练身份',userChoices(c),{help:'参与者均须能够读取本批次全部评审材料；请包含主讲、记录员和各交接部门代表。'}),select('leadId','主讲 / 主持',userChoices(c)),select('recorderId','记录员',userChoices(c,user=>array(user.roles).includes('recorder'))),checks('requiredDepartments','必须反馈的交接部门',departments(c),{help:'走查完成前，所有明确选中的部门均须对该材料快照留下反馈。'})],submit:'保存批次计划',onSubmit:async(values,revision)=>{await c.command(batch?'batch.update':'batch.create',{...(batch?{batchId:id}:{}),...values},revision);c.toast('批次计划已保存。');}});return;
+    open(c,{key:`batch:${id||'new'}`,title:batch?'编辑评审批次计划':'创建评审批次',description:'主讲、记录员和交接部门均由本计划明确选择。冻结前可调整；冻结后参与者与材料清单不可修改。',values:{...existing},fields:[text('title','批次名称',{required:true,full:true}),...(!batch?[select('themeId','评审主题',choices(c.state.themes),{required:true,full:true})]:[]),checks('materialIds','选入材料快照',available,{help:'新增选材只列本轮尚未分入其他主批次的材料；既有历史选材原样保留。冻结要求每份材料都已确认，且主题与批次一致。'}),checks('memberIds','参与身份',userChoices(c),{help:'参与者均须能够读取本批次全部评审材料；请包含主讲、记录员和各交接部门代表。'}),select('leadId','主讲 / 主持',userChoices(c)),select('recorderId','记录员',userChoices(c,user=>array(user.roles).includes('recorder'))),checks('requiredDepartments','必须反馈的交接部门',departments(c),{help:'走查完成前，所有明确选中的部门均须对该材料快照留下反馈。'})],submit:'保存批次计划',onSubmit:async(values,revision)=>{await c.command(batch?'batch.update':'batch.create',{...(batch?{batchId:id}:{}),...values},revision);c.toast('批次计划已保存。');}});return;
   }
   if(action==='freeze-batch'){
     if(batchFreezeBlockers(batch,c.state).length){c.render();c.toast('冻结前还有待办理事项，请核对批次卡片。');return;}
-    open(c,{key:`freeze:${id}`,title:'冻结本批次评审基线',transient:true,description:`批次：${batch.title}。冻结后保留材料及参与清单，后续版本应另行安排。`,fields:[select('confirmation','确认以当前清单开展评审',[{value:'confirmed',label:'我已核对当前材料、参与者和交接部门'}],{required:true,full:true})],submit:'冻结批次',onSubmit:async(_,revision)=>{await c.command('batch.freeze',{batchId:id},revision);c.toast('批次已冻结，可以记录部门反馈与走查覆盖。');}});return;
+    open(c,{key:`freeze:${id}`,title:'冻结本批次评审基线',transient:true,description:`批次：${batch.title}。冻结后保留此时的材料版本及参与清单，同一材料提交新版后由 PMO 确认切换。`,fields:[select('confirmation','确认以当前清单开展评审',[{value:'confirmed',label:'我已核对当前材料、参与者和交接部门'}],{required:true,full:true})],submit:'冻结批次',onSubmit:async(_,revision)=>{await c.command('batch.freeze',{batchId:id},revision);c.toast('批次已冻结，可以记录部门反馈与走查覆盖。');}});return;
   }
   if(action==='batch-feedback'){
     open(c,{key:`feedback:${id}:${c.view.materialId}`,title:`记录${c.user.department}的交接反馈`,description:`针对当前材料快照：${c.materialName(c.view.materialId)}。可说明认可事项、分歧及需补充的证据；提交反馈不自动关闭问题。`,fields:[long('note','部门反馈',{required:true,rows:6})],submit:'提交部门反馈',onSubmit:async(values,revision)=>{await c.command('batch.feedback',{batchId:id,materialId:c.view.materialId,...values},revision);c.toast('本部门对当前快照的反馈已保存。');}});return;
@@ -185,7 +224,7 @@ export async function runAction(action,id,c){
       fields:[select('status','走查状态',statuses,{required:true,full:true}),long('note','走查结论 / 待续议内容',{required:true,rows:5})],
       submit:'记录走查覆盖',onSubmit:async(values,revision,initial)=>{
         const currentBatch=c.state.batches.find(item=>item.id===id);
-        if(!currentBatch?.materialIds.includes(materialId))throw new Error('此材料已移出批次，当前输入仍保留。');
+        if(!currentBatch||!activeBatchMaterialIds(currentBatch).includes(materialId))throw new Error('当前评审版已变化，输入仍保留。');
         const latest=walkCoverageReadiness(currentBatch,materialId);
         if(values.status==='reviewed'&&latest.completionBlocker)throw new Error(latest.completionBlocker);
         const current={status:latest.coverage.status||'pending',note:latest.coverage.note||''};
@@ -200,12 +239,35 @@ export async function runAction(action,id,c){
       }
     });return;
   }
-  if(action==='edit-opinion'){c.setOpinion(opinion);return;}
+  if(action==='edit-opinion'){
+    if(opinion?.authorId===c.user.id&&!opinion.removal?.deleted)return c.setOpinion(opinion);
+    return;
+  }
+  if(action==='delete-opinion'||action==='restore-opinion'){
+    if(opinion?.authorId!==c.user.id)return;
+    const version=opinionRemovalVersion(opinion);
+    if(action==='restore-opinion'){
+      if(!opinion.removal?.deleted)return;
+      await c.command('opinion.restore',{opinionId:id,version});
+      c.toast('意见已恢复。');return;
+    }
+    if(opinion.removal?.deleted)return;
+    if(c.hasPendingOpinion(id)){c.toast('这条意见有未提交修改，请先保存再删除。');return;}
+    open(c,{key:`delete-opinion:${id}`,title:'删除意见',transient:true,submit:'确认删除',
+      description:`请核对《${c.materialName(opinion.materialId)}》中的这条意见。删除后可在「我的意见」筛选「已删除」并恢复。已有引用和回复继续保留。`,
+      fields:[long('body','意见原文',{readOnly:true,rows:5})],values:{body:opinion.text},
+      onSubmit:async(values,revision)=>{
+        await c.command('opinion.delete',{opinionId:id,version},revision);
+        c.toast('意见已删除，可在「我的意见」恢复。');
+      }});return;
+  }
   if(action==='opinion-history'){
-    const entries=array(opinion.history).map((entry,index)=>`${index+1}. ${dateTime(entry.at||entry.createdAt)}\n修改前：${entry.before?.text??entry.beforeText??(typeof entry.before==='string'?entry.before:'未记录文本')}\n修改后：${entry.after?.text??entry.afterText??(typeof entry.after==='string'?entry.after:'未记录文本')}`).join('\n\n');
-    open(c,{key:`history:${id}`,title:'已提交意见的更正历史',description:'历史文本仅供核对，本窗口不修改意见。',values:{history:entries||'尚无更正历史。'},fields:[long('history','原文与更正记录',{rows:14,readOnly:true})],submit:'关闭历史',onSubmit:async()=>{}});return;
+    const entries=opinionHistoryText(opinion,c.userName);
+    open(c,{key:`history:${id}`,title:'意见录入历史',description:'在此核对原文、意见来源和历次更正。',values:{history:entries},fields:[long('history','原文与更正记录',{rows:14,readOnly:true})],submit:'关闭历史',onSubmit:async()=>{}});return;
   }
   if(action==='create-issue'||action==='issue-from-opinion'){
+    if(action==='issue-from-opinion'&&opinion?.removal?.deleted){c.toast('这条意见已删除。');return;}
+    if(action==='issue-from-opinion'&&isRoutineOpinion(opinion)){c.toast('这条意见已自动归档，可在问题台账的「已处理意见」中查看。');return;}
     open(c,{key:`issue:${id||'new'}`,title:'形成评审问题',description:'问题由记录员整理。引用意见保留原文；跟进人和期限允许暂不指定，复核人及涉及制度决定的有权主体必须明确。',fields:issueFields(c),values:opinion?{description:opinion.text,materialIds:[opinion.materialId],opinionIds:[opinion.id]}:{},submit:'创建问题',onSubmit:async(values,revision)=>{requireIssueReviewCoverage(c,values.affectedDepartments,values.reviewerIds);await c.command('issue.create',values,revision);c.toast('问题已建立，并保留与原意见的关联。');}});return;
   }
   if(action==='assign-issue'){
@@ -218,7 +280,7 @@ export async function runAction(action,id,c){
     openIssue(c,id,{key:`review:${id}`,title:'记录指定复核人的决定',description:'各指定复核人分别表达意见。全部同意后才可能关闭；制度问题还需已指定有权主体的决定依据。',fields:[select('decision','复核决定',[{value:'approve',label:'同意关闭'},{value:'return',label:'退回补充'}],{required:true,full:true}),long('note','复核理由 / 退回要求',{required:true,rows:6})],submit:'提交复核决定',onSubmit:async(values,revision)=>{await c.command('issue.review',{issueId:id,...values},revision);c.toast('复核决定已记录。');}});return;
   }
   if(action==='authority-issue'){
-    openIssue(c,id,{key:`authority:${id}`,title:'记录有权主体的决定依据',description:'仅记录本问题已指定有权主体的决定依据；不能代替其他指定复核人的复核。此处为本地演练身份。',fields:[long('evidence','决定内容、依据与可追溯出处',{required:true,rows:7})],submit:'记录决定依据',onSubmit:async(values,revision)=>{await c.command('issue.authority',{issueId:id,...values},revision);c.toast('有权主体的决定依据已留痕。');}});return;
+    openIssue(c,id,{key:`authority:${id}`,title:'记录有权主体的决定依据',description:'仅记录本问题已指定有权主体的决定依据；不能代替其他指定复核人的复核。操作记录使用当前所选本地身份。',fields:[long('evidence','决定内容、依据与可追溯出处',{required:true,rows:7})],submit:'记录决定依据',onSubmit:async(values,revision)=>{await c.command('issue.authority',{issueId:id,...values},revision);c.toast('有权主体的决定依据已留痕。');}});return;
   }
   if(action==='reopen-issue'){
     openIssue(c,id,{key:`reopen:${id}`,title:'重新打开已关闭问题',description:'保留此前关闭与复核历史，并清空本轮复核决定，重新进入跟进。',fields:[long('reason','重新打开的原因与新证据',{required:true,rows:6})],submit:'重新打开问题',onSubmit:async(values,revision)=>{await c.command('issue.reopen',{issueId:id,...values},revision);c.toast('问题已重新打开，原关闭历史继续保留。');}});return;

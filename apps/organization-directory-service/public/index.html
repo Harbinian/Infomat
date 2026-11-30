@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>组织与员工目录 | Infomat</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header class="masthead"><div><strong>Infomat</strong><span>组织与员工目录</span></div><div id="session-actions" hidden>
+    <span id="signed-in-name"></span><button type="button" id="logout">退出登录</button>
+  </div></header>
+  <main>
+    <section id="login" class="login-card" aria-labelledby="login-title">
+      <h1 id="login-title">登录组织与员工目录</h1>
+      <p>使用 MDM 平台账号登录。</p>
+      <form id="login-form">
+        <label>工号<input name="loginName" autocomplete="username" maxlength="128" required></label>
+        <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" type="submit">登录</button>
+      </form>
+      <p id="login-status" class="message" role="status"></p>
+    </section>
+    <div id="workspace" class="workspace" hidden>
+      <nav aria-label="组织与员工目录导航">
+        <button type="button" data-view="person" aria-current="page">员工</button>
+        <button type="button" data-view="department">部门</button>
+        <button type="button" data-view="office">办公室</button>
+        <a href="/research-attendance/">研发工时统计</a>
+        <button id="batch-nav" type="button" data-view="batch">批量导入</button>
+        <button type="button" data-transfer-import="transfer_apply" hidden>批量办理调岗</button>
+        <button type="button" data-transfer-import="transfer_history" hidden>历史调岗补录</button>
+        <button id="audit-nav" type="button" data-view="audit">变更记录</button>
+      </nav>
+      <section class="content" aria-labelledby="view-heading">
+        <div class="page-heading"><h1 id="view-heading">员工</h1><div class="heading-actions">
+          <a id="export-transfers" href="/api/directory/transfers/export" hidden>导出全部调岗记录</a>
+          <button id="refresh" type="button">刷新目录</button>
+        </div></div>
+        <p id="workspace-status" class="message" role="status"></p>
+        <div id="directory-view" class="columns">
+          <section class="panel" aria-label="目录列表">
+            <div class="list-controls"><label for="search">搜索</label><input id="search" type="search" placeholder="姓名、工号或部门"><button id="add" class="primary" type="button">新增员工</button></div>
+            <div class="list-controls" id="person-department-filter"><label for="person-department">按部门查看</label><select id="person-department"><option value="">全部部门</option></select></div>
+            <div id="records" class="records"></div>
+          </section>
+          <section id="editor" class="panel editor" aria-labelledby="editor-title">
+            <div class="editor-heading">
+              <h2 id="editor-title">查看目录</h2>
+              <div id="personnel-actions" hidden>
+                <button id="register-transfer" type="button">登记调岗</button>
+                <button id="show-transfer-history" type="button" aria-controls="transfer-history" aria-expanded="false">调岗记录</button>
+              </div>
+            </div>
+            <p id="editor-empty">选择左侧记录查看详情。</p>
+            <form id="editor-form" hidden>
+              <fieldset id="editor-fields" class="fields"></fieldset>
+              <div id="comparison" hidden></div>
+              <div id="editor-actions" class="actions">
+                <button id="check-change" type="submit">核对本次变更</button>
+                <button id="save" class="primary" type="button" disabled>保存并生效</button>
+              </div>
+            </form>
+            <section id="transfer-history" aria-label="调岗记录" hidden>
+              <a id="export-person-transfers" href="/api/directory/transfers/export">导出该员工调岗记录</a>
+              <p id="transfer-status" class="message" role="status"></p>
+              <table id="transfer-records" class="changes" hidden>
+                <thead><tr><th scope="col">生效日期</th><th scope="col">调岗前</th><th scope="col">调岗后</th><th scope="col">调岗原因</th><th scope="col">登记人</th></tr></thead>
+                <tbody id="transfer-record-rows"></tbody>
+              </table>
+              <button id="more-transfer-records" type="button" hidden>加载更早记录</button>
+            </section>
+          </section>
+        </div>
+        <section id="batch-view" class="panel editor" aria-label="批量导入目录" hidden>
+          <form id="batch-form">
+            <fieldset id="batch-inputs" class="batch-inputs">
+              <div class="field"><label for="batch-kind">目录范围</label><select id="batch-kind"><option value="roster">员工</option><option value="organization">部门与办公室</option><option value="transfer_apply">待办理调岗</option><option value="transfer_history">历史调岗补录</option></select></div>
+              <div class="field"><label for="batch-title">导入名称</label><input id="batch-title" maxlength="255" required value="员工目录导入"></div>
+              <div class="field"><label for="batch-file">Excel 或 UTF-8 CSV 文件</label><input id="batch-file" type="file" accept=".xlsx,.csv"></div>
+              <div class="field"><label id="batch-reason-label" for="batch-reason">变更原因</label><textarea id="batch-reason" rows="2" maxlength="2000" required></textarea></div>
+              <div class="field" id="batch-sheet-field" hidden><label for="batch-sheet">工作表</label><select id="batch-sheet"></select></div>
+              <div class="batch-actions"><button id="batch-read" type="button" disabled>读取文件</button><a id="batch-template" href="/api/directory/import/template?kind=roster">下载 Excel 模板</a></div>
+              <p id="batch-transfer-instructions" hidden></p>
+              <section class="batch-mapping" id="batch-mapping-section" aria-labelledby="batch-mapping-heading" hidden>
+                <h2 id="batch-mapping-heading">列对应关系</h2>
+                <div id="batch-mapping"></div>
+                <div id="batch-sample"></div>
+                <button type="submit">核对导入内容</button>
+              </section>
+            </fieldset>
+            <section id="batch-review" aria-labelledby="batch-review-title" hidden>
+              <h2 id="batch-review-title">核对变更结果</h2>
+              <p id="batch-summary"></p>
+              <ul id="batch-errors" class="batch-errors"></ul>
+              <div id="batch-differences"></div>
+              <p id="batch-save-status" class="message" data-error="true" role="status" hidden></p>
+              <div class="batch-actions batch-commit"><label id="batch-confirmation"><input id="batch-confirm" type="checkbox"> 已核对文件、列对应关系及变更结果</label><button id="batch-save" class="primary" type="button" disabled>保存整批并生效</button></div>
+            </section>
+          </form>
+          <button id="batch-view-audit" type="button" hidden>查看本次变更记录</button>
+        </section>
+        <div id="audit-view" class="columns" hidden>
+          <section class="panel" aria-label="变更记录列表">
+            <div class="list-controls"><label for="audit-kind">记录范围</label><select id="audit-kind"><option value="roster">员工</option><option value="organization">部门与办公室</option></select></div>
+            <div id="audit-records" class="records"></div>
+          </section>
+          <section class="panel editor" id="audit-detail" aria-label="变更详情"><p>选择一条记录查看变更原因及前后内容。</p></section>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

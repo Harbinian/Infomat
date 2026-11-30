@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Infomat 应用门户：流程编制、数据核对、项目协作与开发工具的统一入口。">
+  <meta name="description" content="Infomat 工作门户提供业务流程、数据管理、项目协作与开发工具的应用入口。">
   <title>Infomat · 工作门户</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
@@ -27,7 +27,7 @@
     <header class="topbar"><div class="breadcrumb">工作空间 <span>/</span> <strong>应用中心</strong></div><div class="topbar-right"><time id="today"></time><span class="header-divider"></span><span class="environment">桌面门户</span></div></header>
     <main id="main" tabindex="-1">
       <section class="intro" aria-labelledby="page-title">
-        <div><p class="eyebrow">YOUR WORK, CONNECTED</p><h1 id="page-title">工作，从这里开始<span>。</span></h1><p class="intro-copy">流程编制、数据核对与项目协作，一个入口直达。</p></div>
+        <div><p class="eyebrow">YOUR WORK, CONNECTED</p><h1 id="page-title">工作，从这里开始<span>。</span></h1><p class="intro-copy">业务流程、数据管理与项目协作，一个入口直达。</p></div>
         <div class="intro-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><i>INFOMAT</i></div>
       </section>
       <section class="overview" aria-label="应用概况">
@@ -47,6 +47,17 @@
       </section>
     </main>
   </div>
-  <dialog id="help-dialog" aria-labelledby="help-title"><div class="dialog-heading"><span class="eyebrow">ABOUT THIS WORKSPACE</span><button id="close-help" aria-label="关闭使用说明">×</button></div><h2 id="help-title">门户使用说明</h2><p>选择应用卡片中的“进入应用”，在新标签页中打开原应用。各应用的账号、权限和数据仍由各自系统管理。</p><dl><dt>搜索与收藏</dt><dd>可按名称、用途、关键词和端口搜索。星标收藏只保存在当前浏览器，门户不保存业务内容。</dd><dt>网页状态</dt><dd>检查固定入口的网页响应，结果最多缓存 30 秒。它不代表容器健康、数据库连接正常、业务功能可用或已经验收；局域网终端能否访问仍以该终端实测为准。</dd><dt>访问地址</dt><dd>应用入口沿用当前门户的主机地址。可通过服务器任一局域网 IPv4 地址访问门户，再进入相应应用。</dd><dt>应用内容边界</dt><dd>流程联合评审保留隔离演练身份；部门职能配套保留参考与建议性质。门户不改变任何应用的业务状态或确认结果。</dd></dl><button id="confirm-help" class="primary-button">知道了</button></dialog>
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <div class="dialog-heading"><span class="eyebrow">ABOUT THIS WORKSPACE</span><button id="close-help" aria-label="关闭使用说明">×</button></div>
+    <h2 id="help-title">门户使用说明</h2>
+    <p>选择卡片上的“进入应用”或“查看分析”，在新标签页中打开相应页面。各应用独立管理账号、权限和业务数据。</p>
+    <dl>
+      <dt>搜索与收藏</dt><dd>可按名称、用途、关键词和端口搜索。星标收藏只保存在当前浏览器。</dd>
+      <dt>网页状态</dt><dd>状态基于门户服务器收到的入口网页响应，结果最多缓存 30 秒。业务可用性以应用内结果为准，局域网访问以使用终端实测为准。</dd>
+      <dt>访问地址</dt><dd>从哪张网卡打开门户，各独立应用就使用这张网卡的地址和各自的端口。字段有值分析在门户内打开。</dd>
+      <dt>使用范围</dt><dd>流程联合评审使用隔离演练身份，部门职能和流程配套建议供查阅。字段有值分析基于页面标明日期的数据快照。</dd>
+    </dl>
+    <button id="confirm-help" class="primary-button">知道了</button>
+  </dialog>
 </body>
 </html>

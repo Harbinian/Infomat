@@ -52,9 +52,10 @@ scripts/AGENTS.md
 |---|---|---|---|---|
 | `apps/` | 可运行应用集合 | 子目录 README | 新应用必须有独立 README、运行命令和数据边界 | 不放业务资料原件 |
 | `apps/infomat-portal/` | 独立桌面应用门户，本机8080预览 | `README.md`、`services.json`、`server.mjs`、`public/`、`compose.yaml` | 维护应用导航、搜索、浏览器收藏及固定网页响应检查 | 不挂载Docker socket、不连接业务库、不操作其他容器、不扩展既有应用访问权限 |
-| `apps/process-review-service/` | 独立跨部门流程评审的本地隔离版本 | `AGENTS.md`、`README.md`、`API.md`、`server.mjs`、`domain.mjs`、`store.mjs`、`public/` | 维护主题批次、材料快照、意见问题、分层复核和系统性问题观察；本机隔离SQLite与合成演练身份 | 不调用或修改MDM平台/3001，不连接正式库，不把演练身份和确认当作真实任命或业务验收 |
+| `apps/organization-directory-service/` | 组织人员独立维护服务的本地隔离候选 | `README.md`、`server.cjs`、`batch-import.cjs`、`mdm-session.cjs`、`mysql-layout.cjs`、`public/` | MDM账号登录、单条和Excel/CSV批量维护、变更及历史审计；独立MySQL库保留稳定组织及员工标识 | 仅配对隔离MDM，账号与角色授权由MDM办理 |
+| `apps/process-review-service/` | 独立跨部门流程评审的本地隔离版本 | `AGENTS.md`、`README.md`、`API.md`、`server.mjs`、`domain.mjs`、`store.mjs`、`mysql-store.mjs`、`public/` | 维护主题批次、材料快照、意见问题、分层复核和系统性问题观察；当前使用隔离SQLite，MySQL候选用于回环验证，均采用合成演练身份 | 不调用或修改MDM平台/3001，不连接正式库，不把演练身份和确认当作真实任命或业务验收 |
 | `apps/data-lineage-review-service/` | 9992 字段血缘与主键评审 | `AGENTS.md`、`README.md`、`compose.yaml` | 只读挂载评审清单，在独立 SQLite 数据卷保存评审矩阵及修订 | 宿主机全地址访问，评审数据独立保存 |
-| `apps/sql-in-tool/` | Excel 单列转 SQL IN 的独立离线工具 | `README.md`、`index.html` | 维护单文件页面、转换及复制；双击打开，无需服务或依赖 | 不连接数据库、不上传输入、不持久化用户内容 |
+| `apps/sql-in-tool/` | Excel 单列转 SQL IN、JSON 转 Excel 单列的独立离线工具 | `README.md`、`index.html` | 维护单文件页面、转换及复制；双击打开，无需服务或依赖 | 不连接数据库、不上传输入、不持久化用户内容 |
 | `apps/u8-stock-order-query/` | U8 出入库订单归属与销售质量编号核查服务；整个目录仅在本机保留，由 Git 忽略 | 本机 README、`server.mjs`、`public/`、`scripts/`、`compose.yaml` | 固定账套只读查询、销售质量编号唯一性独立页、中文字段说明、北京时间显示；Docker 3088 全 IPv4 监听，独立启动和停止 | 不写 U8 单据，不用管理员账号提供网页查询，不自动回填或修改归属，不操作其他服务 |
 | `apps/order-reconciliation-service/` | 9998 独立订单链路盘点；Docker全IP服务与独立结果数据卷 | `README.md`、`compose.yaml`、`Dockerfile`、`server.mjs`、`collector.mjs`、`source-node.mjs`、`reconcile.mjs`、`rules.json`、`sql/`、`public/`、`scripts/` | 维护三源固定只读采集、批次快照、关联核对与桌面页面；部署及复核证据进入本应用专属artifacts目录 | 不写源业务库，不触发转单，不依赖MDM平台，不操作无关端口或服务，不删除结果卷 |
 | `apps/mdm-platform/` | MDM平台源码及MDM平台内编制候选 | `package.json`、`server/`、`frontend/`、`public/`、`scripts/` | 平台功能、编制草稿及提交、平台测试和维护脚本在此修改；前后端以API分离，候选不表示正式切换 | 不放 PMO 甘特图、流程制度原文、历史方案；不自动接管或停止3001实例 |

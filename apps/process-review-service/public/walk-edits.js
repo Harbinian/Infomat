@@ -45,6 +45,15 @@ export function walkElement(document, kind, index) {
   return document?.[collections[kind]]?.find((element, position) => (element?.[sourceIndex] ?? position) === index);
 }
 
+export function walkAnchor(document, {nodeRef, relationRef}) {
+  if (!nodeRef && !relationRef) return;
+  const kind = nodeRef ? 'step' : 'relation';
+  const field = nodeRef ? 'behavior_ref' : 'relation_ref';
+  const entries = document?.[collections[kind]] || [];
+  const matches = entries.filter(element => element?.[field] === (nodeRef || relationRef));
+  if (matches.length === 1) return {kind, element:matches[0], index:entries.indexOf(matches[0])};
+}
+
 export function walkEndpoints(document) {
   const nodes = document?.behaviors || [];
   const counts = new Map();
@@ -55,11 +64,21 @@ export function walkEndpoints(document) {
       : []);
 }
 
-export function walkElementLabel(document,kind,element){
+export function walkRelationPosition(document, relation) {
+  if (!relation) return -1;
+  const endpoints = new Set(walkEndpoints(document).map(endpoint => endpoint.value));
+  if (!endpoints.has(relation.from_behavior_ref) || !endpoints.has(relation.to_behavior_ref)) return -1;
+  return walkElementIndex(document, 'relation', relation);
+}
+
+export function walkElementLabel(document,kind,element,{numberEndpoints=false}={}){
   if(kind==='step')return element.behavior_name||'未命名步骤';
+  const steps=document.behaviors||[];
   const endpoint=(reference,fallback)=>{
-    const matches=(document.behaviors||[]).filter(node=>node?.behavior_ref===reference);
-    return matches.length===1?matches[0].behavior_name||'未命名步骤':fallback;
+    const matches=steps.filter(node=>node?.behavior_ref===reference);
+    if(matches.length!==1)return fallback;
+    const name=matches[0].behavior_name||'未命名步骤';
+    return numberEndpoints?`步骤 ${steps.indexOf(matches[0])+1} ${name}`:name;
   };
   const condition=element.condition?`（${element.condition}）`:'';
   return `${endpoint(element.from_behavior_ref,'起点待核对')} → ${endpoint(element.to_behavior_ref,'终点待核对')}${condition}`;
@@ -74,10 +93,11 @@ function containsWalkReference(value,pattern,reference){
 export function walkRemovalBlockers(document,kind,index,presenters=[]){
   const element=walkElement(document,kind,index);
   if(!element)return ['该元素已从共享走查图移除。'];
-  const reference=element[kind==='step'?'behavior_ref':'relation_ref'];
-  if(!reference)return [];
   const blockers=[];
+  if(kind==='relation'&&presenters.some(item=>item.relationIndex===index))blockers.push('主持投屏仍定位到该连线，请先发布其他位置。');
   const collection=collections[kind],referenceKey=kind==='step'?'behavior_ref':'relation_ref';
+  const reference=element[referenceKey];
+  if(!reference)return blockers;
   if(document[collection].filter(item=>item?.[referenceKey]===reference).length!==1)blockers.push('该元素的标识对应多条记录，请先核对。');
   if(kind==='step'){
     const lines=(document.flow_relations||[]).filter(line=>line?.from_behavior_ref===reference||line?.to_behavior_ref===reference);

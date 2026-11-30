@@ -1,5 +1,14 @@
 const chinese = /[\u3400-\u9fff]/u;
 
+const jsonLabels = {
+  data_field: { container: '逻辑实体', item: '逻辑模型属性' },
+  form_item: { container: '业务表单', item: '表单数据项' },
+};
+
+export function jsonReviewLabels(field) {
+  return jsonLabels[field.jsonKind];
+}
+
 export function fieldLabel(field) {
   const label = field.displayName || field.businessLabel;
   if (field.system === '用友U8' || field.system === 'KFU8QZ') return label && chinese.test(label) ? label : '字段含义待核实';
@@ -7,7 +16,30 @@ export function fieldLabel(field) {
 }
 
 export function tableLabel(field) {
-  return field.tableLabel || (field.system === '用友U8' ? '来源表待核对' : field.table);
+  const label = field.tableLabel || (field.system === '用友U8' ? '来源表待核对' : field.table);
+  const names = jsonReviewLabels(field);
+  if (!names) return label;
+  const prefix = field.jsonKind === 'data_field'
+    ? /^(.*? \/ .*? \/ )数据对象(?=\d+：)/u
+    : /^(.*? \/ .*? \/ )表单(?=\d+：)/u;
+  return label.replace(prefix, (_, owner) => owner + names.container);
+}
+
+export function fieldSourceLocation(field) {
+  const location = field.sourceLocation;
+  if (!location) return location;
+  if (field.jsonKind === 'data_field') return location.replace(/^数据对象(\d+) · 字段(\d+)$/u, '逻辑实体$1 · 属性$2');
+  if (field.jsonKind === 'form_item') return location.replace(/ · 表单项(?=\d+$)/u, ' · 表单数据项');
+  return location;
+}
+
+export function reviewReferencePresentation(reference, field) {
+  const names = jsonReviewLabels(field);
+  if (!names || reference.id !== 'JSON-' + field.id.slice(5)) return reference;
+  return { ...reference,
+    title: field.jsonKind === 'data_field' ? '逻辑模型属性的产生与使用' : '表单数据项的填写与引用',
+    source: [field.processName, names.item, fieldLabel(field)].filter(Boolean).join(' / '),
+  };
 }
 
 export function fieldLocation(field) {

@@ -1,0 +1,13 @@
+# Deployment overlay: preserve the verified running PMO image and its styling.
+# Input: existing local image and changed source. Output: a new image; no data writes.
+ARG PMO_BASE_IMAGE=infomat-dcmm/pmo:20261125
+FROM ${PMO_BASE_IMAGE}
+USER root
+COPY pmo/gantt-react/src/App.jsx /app/pmo/gantt-react/src/App.jsx
+COPY pmo/gantt-react/vite.config.js /app/pmo/gantt-react/vite.config.js
+COPY pmo/gantt-react/plugins/pmoProjectRewardsPlugin.js /app/pmo/gantt-react/plugins/pmoProjectRewardsPlugin.js
+COPY apps/project-rewards-service/*.mjs /app/apps/project-rewards-service/
+COPY apps/project-rewards-service/public /app/apps/project-rewards-service/public
+RUN rm -f /app/apps/project-rewards-service/evaluation.mjs /app/apps/project-rewards-service/public/evaluation.js
+RUN mkdir -p /app/artifacts/pmo/project-rewards-demo && chown node:node /app/artifacts/pmo/project-rewards-demo
+USER node

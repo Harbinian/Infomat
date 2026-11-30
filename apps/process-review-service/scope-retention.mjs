@@ -2,7 +2,12 @@ import {bindReviewRound} from './review-round.mjs';
 
 /** Select an explicitly authorized operational scope without rewriting surviving records. */
 export function retainRoundRecords(state,audit,round){
+  if(round.retainedSnapshots?.length)throw new Error('清单含明确保留的历史版本，不执行范围缩减；请保留原材料、版本关系及审计');
   const bound=bindReviewRound(state,{...round,retainOnly:false}),keepMaterials=new Set(bound.materialIds);
+  if(state.materials.some(material=>material.batchVersion&&!keepMaterials.has(material.batchVersion.baselineId))){
+    throw new Error('已有批次材料版本；移出其基线前须明确处理修订稿、原反馈及审核记录');
+  }
+  for(const material of state.materials)if(material.batchVersion&&keepMaterials.has(material.batchVersion.baselineId))keepMaterials.add(material.id);
   if(state.jointReviews?.length&&state.materials.some(item=>!keepMaterials.has(item.id)))throw new Error('已有连续联合评审事项；范围缩减须另行核对完整事项、通过包及审计引用，原数据保留');
   const allObjects=new Set(state.materials.map(item=>item.id));
   const keptObjects=new Set(keepMaterials);
@@ -35,6 +40,11 @@ export function retainRoundRecords(state,audit,round){
   }
   next.observations=state.observations.filter(item=>classify([...(item.materialIds||[]),...(item.issueIds||[])],item.id));
   for(const item of next.observations)keptObjects.add(item.id);
+  if(state.feedbackReplies){
+    next.feedbackReplies=state.feedbackReplies.filter(reply=>keepMaterials.has(reply.materialId));
+    for(const reply of state.feedbackReplies)allObjects.add(reply.id);
+    for(const reply of next.feedbackReplies)keptObjects.add(reply.id);
+  }
   const referencedIds=value=>{
     if(typeof value==='string')return allObjects.has(value)?[value]:[];
     if(Array.isArray(value))return value.flatMap(referencedIds);

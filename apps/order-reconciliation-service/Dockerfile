@@ -7,6 +7,9 @@ COPY server.mjs store.mjs collector.mjs reconcile.mjs source-node.mjs detail-evi
 COPY scripts/audit-quantity.py scripts/order-checks.py scripts/material-checks.py scripts/chain-checks.py scripts/unified-statistics.py scripts/risk-context.py scripts/preserve-material-checks.mjs scripts/preserve-order-checks.mjs ./scripts/
 COPY scripts/check-persistence.py ./scripts/
 COPY processing-checks.mjs ./
+COPY supply-trace.mjs ./
+COPY material-readiness.mjs ./
+COPY scripts/supply-trace.py scripts/run-supply-trace.mjs ./scripts/
 COPY publication-worker.mjs ./
 COPY scripts/processing-checks.py ./scripts/
 COPY sql ./sql

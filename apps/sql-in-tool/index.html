@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="离线将 Excel 单列内容转换为 SQL IN 查询条件。">
+  <meta name="description" content="离线将 Excel 单列转换为 SQL IN 条件，或将 DataGrip 复制的 JSON 转换为 Excel 单列。">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Excel 列转 SQL IN</title>
+  <title>数据转换工具</title>
   <style>
     :root { color-scheme: light; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; color: #203047; background: #f3f5f9; }
     * { box-sizing: border-box; }
@@ -24,6 +24,10 @@
     .local { font-size: 13px; color: #53647a; display: flex; gap: 8px; align-items: center; }
     .dot { width: 7px; height: 7px; background: #42967c; border-radius: 50%; }
     main { max-width: 1540px; margin: 0 auto; padding: 30px 36px 22px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 22px; }
+    .tabs [aria-selected="true"] { border-color: #4456cb; background: #eef0ff; color: #3445a6; }
+    .tabpanel > .workspace { margin-top: 24px; }
+    .tabpanel > .options + .workspace { margin-top: 0; }
     h1 { font-size: 29px; letter-spacing: -.7px; margin: 0 0 10px; font-weight: 650; }
     .intro { color: #64748b; margin: 0; font-size: 14px; }
     .options { margin: 24px 0 20px; display: flex; flex-wrap: wrap; gap: 22px; align-items: center; background: white; border: 1px solid #dfe5ef; padding: 16px 20px; border-radius: 12px; font-size: 14px; }
@@ -41,7 +45,7 @@
     .head-actions button { font-size: 13px; padding: 7px 12px; }
     textarea { display: block; resize: vertical; width: calc(100% - 44px); min-height: 270px; height: 270px; margin: 0 22px; padding: 17px; border: 1px solid #d5deeb; border-radius: 8px; font: 14px/1.8 Consolas, "Microsoft YaHei", monospace; color: #203047; tab-size: 4; }
     textarea::placeholder { color: #99a5b5; }
-    #output { background: #f8f9fd; color: #3445a6; }
+    textarea[readonly] { background: #f8f9fd; color: #3445a6; }
     .panel-foot { padding: 14px 22px 18px; min-height: 52px; font-size: 12px; color: #708096; }
     .stats { display: flex; gap: 18px; flex-wrap: wrap; }
     .stats strong { color: #34445c; font-weight: 650; }
@@ -59,48 +63,77 @@
     <div class="local"><span class="dot" aria-hidden="true"></span> 离线使用 · 数据仅在当前页面处理</div>
   </header>
   <main>
-    <h1>Excel 列转 SQL IN</h1>
-    <p class="intro">复制 Excel 中的一列，粘贴后自动生成查询条件，再复制到 SQL 编辑器。</p>
-    <div class="options" aria-label="转换选项">
-      <label class="select-field" for="value-type">值类型
-        <select id="value-type"><option value="text">文本（加单引号）</option><option value="number">数字（不加引号）</option></select>
-      </label>
-      <label class="select-field" for="dialect">文本转义
-        <select id="dialect"><option value="standard">标准 SQL / SQL Server</option><option value="mysql">MySQL（反斜杠转义开启）</option></select>
-      </label>
-      <div class="checks">
-        <label class="check"><input type="checkbox" id="trim" checked>去掉首尾空白</label>
-        <label class="check"><input type="checkbox" id="dedupe" checked>去除重复值</label>
-        <label class="check"><input type="checkbox" id="skip-header">跳过首行表头</label>
-        <label class="check"><input type="checkbox" id="multiline">每行一个值</label>
+    <div class="tabs" role="tablist" aria-label="转换方式">
+      <button id="sql-tab" type="button" role="tab" aria-selected="true" aria-controls="sql-panel">Excel 列转 SQL IN</button>
+      <button id="json-tab" type="button" role="tab" aria-selected="false" aria-controls="json-panel" tabindex="-1">JSON 转 Excel 列</button>
+    </div>
+    <div class="tabpanel" id="sql-panel" role="tabpanel" aria-labelledby="sql-tab">
+      <h1>Excel 列转 SQL IN</h1>
+      <p class="intro">复制 Excel 中的一列，粘贴后自动生成查询条件，再复制到 SQL 编辑器。</p>
+      <div class="options" aria-label="转换选项">
+        <label class="select-field" for="value-type">值类型
+          <select id="value-type"><option value="text">文本（加单引号）</option><option value="number">数字（不加引号）</option></select>
+        </label>
+        <label class="select-field" for="dialect">文本转义
+          <select id="dialect"><option value="standard">标准 SQL / SQL Server</option><option value="mysql">MySQL（反斜杠转义开启）</option></select>
+        </label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="trim" checked>去掉首尾空白</label>
+          <label class="check"><input type="checkbox" id="dedupe" checked>去除重复值</label>
+          <label class="check"><input type="checkbox" id="skip-header">跳过首行表头</label>
+          <label class="check"><input type="checkbox" id="multiline">每行一个值</label>
+        </div>
       </div>
+      <div class="workspace">
+        <section class="panel" aria-labelledby="input-title">
+          <div class="panel-head">
+            <span class="step">01</span><h2 id="input-title"><label for="input">粘贴 Excel 单列</label></h2>
+            <div class="head-actions"><button id="example" type="button">填入示例</button><button id="clear" type="button" disabled>清空</button></div>
+          </div>
+          <textarea id="input" spellcheck="false" placeholder="例如：&#10;A001&#10;A002&#10;A003&#10;&#10;仅粘贴需要查询的那一列。" aria-describedby="input-help"></textarea>
+          <div class="panel-foot" id="input-help">支持 Windows 换行及 Excel 双引号包裹的单元格；粘贴多列时会提示修正。</div>
+        </section>
+        <section class="panel" aria-labelledby="output-title">
+          <div class="panel-head">
+            <span class="step">02</span><h2 id="output-title"><label for="output">SQL 查询条件</label></h2>
+            <div class="head-actions"><button id="copy" type="button" class="primary" disabled>复制 SQL 条件</button></div>
+          </div>
+          <textarea id="output" readonly spellcheck="false" placeholder="IN ('A001', 'A002', 'A003')" aria-describedby="output-help"></textarea>
+          <div class="panel-foot stats" id="output-help">
+            <span>输入 <strong id="row-count">0</strong> 行</span><span>输出 <strong id="value-count">0</strong> 项</span>
+            <span>忽略空行 <strong id="blank-count">0</strong></span><span>去重 <strong id="duplicate-count">0</strong></span>
+          </div>
+        </section>
+      </div>
+      <div class="feedback" id="feedback" role="status" aria-live="polite">等待粘贴。编号、工号等带前导零的内容，请使用文本模式。</div>
+      <footer class="notes">
+        <p>用法：在查询中写 <code>WHERE 字段名</code>，再粘贴右侧条件。只生成条件，不连接数据库。<br>文本中的单引号会自动转义；默认保留前导零，字符 <code>NULL</code> 按普通文本处理。</p>
+        <p>所有内容仅保留在当前页面内存中，关闭后不保存。<br>Excel 已丢失的前导零或数字精度，无法通过本工具恢复。</p>
+      </footer>
     </div>
-    <div class="workspace">
-      <section class="panel" aria-labelledby="input-title">
-        <div class="panel-head">
-          <span class="step">01</span><h2 id="input-title"><label for="input">粘贴 Excel 单列</label></h2>
-          <div class="head-actions"><button id="example" type="button">填入示例</button><button id="clear" type="button" disabled>清空</button></div>
-        </div>
-        <textarea id="input" spellcheck="false" placeholder="例如：&#10;A001&#10;A002&#10;A003&#10;&#10;仅粘贴需要查询的那一列。" aria-describedby="input-help"></textarea>
-        <div class="panel-foot" id="input-help">支持 Windows 换行及 Excel 双引号包裹的单元格；粘贴多列时会提示修正。</div>
-      </section>
-      <section class="panel" aria-labelledby="output-title">
-        <div class="panel-head">
-          <span class="step">02</span><h2 id="output-title"><label for="output">SQL 查询条件</label></h2>
-          <div class="head-actions"><button id="copy" type="button" class="primary" disabled>复制 SQL 条件</button></div>
-        </div>
-        <textarea id="output" readonly spellcheck="false" placeholder="IN ('A001', 'A002', 'A003')" aria-describedby="output-help"></textarea>
-        <div class="panel-foot stats" id="output-help">
-          <span>输入 <strong id="row-count">0</strong> 行</span><span>输出 <strong id="value-count">0</strong> 项</span>
-          <span>忽略空行 <strong id="blank-count">0</strong></span><span>去重 <strong id="duplicate-count">0</strong></span>
-        </div>
-      </section>
+    <div class="tabpanel" id="json-panel" role="tabpanel" aria-labelledby="json-tab" hidden>
+      <h1>JSON 转 Excel 列</h1>
+      <p class="intro">把 DataGrip 复制的单列 JSON 粘贴到左侧，复制结果后在 Excel 中选中起始单元格并按 Ctrl+V。</p>
+      <div class="workspace">
+        <section class="panel" aria-labelledby="json-input-title">
+          <div class="panel-head">
+            <h2 id="json-input-title"><label for="json-input">粘贴 JSON</label></h2>
+            <div class="head-actions"><button id="json-example" type="button">填入示例</button><button id="json-clear" type="button" disabled>清空</button></div>
+          </div>
+          <textarea id="json-input" spellcheck="false" placeholder='[{"工号":"DEMO-001"},{"工号":"DEMO-002"}]' aria-describedby="json-input-help"></textarea>
+          <div class="panel-foot" id="json-input-help">支持每行只有一个字段的对象数组，也支持直接由值组成的数组。</div>
+        </section>
+        <section class="panel" aria-labelledby="json-output-title">
+          <div class="panel-head">
+            <h2 id="json-output-title"><label for="json-output">Excel 单列</label></h2>
+            <div class="head-actions"><button id="json-copy" type="button" class="primary" disabled>复制 Excel 列</button></div>
+          </div>
+          <textarea id="json-output" readonly spellcheck="false" placeholder="DEMO-001&#10;DEMO-002" aria-describedby="json-output-help"></textarea>
+          <div class="panel-foot" id="json-output-help">编号、长数字和日期文本建议先将 Excel 目标列设置为“文本”格式，再粘贴。</div>
+        </section>
+      </div>
+      <div class="feedback" id="json-feedback" role="status" aria-live="polite">等待粘贴单列 JSON。</div>
     </div>
-    <div class="feedback" id="feedback" role="status" aria-live="polite">等待粘贴。编号、工号等带前导零的内容，请使用文本模式。</div>
-    <footer class="notes">
-      <p>用法：在查询中写 <code>WHERE 字段名</code>，再粘贴右侧条件。只生成条件，不连接数据库。<br>文本中的单引号会自动转义；默认保留前导零，字符 <code>NULL</code> 按普通文本处理。</p>
-      <p>所有内容仅保留在当前页面内存中，关闭后不保存。<br>Excel 已丢失的前导零或数字精度，无法通过本工具恢复。</p>
-    </footer>
   </main>
   <script id="converter">
     'use strict';
@@ -183,6 +216,46 @@
       const sql = values.length === 0 ? '' : options.multiline ? `IN (\n  ${values.join(',\n  ')}\n)` : `IN (${values.join(', ')})`;
       return { sql, stats };
     }
+
+    function convertJsonToExcelColumn(source) {
+      let parsed;
+      try {
+        // Preserve the original decimal spelling and digits before Excel sees them.
+        parsed = JSON.parse(source.trim(), (key, value, context) => {
+          if (typeof value !== 'number') return value;
+          if (!context?.source) throw new Error('请使用支持按原文读取 JSON 数字的最新版 Microsoft Edge。');
+          return context.source;
+        });
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        throw new Error('JSON 格式无效，请从 DataGrip 重新复制完整的单列 JSON。');
+      }
+
+      const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+      const rows = isRecord(parsed) ? [parsed] : parsed;
+      if (!Array.isArray(rows)) throw new Error('请粘贴单列 JSON 数组，例如 ["A001","A002"]。');
+
+      const objectRows = isRecord(rows[0]);
+      let fieldName;
+      const cells = rows.map((row, index) => {
+        let value = row;
+        if (objectRows) {
+          if (!isRecord(row)) throw new Error(`第 ${index + 1} 条应为只含一个字段的对象。`);
+          const fields = Object.keys(row);
+          if (fields.length !== 1) throw new Error(`第 ${index + 1} 条须只含一个字段，请在 DataGrip 中仅复制一列。`);
+          fieldName ??= fields[0];
+          if (fields[0] !== fieldName) throw new Error(`第 ${index + 1} 条的字段名与首条不同，请检查是否复制了同一列。`);
+          value = row[fieldName];
+        }
+        if (value !== null && typeof value === 'object') {
+          throw new Error(`第 ${index + 1} 条含有对象或数组，请复制单列中的文本、数字、布尔值或空值。`);
+        }
+        const cell = value === null ? '' : String(value);
+        // Quote TSV fields that could otherwise change the clipboard row or column boundaries.
+        return cell === '' || /["\t\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
+      });
+      return { text: cells.join('\r\n'), rowCount: cells.length };
+    }
   </script>
   <script id="interface">
     'use strict';
@@ -194,9 +267,9 @@
     let revision = 0;
     let composing = false;
 
-    function showFeedback(message, kind = 'info') {
-      feedback.textContent = message;
-      feedback.dataset.kind = kind;
+    function showFeedback(message, kind = 'info', target = feedback) {
+      target.textContent = message;
+      target.dataset.kind = kind;
     }
 
     function render() {
@@ -243,24 +316,103 @@
     });
     byId('clear').addEventListener('click', () => { input.value = ''; render(); input.focus(); });
 
-    async function copySql() {
-      if (copyButton.disabled || !output.value) return;
-      const copiedValue = output.value;
-      const copiedRevision = revision;
+    async function copyResult(result, text, isCurrent, status, successMessage) {
       let copied = false;
       if (navigator.clipboard && window.isSecureContext) {
-        try { await navigator.clipboard.writeText(copiedValue); copied = true; } catch { /* Local file permissions vary; use the selection fallback. */ }
+        try { await navigator.clipboard.writeText(text); copied = true; } catch { /* Local file permissions vary; use the selection fallback. */ }
       }
-      if (copiedRevision !== revision) return;
+      if (!isCurrent() || result.closest('[hidden]')) return;
       if (!copied) {
-        output.focus();
-        output.select();
+        result.focus();
+        result.select();
         try { copied = document.execCommand('copy'); } catch { copied = false; }
       }
-      showFeedback(copied ? '已复制 SQL 条件。' : '自动复制未成功，已选中结果，请按 Ctrl+C 复制。', copied ? 'success' : 'info');
+      showFeedback(copied ? successMessage : '自动复制未成功，已选中结果，请按 Ctrl+C 复制。', copied ? 'success' : 'info', status);
     }
-    copyButton.addEventListener('click', copySql);
+
+    copyButton.addEventListener('click', () => {
+      if (copyButton.disabled) return;
+      const copiedRevision = revision;
+      copyResult(output, output.value, () => copiedRevision === revision, feedback, '已复制 SQL 条件。');
+    });
     render();
+
+    const tabs = [byId('sql-tab'), byId('json-tab')];
+    function selectTab(selected) {
+      for (const tab of tabs) {
+        const active = tab === selected;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        byId(tab.getAttribute('aria-controls')).hidden = !active;
+      }
+    }
+    for (const [index, tab] of tabs.entries()) {
+      tab.addEventListener('click', () => selectTab(tab));
+      tab.addEventListener('keydown', (event) => {
+        let target;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') target = tabs[1 - index];
+        else if (event.key === 'Home') target = tabs[0];
+        else if (event.key === 'End') target = tabs[tabs.length - 1];
+        else return;
+        event.preventDefault();
+        selectTab(target);
+        target.focus();
+      });
+    }
+
+    const jsonInput = byId('json-input');
+    const jsonOutput = byId('json-output');
+    const jsonCopy = byId('json-copy');
+    const jsonClear = byId('json-clear');
+    const jsonExample = byId('json-example');
+    const jsonFeedback = byId('json-feedback');
+    let jsonText = '';
+    let jsonRevision = 0;
+    let jsonComposing = false;
+
+    function renderJson() {
+      jsonRevision += 1;
+      jsonText = '';
+      jsonOutput.value = '';
+      jsonCopy.disabled = true;
+      jsonClear.disabled = jsonInput.value === '';
+      jsonExample.disabled = jsonInput.value !== '';
+      if (jsonComposing) {
+        showFeedback('正在输入，输入完成后自动转换。', 'info', jsonFeedback);
+        return;
+      }
+      if (!jsonInput.value.trim()) {
+        showFeedback('等待粘贴单列 JSON。', 'info', jsonFeedback);
+        return;
+      }
+      try {
+        const { text, rowCount } = convertJsonToExcelColumn(jsonInput.value);
+        jsonText = text;
+        jsonOutput.value = text;
+        jsonCopy.disabled = rowCount === 0;
+        if (rowCount === 0) showFeedback('JSON 数组为空，没有可复制的内容。', 'info', jsonFeedback);
+        else showFeedback(`已转换 ${rowCount} 行，可复制到 Excel。原顺序、重复值和空行均保留。`, 'success', jsonFeedback);
+      } catch (error) { showFeedback(error.message, 'error', jsonFeedback); }
+    }
+
+    jsonInput.addEventListener('input', renderJson);
+    jsonInput.addEventListener('compositionstart', () => { jsonComposing = true; renderJson(); });
+    jsonInput.addEventListener('compositionend', () => { jsonComposing = false; renderJson(); });
+    jsonExample.addEventListener('click', () => {
+      jsonInput.value = '[\n  {"工号":"DEMO-001"},\n  {"工号":"DEMO-002"},\n  {"工号":null},\n  {"工号":"DEMO-002"}\n]';
+      renderJson();
+      jsonInput.focus();
+    });
+    jsonClear.addEventListener('click', () => {
+      jsonInput.value = '';
+      renderJson();
+      jsonInput.focus();
+    });
+    jsonCopy.addEventListener('click', () => {
+      if (jsonCopy.disabled) return;
+      const copiedRevision = jsonRevision;
+      copyResult(jsonOutput, jsonText, () => copiedRevision === jsonRevision, jsonFeedback, '已复制 Excel 列。请在 Excel 中选中起始单元格后按 Ctrl+V。');
+    });
   </script>
 </body>
 </html>

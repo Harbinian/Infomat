@@ -125,7 +125,7 @@ export function businessText(value) {
     ['数据元等价关系','是否表示同一业务内容'], ['尚未确认销售来源','尚未确认对应的销售订单'],
     ['KFU8QZ','转换平台'], ['KFU','转换平台'], ['U8','用友'],
     ['原始快照','本次盘点保存的数据'], ['快照','盘点保存的数据'], ['源系统','用友、转换平台或勤哲'],
-    ['底账','订单核对明细'], ['本批','本次盘点'], ['字段','内容项']
+    ['底账','订单数据核对明细'], ['本批','本次盘点'], ['字段','内容项']
   ];
   let text=String(value);
   for (const [before,after] of replacements) text=text.replaceAll(before,after);

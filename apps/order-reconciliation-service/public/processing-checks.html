@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>加工流转核查 · 订单核对</title>
+  <title>加工流转核查 · 订单数据核对</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/order-checks.css">
@@ -13,9 +13,9 @@
 <body>
 <header class="masthead">
   <div class="brand-mark" aria-hidden="true">核</div>
-  <div><div class="eyebrow">用友 · 转换平台 · 勤哲</div><h1>订单核对</h1></div>
+  <div><div class="eyebrow">用友 · 转换平台 · 勤哲</div><h1>订单数据核对</h1></div>
   <nav class="page-nav" aria-label="页面导航">
-    <a id="ledger-link" href="/">订单核对明细</a>
+    <a id="ledger-link" href="/">订单数据核对明细</a>
     <a id="statistics-link" href="/statistics">异常统计</a>
     <a id="quantity-link" href="/quantity-review">数量与 BOM 核查</a>
     <a id="checks-link" href="/order-checks">逐单数量复核</a>
@@ -34,6 +34,7 @@
     <div class="batch-choice"><label for="batch-select">选择盘点记录</label><select id="batch-select" disabled></select></div>
     <p id="review-origin"></p>
   </section>
+  <p class="processing-coverage"><a id="supply-trace-link" href="/supply-trace">查看上下级供料补采复核</a>：按原待核查清单分别查看可建立关联、源记录缺失和仍需确认的依据，原盘点保持原结果。</p>
   <p class="checks-boundary">按实际加工、末工序合格及上下级用料关系，核对子件自身出入库和母件领用。结果说明所选盘点的记录缺口或待核查依据，暂不设逾期时限；技术核对不等于实际缺料、违规或业务验收。</p>
   <div id="load-error" class="notice error" role="alert" hidden></div>
   <p id="unavailable" class="notice" role="status" hidden></p>

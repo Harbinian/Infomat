@@ -1,0 +1,7 @@
+{
+  "name": "infomat-data-lineage-review",
+  "private": true,
+  "dependencies": {
+    "three": "0.186.0"
+  }
+}

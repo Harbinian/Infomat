@@ -9,7 +9,7 @@ export function batchTaskProgress(review, references) {
     const fields = Object.keys(noteLabels).filter(key => !values?.[key]?.trim());
     return fields.length ? [{ id: reference.id, fields }] : [];
   });
-  const status = !review ? 'unreviewed' : review.completed === true && !missing.length ? 'completed' : 'pending';
+  const status = !review?.matrix ? 'unreviewed' : review.completed === true && !missing.length ? 'completed' : 'pending';
   return { status, missing };
 }
 
@@ -20,11 +20,13 @@ function csvCell(value) {
 }
 
 export function batchReportCsv(batch, tasks, exportedAt) {
+  const objectNames = new Map(batch.groups?.flatMap(group => group.fieldIds.map(id => [id, group.name])));
   const headers = [
-    '批次编号', '批次名称', '导出时间', '字段标识', '系统', '表名', '字段', '收集状态',
+    '批次编号', '批次名称', '导出时间', '字段标识', '系统', batch.groups ? '数据对象' : '表名', '字段', '收集状态',
     '血缘条数', '已填齐条数', '待补或待确认事项', '父级参考', '已有证据', '样例待确认事项',
     '已记录写入或取值时点', '已记录上游变更后的处理', '记录版本', '最近保存时间',
     ...Object.values(actions).flatMap(action => roles.map(role => action + ' ' + role)),
+    '主数据标记',
   ];
   const rows = tasks.map(({ field, references, review }) => {
     const { status, missing } = batchTaskProgress(review, references);
@@ -34,12 +36,13 @@ export function batchReportCsv(batch, tasks, exportedAt) {
       return text ? item.id + ' ' + text : '';
     }).filter(Boolean).join('\n');
     return [
-      batch.id, batch.name, exportedAt, field.id, field.system, field.table, field.name, statusLabels[status],
+      batch.id, batch.name, exportedAt, field.id, field.system, objectNames.get(field.id) ?? field.table, field.name, statusLabels[status],
       references.length, references.length - missing.length, gap || (status === 'pending' ? '待确认本字段' : ''),
       byReference(item => item.source), byReference(item => item.evidence), byReference(item => item.pending),
       byReference(item => review?.lineageNotes?.[item.id]?.writeRule),
       byReference(item => review?.lineageNotes?.[item.id]?.changeRule), review?.version, review?.savedAt,
       ...Object.keys(actions).flatMap(action => roles.map(role => review?.matrix?.[action]?.[role])),
+      review?.masterData === true ? '已标记' : '未标记',
     ];
   });
   return '\uFEFF' + [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';

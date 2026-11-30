@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>上下级供料补采复核 · 订单数据核对</title><link rel="icon" href="data:,">
+ <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/supply-trace.css">
+ <script type="module" src="/supply-trace.js"></script>
+</head>
+<body>
+<header class="masthead"><div class="brand-mark" aria-hidden="true">核</div><div><div class="eyebrow">用友 · 转换平台 · 勤哲</div><h1>订单数据核对</h1></div>
+ <nav class="page-nav" aria-label="页面导航"><a id="processing-link" href="/processing-checks">加工流转核查</a><a id="statistics-link" href="/statistics">全域异常统计</a><a id="ledger-link" href="/">订单明细</a></nav>
+ <div class="service-note"><span class="status-dot"></span>仅查看已保存复核，不修改原单据</div></header>
+<main>
+ <section class="trace-heading"><div><h2>上下级供料补采复核</h2><p id="read-window">正在读取结果…</p></div><button id="retry" type="button">重新读取结果</button></section>
+ <section class="batch-bar"><div class="batch-choice"><label for="batch-select">原盘点</label><select id="batch-select" disabled></select></div><p id="baseline-window"></p></section>
+ <p class="trace-boundary">按原“上下级供料待核查”清单补采仓库、批号及关联依据。三类复核结果互斥，核查原因可交叉；可建立记录关联不等于实际耗料、数量充分性或业务验收。原加工核查和全域统计保持原结果。</p>
+ <p id="error" class="notice error" role="alert" hidden></p><p id="unavailable" class="notice" role="status" hidden></p>
+ <section id="metrics" class="trace-metrics" aria-label="本次复核全范围汇总" hidden>
+  <article><span>原待核查清单</span><strong id="total-count"></strong></article>
+  <article><span>可建立记录关联</span><strong id="associated-count"></strong></article>
+  <article><span>源记录或必要字段缺失</span><strong id="missing-count"></strong></article>
+  <article><span>仍需业务确认</span><strong id="review-count"></strong></article>
+ </section>
+ <section class="workspace trace-workspace">
+  <form id="filters" class="trace-filters">
+   <label>复核分类<select id="classification"><option value="all">全部分类</option><option value="associated">可建立记录关联</option><option value="source_missing">源记录或必要字段缺失</option><option value="business_review">仍需业务确认</option></select></label>
+   <label>核查原因<select id="reason"><option value="all">全部原因</option></select></label>
+   <label>销售订单<input id="sales-order" maxlength="128" placeholder="单号或部分内容" autocomplete="off"></label>
+   <label>生产订单<input id="production-order" maxlength="128" placeholder="单号或部分内容" autocomplete="off"></label>
+   <label>物料编码<input id="material" maxlength="128" placeholder="编码或部分内容" autocomplete="off"></label>
+   <button class="primary" type="submit">筛选</button><button id="clear" type="button">清空</button><a id="export" aria-disabled="true">下载筛选明细</a>
+  </form>
+  <div class="trace-table"><table><colgroup><col><col><col><col><col><col><col><col><col></colgroup>
+   <thead><tr><th>复核分类</th><th>核查原因</th><th>销售订单</th><th>生产订单 / BOM行号</th><th>物料编码</th><th>出库仓库</th><th>出库批号</th><th>可关联来源生产订单</th><th>依据</th></tr></thead><tbody id="rows"></tbody>
+  </table></div>
+  <div class="table-footer"><p id="result-count" aria-live="polite">尚未读取结果</p><div class="pagination"><button id="prev" type="button" disabled>上一页</button><span id="page-label"></span><button id="next" type="button" disabled>下一页</button></div></div>
+ </section>
+</main>
+<dialog id="detail" aria-labelledby="detail-title"><div class="trace-detail-heading"><h2 id="detail-title">供料来源及核查依据</h2><button id="close-detail" type="button">关闭</button></div><div id="detail-content"></div></dialog>
+</body></html>

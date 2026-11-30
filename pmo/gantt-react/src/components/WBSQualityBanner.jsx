@@ -43,7 +43,7 @@ export default function WBSQualityBanner({ rawTasks }) {
   if (issues.length === 0) {
     return (
       <div className="wbs-quality-banner clean">
-        <span>WBS 数据质量：通过</span>
+        <span>WBS 结构检查：通过</span>
         <span className="wbs-quality-detail">
           0重复WBS | 0孤儿节点 | {rawTasks.length}任务
           {toleratedMilestoneParents.length ? ` | ${toleratedMilestoneParents.length}个已确认父级里程碑` : ''}
@@ -54,8 +54,8 @@ export default function WBSQualityBanner({ rawTasks }) {
 
   return (
     <div className="wbs-quality-banner warning">
-      <span>WBS 数据质量：需关注（{issues.join('、')}）</span>
-      <span className="wbs-quality-detail">源数据仍需治理，展示层已规范化处理</span>
+      <span>WBS 结构检查：需关注（{issues.join('、')}）</span>
+      <span className="wbs-quality-detail">源任务数据中的结构和依赖问题仍待核对</span>
     </div>
   );
 }

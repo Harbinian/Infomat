@@ -139,7 +139,7 @@
   },
   {
     "href": "/app/terms",
-    "title": "术语词典",
+    "title": "业务术语词典",
     "serverPath": "/terms",
     "navigation": 18,
     "group": "management"

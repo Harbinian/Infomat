@@ -1,13 +1,20 @@
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
+import { architectureCatalog } from './architecture-catalog.mjs';
 import { isAllowedHost, json, port, responseHeaders, send } from './http-interface.mjs';
 
 const api = new URL(process.env.REVIEW_API_ORIGIN || 'http://api:3093');
+const previewPort = process.env.REVIEW_PREVIEW_PORT;
+const standalonePreview = !!previewPort && !process.env.REVIEW_API_ORIGIN;
 if (api.protocol !== 'http:' || api.href !== api.origin + '/') throw new Error('Invalid review API origin');
 
 const assets = new Map([
   ['/', ['text/html; charset=utf-8', 'index.html']],
   ['/matrix', ['text/html; charset=utf-8', 'matrix.html']],
+  ['/trace', ['text/html; charset=utf-8', 'trace.html']],
+  ['/architecture', ['text/html; charset=utf-8', 'architecture/index.html']],
+  ['/trace.js', ['text/javascript; charset=utf-8', 'trace.js']],
+  ['/trace.css', ['text/css; charset=utf-8', 'trace.css']],
   ['/app.js', ['text/javascript; charset=utf-8', 'app.js']],
   ['/candidates.js', ['text/javascript; charset=utf-8', 'candidates.js']],
   ['/comparison.js', ['text/javascript; charset=utf-8', 'comparison.js']],
@@ -16,6 +23,34 @@ const assets = new Map([
   ['/audit-ui.js', ['text/javascript; charset=utf-8', 'audit-ui.js']],
   ['/style.css', ['text/css; charset=utf-8', 'style.css']],
 ].map(([route, [type, file]]) => [route, [type, readFileSync(new URL(`./public/${file}`, import.meta.url))]]));
+
+for (const [file, type] of Object.entries({
+  'app.mjs': 'text/javascript', 'scene.mjs': 'text/javascript', 'model.mjs': 'text/javascript', 'rollup.mjs': 'text/javascript',
+  'business-view.mjs': 'text/javascript', 'field-picker.mjs': 'text/javascript',
+  'governance.mjs': 'text/javascript', 'governance.css':'text/css',
+  'styles.css': 'text/css', 'example.json': 'application/json', 'icons.svg': 'image/svg+xml', 'input-inventory.mjs':'text/javascript',
+})) {
+  assets.set('/architecture/' + file, [type + '; charset=utf-8', readFileSync(new URL('./public/architecture/' + file, import.meta.url))]);
+}
+for (const file of ['three.module.js', 'three.core.js']) {
+  assets.set('/architecture/' + file, ['text/javascript; charset=utf-8', readFileSync(new URL('./node_modules/three/build/' + file, import.meta.url))]);
+}
+
+if (standalonePreview) {
+  const [type, page] = assets.get('/architecture');
+  assets.set('/architecture', [type, page.toString().replace('<body>', '<body class="standalone-preview">')]);
+}
+
+async function sendArchitectureDataset(response, key) {
+  try {
+    const snapshot = await architectureCatalog(key);
+    if (snapshot) return json(response, 200, { source:'configured', ...snapshot, reviewAvailable:!standalonePreview });
+    if (key !== 'main') return json(response,404,{message:'未配置所选模型。'});
+    return json(response,200,{source:'demo',data:JSON.parse(assets.get('/architecture/example.json')[1].toString())});
+  } catch {
+    return json(response, 503, { message: '架构文件读取失败，请检查配置的文件及 JSON 格式。' });
+  }
+}
 
 function forwardApi(request, response, path) {
   const headers = { host: request.headers.host };
@@ -43,11 +78,15 @@ function forwardApi(request, response, path) {
 
 const server = http.createServer((request, response) => {
   const host = request.headers.host;
-  if (!isAllowedHost(host)) return json(response, 403, { message: '请通过评审服务的 IP 地址和端口打开页面。' });
+  const allowed = previewPort ? ['127.0.0.1', 'localhost'].some(name => host === name + ':' + previewPort) : isAllowedHost(host);
+  if (!allowed) return json(response, 403, { message: '请通过评审服务的 IP 地址和端口打开页面。' });
   if (!request.url?.startsWith('/') || request.url.startsWith('//')) {
     return json(response, 400, { message: '页面地址无效。' });
   }
   const { pathname, search } = new URL(request.url, `http://${host}`);
+  if (standalonePreview && pathname === '/') return send(response, 302, 'text/plain', '', { Location: '/architecture' });
+  if (standalonePreview && pathname.startsWith('/api/')) return json(response, 503, { message: '本机独立预览未配置字段评审 API。' });
+  if (pathname === '/architecture/dataset' && ['GET','HEAD'].includes(request.method)) return sendArchitectureDataset(response,new URLSearchParams(search).get('model') || 'main');
   if (pathname.startsWith('/api/')) return forwardApi(request, response, pathname + search);
   if (request.method === 'GET' || request.method === 'HEAD') {
     if (pathname === '/favicon.ico') return send(response, 204, 'image/x-icon', '');
@@ -57,4 +96,5 @@ const server = http.createServer((request, response) => {
   return json(response, 404, { message: '评审页面不存在。' });
 });
 
-server.listen(port, '0.0.0.0');
+// The preview serves only the local interface, on a separate loopback port.
+server.listen(previewPort ? Number(previewPort) : port, previewPort ? '127.0.0.1' : '0.0.0.0');

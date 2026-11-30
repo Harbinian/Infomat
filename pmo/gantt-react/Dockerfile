@@ -7,9 +7,11 @@ COPY pmo/gantt-react/index.html pmo/gantt-react/vite.config.js ./
 COPY pmo/gantt-react/src ./src
 COPY pmo/gantt-react/plugins ./plugins
 COPY pmo/gantt-react/public ./public
+COPY apps/project-rewards-service/*.mjs /app/apps/project-rewards-service/
+COPY apps/project-rewards-service/public /app/apps/project-rewards-service/public
 COPY pmo/procedure-management/dashboard.html /app/pmo/procedure-management/dashboard.html
 COPY echarts.min.js /app/echarts.min.js
-RUN mkdir -p /app/pmo/deliverables /app/pmo/weekly-issues /app/artifacts/pmo/deliverables node_modules/.vite node_modules/.vite-temp && chown -R node:node /app/artifacts /app/pmo/deliverables /app/pmo/weekly-issues node_modules/.vite node_modules/.vite-temp
+RUN mkdir -p /app/pmo/deliverables /app/pmo/weekly-issues /app/artifacts/pmo/deliverables /app/artifacts/pmo/project-rewards-demo node_modules/.vite node_modules/.vite-temp && chown -R node:node /app/artifacts /app/pmo/deliverables /app/pmo/weekly-issues node_modules/.vite node_modules/.vite-temp
 ENV PMO_DELIVERABLE_RUNTIME_DIR=/app/artifacts/pmo/deliverables
 USER node
 EXPOSE 5173

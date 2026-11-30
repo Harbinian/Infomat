@@ -42,13 +42,13 @@ const PMO_VIEW_LABELS = [
 
 const TOP_LEVEL_PAGES = [
   { key: 'gantt', label: '甘特图' },
-  { key: 'pmo', label: 'PMO看板' },
+  { key: 'pmo', label: 'PMO 项目看板' },
   { key: 'procedure', label: '流程地图' },
 ];
 
 const PAGE_META = {
-  gantt: { title: '数字化底座项目甘特图', hash: '#/gantt' },
-  pmo: { title: '数字化底座 PMO 项目管控看板', hash: '#/pmo' },
+  gantt: { title: 'PMO 项目看板 · 甘特图', hash: '#/gantt' },
+  pmo: { title: 'PMO 项目看板', hash: '#/pmo' },
   procedure: { title: '流程地图驾驶舱', hash: '#/procedure-dashboard' },
 };
 
@@ -668,6 +668,9 @@ export default function App() {
                 {item.label}
               </button>
             ))}
+            {import.meta.env.DEV && <button type="button" onClick={() => window.location.assign('/project-rewards/')}>
+              里程碑考核（演练）
+            </button>}
           </div>
         </div>
       </div>

@@ -4057,6 +4057,122 @@
           ]
         }
       ]
+    },
+    {
+      "id": "wbs-20261120-mes-renumbering",
+      "date": "2026-11-20",
+      "title": "MES一期系统集成测试编号修正",
+      "scope": "调整MES一期系统集成测试及其8个子项的编号。任务ID、排程和前置关系沿用原记录。",
+      "records": [
+        {
+          "taskId": "382",
+          "wbs": "8.18",
+          "isSummary": true,
+          "fields": [
+            {
+              "field": "WBS",
+              "before": "8.99",
+              "after": "8.18"
+            }
+          ]
+        },
+        {
+          "taskId": "383",
+          "wbs": "8.18.1",
+          "isSummary": false,
+          "fields": [
+            {
+              "field": "WBS",
+              "before": "8.99.1",
+              "after": "8.18.1"
+            }
+          ]
+        },
+        {
+          "taskId": "384",
+          "wbs": "8.18.2",
+          "isSummary": false,
+          "fields": [
+            {
+              "field": "WBS",
+              "before": "8.99.2",
+              "after": "8.18.2"
+            }
+          ]
+        },
+        {
+          "taskId": "385",
+          "wbs": "8.18.3",
+          "isSummary": false,
+          "fields": [
+            {
+              "field": "WBS",
+              "before": "8.99.3",
+              "after": "8.18.3"
+            }
+          ]
+        },
+        {
+          "taskId": "386",
+          "wbs": "8.18.4",
+          "isSummary": false,
+          "fields": [
+            {
+              "field": "WBS",
+              "before": "8.99.4",
+              "after": "8.18.4"
+            }
+          ]
+        },
+        {
+          "taskId": "387",
+          "wbs": "8.18.5",
+          "isSummary": false,
+          "fields": [
+            {
+              "field": "WBS",
+              "before": "8.99.5",
+              "after": "8.18.5"
+            }
+          ]
+        },
+        {
+          "taskId": "388",
+          "wbs": "8.18.6",
+          "isSummary": false,
+          "fields": [
+            {
+              "field": "WBS",
+              "before": "8.99.6",
+              "after": "8.18.6"
+            }
+          ]
+        },
+        {
+          "taskId": "389",
+          "wbs": "8.18.7",
+          "isSummary": false,
+          "fields": [
+            {
+              "field": "WBS",
+              "before": "8.99.7",
+              "after": "8.18.7"
+            }
+          ]
+        },
+        {
+          "taskId": "390",
+          "wbs": "8.18.8",
+          "isSummary": false,
+          "fields": [
+            {
+              "field": "WBS",
+              "before": "8.99.8",
+              "after": "8.18.8"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

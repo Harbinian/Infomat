@@ -37,7 +37,9 @@ export function loadCandidates(path, selectableIds, batch) {
 }
 
 export function validateCandidateDraft(draft, candidates) {
-  if (draft?.format !== 'field-review-batch-draft-v1' || !Array.isArray(draft.targets) || !draft.targets.length) {
+  if (draft?.format !== 'field-review-batch-draft-v1' || !Array.isArray(draft.targets) ||
+      (draft.excludedTargets !== undefined && !Array.isArray(draft.excludedTargets)) ||
+      (!draft.targets.length && !draft.excludedTargets?.length)) {
     throw new ReviewError(400, '请选择包含拟选字段的下一批草案 JSON。');
   }
   if (!candidates.source || draft.source?.sha256 !== candidates.source.sha256) {
@@ -56,7 +58,16 @@ export function validateCandidateDraft(draft, candidates) {
     }
     return target;
   });
-  return { source: candidates.source, targets };
+  const excluded = new Map((candidates.excludedTargets ?? []).map(target => [target.id, target]));
+  const excludedTargets = (draft.excludedTargets ?? []).map(item => {
+    const target = excluded.get(item?.id);
+    if (!target || seen.has(item.id) || ['system', 'table', 'name'].some(key => target[key] !== item[key])) {
+      throw new ReviewError(409, '草案中保留的范围外字段无法与当前全空字段匹配，请保留原文件并核对。');
+    }
+    seen.add(item.id);
+    return { ...target, scope: 'excluded' };
+  });
+  return { source: candidates.source, targets, ...(excludedTargets.length ? { excludedTargets } : {}) };
 }
 
 export function loadBatchPlans(path, candidates, firstBatch, references) {

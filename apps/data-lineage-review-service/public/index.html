@@ -8,28 +8,29 @@
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="/matrix"><span class="brand-icon" aria-hidden="true">▦</span>字段评审<span class="brand-divider"></span><span class="brand-subtitle">收集工作台</span></a>
+    <a class="brand" href="/matrix"><span class="brand-icon" aria-hidden="true">▦</span>字段元数据评审<span class="brand-divider"></span><span class="brand-subtitle">收集工作台</span></a>
     <nav aria-label="页面">
       <a href="/" aria-current="page">使用说明</a>
+      <a href="/architecture">三维架构</a>
       <a href="/matrix">进入工作台 →</a>
     </nav>
   </header>
   <main class="guide">
     <p class="eyebrow">现场评审指南</p>
-    <h1>CRUD 和 RACI</h1>
-    <p class="intro">选定字段 → 按动作明确参与岗位 → 核对血缘 → 保存记录。</p>
+    <h1>字段操作与数据职责</h1>
+    <p class="intro">选定字段 → 按动作明确参与岗位 → 核对数据血缘 → 保存记录。</p>
     <div class="definitions">
       <section>
-        <h2>CRUD 是对字段做什么</h2>
+        <h2>CRUD · 创建、读取、更新和删除</h2>
         <dl>
-          <dt>C · 新建</dt><dd>首次录入、导入或生成该字段的值。</dd>
-          <dt>R · 查询</dt><dd>查看、查询或引用已有的值。</dd>
+          <dt>C · 创建</dt><dd>首次录入、导入或生成该字段的值。</dd>
+          <dt>R · 读取</dt><dd>查看、查询或引用已有的值。</dd>
           <dt>U · 更新</dt><dd>更正、变更或重新取值。</dd>
           <dt>D · 删除或停用</dt><dd>清除字段值，或通过作废、停用结束使用。现场确认实际动作。</dd>
         </dl>
       </section>
       <section>
-        <h2>RACI 是谁参与该动作</h2>
+        <h2>RACI · 各项操作的数据职责</h2>
         <dl>
           <dt>R · 执行</dt><dd>实际办理该动作的岗位。</dd>
           <dt>A · 最终负责</dt><dd>对处理结果承担最终责任的岗位。每项动作最多选一个，待定可留空。</dd>
@@ -38,7 +39,11 @@
         </dl>
       </section>
     </div>
-    <a class="primary button" href="/matrix">进入收集工作台 →</a>
+    <h2>从三维模型进入治理</h2>
+    <p>在三维场景点选对象或关系，可核对业务依据、登记待核问题并查看评审历史。物料实例按生成、使用、更新、加工、销毁五个环节查看。</p>
+    <a class="primary button" href="/architecture?model=material">打开物料生命周期 →</a>
+    <a class="button" href="/architecture">进入三维架构</a>
+    <a class="button" href="/matrix">进入字段收集工作台</a>
   </main>
 </body>
 </html>

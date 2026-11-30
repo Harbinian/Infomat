@@ -1,23 +1,29 @@
 import { bindCandidateBrowser } from '/candidates.js';
 import { bindComparison } from '/comparison.js';
 import { bindAuditViews } from '/audit-ui.js';
-import { fieldLabel, tableLabel, referenceLabel } from '/field-presentation.js';
-import { actions, roles, lineageInputs, recordState, noteComplete, notesComplete, createSubmissionId, selectionLabels, mergeReview, reviewPayload } from '/review-model.js';
+import { fieldLabel, tableLabel, referenceLabel, jsonReviewLabels, fieldSourceLocation,
+  reviewReferencePresentation } from '/field-presentation.js';
+import { actions, roles, lineageInputs, recordState, noteComplete, notesComplete, createSubmissionId, selectionLabels,
+  mergeReview, reviewPayload, matrixMatchesBase, onlyMasterDataChanged, masterDataSavedMessage } from '/review-model.js';
 
 const byId = id => document.getElementById(id);
 const systemSelect = byId('system');
 const tableSelect = byId('table');
-const fieldSelect = byId('field');
 const tableSearch = byId('table-search');
-const fieldSearch = byId('field-search');
 const editor = byId('editor');
 const status = byId('status');
 const save = byId('save');
 const completion = byId('review-completed');
+const masterDataControl = byId('review-master-data');
 const catalogDialog = byId('catalog-dialog');
 const catalogApply = byId('catalog-apply');
-const reviewList = byId('review-progress');
 const reviewListToggle = byId('toggle-review-list');
+const reviewListDialog = byId('review-list-dialog');
+const tableFieldList = byId('table-field-list');
+const tableFieldSearch = byId('table-field-search');
+const tableFieldStatus = byId('table-field-status');
+let navigationTable;
+let selectedFieldId = '';
 const progressSummary = byId('progress-summary');
 const progressTitle = byId('progress-title');
 const catalogSummary = byId('catalog-summary');
@@ -36,6 +42,9 @@ const progressRows = byId('progress-rows');
 const lineageFields = byId('lineage-fields');
 const lineageCount = byId('lineage-count');
 const taskStates = { completed: '已确认', pending: '已收待确认', unreviewed: '未收集' };
+const fieldStateLabels = { completed: '已确认', pending: '已收待确认', unreviewed: '未评审' };
+const fieldReviewStates = new Map();
+let fieldStateError = false;
 const countFormat = new Intl.NumberFormat('zh-CN');
 const percentFormat = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 2 });
 const multipleAMessage = '此矩阵有历史多选的 A。请选一个岗位或清空后保存。';
@@ -58,6 +67,9 @@ let batchProgress;
 let batchCounts;
 let activeBatchId = '';
 let tasks = [];
+let taskGroups = [];
+let flatBatchStatus = batchStatus.value;
+const expandedTaskGroups = new Set();
 
 const auditViews = bindAuditViews({ request });
 const comparison = bindComparison({ request, getCatalog: () => catalog, positions: currentPositions, drafts,
@@ -120,21 +132,23 @@ for (const button of document.querySelectorAll('[data-close]')) {
 }
 function openCatalog() {
   if (saving || comparison.isBusy || !catalog || catalogDialog.open) return;
-  if (active) syncPicker(catalog.fields.find(field => field.id === active.id));
-  catalogApply.disabled = !fieldSelect.value;
+  if (navigationTable) syncPicker(navigationTable);
+  catalogApply.disabled = !tableSelect.value;
   catalogDialog.showModal();
 }
 byId('open-catalog').addEventListener('click', openCatalog);
 byId('empty-open-catalog').addEventListener('click', openCatalog);
 function setReviewListOpen(open) {
-  const restoreFocus = !open && reviewList.contains(document.activeElement);
-  reviewList.hidden = !open;
-  document.querySelector('.workspace').classList.toggle('review-list-open', open);
+  if (open && !reviewListDialog.open) reviewListDialog.showModal();
+  else if (!open && reviewListDialog.open) reviewListDialog.close();
   reviewListToggle.setAttribute('aria-expanded', String(open));
   reviewListToggle.textContent = open ? '收起评审清单' : '展开评审清单';
-  if (restoreFocus) reviewListToggle.focus();
 }
-reviewListToggle.addEventListener('click', () => setReviewListOpen(reviewList.hidden));
+reviewListDialog.addEventListener('close', () => {
+  reviewListToggle.setAttribute('aria-expanded', 'false');
+  reviewListToggle.textContent = '展开评审清单';
+});
+reviewListToggle.addEventListener('click', () => setReviewListOpen(!reviewListDialog.open));
 byId('close-review-list').addEventListener('click', () => setReviewListOpen(false));
 byId('open-candidates').addEventListener('click', () => candidateBrowser.open());
 byId('open-overview').addEventListener('click', () => {
@@ -147,12 +161,11 @@ byId('completion-hint').addEventListener('click', () => {
   const inputs = [...lineageFields.querySelectorAll('textarea')];
   (inputs.find(input => !input.value.trim()) ?? inputs[0])?.focus();
 });
-catalogApply.addEventListener('click', async () => {
-  const field = catalog.fields.find(item => item.id === fieldSelect.value);
-  if (!field || saving) return;
+catalogApply.addEventListener('click', () => {
+  const table = catalog.fields.find(item => item.system === systemSelect.value && item.table === tableSelect.value);
+  if (!table || saving || comparison.isBusy) return;
   catalogDialog.close();
-  await openField(field);
-  byId('field-title').focus();
+  openTable(table);
 });
 
 for (const [action, label] of Object.entries(actions)) {
@@ -177,19 +190,22 @@ for (const [action, label] of Object.entries(actions)) {
 }
 
 function renderLineage() {
+  const currentField = catalog.fields.find(field => field.id === active.id);
+  const supplemental = (currentField?.contextReferences ?? []).filter(item => !active.references.some(reference => reference.id === item.id));
   byId('lineage-empty').hidden = active.references.length > 0;
   byId('lineage-tab-count').textContent = active.references.length || '—';
   const legend = document.createElement('legend');
   legend.className = 'sr-only';
   legend.textContent = '所选字段的血缘与取值记录';
   lineageFields.replaceChildren(legend, ...active.references.map(item => {
+    const reference = reviewReferencePresentation(item, currentField);
     const section = document.createElement('section');
     section.className = 'lineage-card';
     const heading = document.createElement('h4');
-    heading.textContent = item.id + ' · ' + item.title;
+    heading.textContent = item.id + ' · ' + reference.title;
     const source = document.createElement('p');
     source.className = 'source-inline';
-    source.textContent = '父级参考 · ' + referenceLabel(item.source, catalog.fields);
+    source.textContent = '父级参考 · ' + referenceLabel(reference.source, catalog.fields);
     const inputs = document.createElement('div');
     inputs.className = 'lineage-inputs';
     for (const [key, name] of Object.entries(lineageInputs)) {
@@ -210,20 +226,21 @@ function renderLineage() {
     section.append(heading, source, inputs);
     return section;
   }));
-  byId('reference-list').replaceChildren(...active.references.map(item => {
+  byId('reference-list').replaceChildren(...[...active.references, ...supplemental].map(item => {
+    const reference = reviewReferencePresentation(item, currentField);
     const card = document.createElement('section');
     card.className = 'reference-card';
     const id = document.createElement('p');
     id.className = 'reference-id';
-    id.textContent = item.id + ' · 血缘线索';
+    id.textContent = item.id + (supplemental.includes(item) ? ' · 补充证据（原评审范围保留）' : ' · 血缘线索');
     const heading = document.createElement('h4');
-    heading.textContent = item.title;
+    heading.textContent = reference.title;
     const sourceLabel = document.createElement('p');
     sourceLabel.className = 'reference-label';
     sourceLabel.textContent = '父级字段或来源';
     const source = document.createElement('p');
     source.className = 'reference-source';
-    source.textContent = referenceLabel(item.source, catalog.fields);
+    source.textContent = referenceLabel(reference.source, catalog.fields);
     const evidence = document.createElement('details');
     const summary = document.createElement('summary');
     summary.textContent = '已有证据与取值线索';
@@ -246,7 +263,6 @@ function renderLineage() {
     }
     return card;
   }));
-  const currentField = catalog.fields.find(field => field.id === active.id);
   if (currentField?.parentReference) {
     const origin = currentField.parentReference;
     const card = document.createElement('section');
@@ -262,7 +278,48 @@ function renderLineage() {
     card.append(title, source, evidence);
     byId('reference-list').append(card);
   }
-  if (!active.references.length && !currentField?.parentReference) {
+  if (currentField?.jsonKind) {
+    const card = document.createElement('details');
+    card.className = 'reference-card json-reference-card';
+    const title = document.createElement('summary');
+    title.textContent = 'JSON原始引用与动作声明';
+    card.append(title);
+    const note = document.createElement('p');
+    note.textContent = '按本材料快照定位；声明、引用和实际业务流转分别核对。';
+    card.append(note);
+    for (const relation of currentField.jsonRelations ?? []) {
+      const row = document.createElement('p');
+      const relationLabel = {
+        form_field_ref: '表单数据项引用逻辑模型属性', form_item_backref: '被表单数据项引用',
+      }[relation.kind] || relation.title;
+      row.textContent = relationLabel + '：' + relation.description;
+      const target = catalog.fields.find(field => field.id === relation.targetFieldId);
+      if (target) {
+        const open = document.createElement('button');
+        open.type = 'button'; open.className = 'text-button';
+        open.textContent = '打开对应' + (jsonReviewLabels(target)?.item ?? '字段') + '「' + fieldLabel(target) + '」';
+        open.addEventListener('click', () => { if (!saving) openField(target); });
+        row.append(document.createElement('br'), open);
+      }
+      const pointer = document.createElement('small');
+      pointer.textContent = relation.pointer;
+      row.append(document.createElement('br'), pointer);
+      card.append(row);
+    }
+    for (const action of currentField.behaviorLinks ?? []) {
+      const row = document.createElement('p');
+      const operation = {create:'创建',use:'使用',read:'读取',update:'更新',retire:'停用',delete:'删除'}[action.operation] || action.operation || '动作关系待核对';
+      row.textContent = '动作声明：' + (action.behaviorName || '步骤引用待核对') + ' · ' + operation;
+      card.append(row);
+    }
+    for (const source of currentField.objectSourceRelations ?? []) {
+      const row = document.createElement('p');
+      row.textContent = '对象来源声明：' + [source.source_department, source.source_process_name, source.source_behavior_name, source.source_data_name].filter(Boolean).join(' / ');
+      card.append(row);
+    }
+    byId('reference-list').append(card);
+  }
+  if (!active.references.length && !supplemental.length && !currentField?.parentReference) {
     const empty = document.createElement('p');
     empty.className = 'empty-note';
     empty.textContent = '当前字段暂无血缘样例。可通过「查看同名参考」查找相关候选。';
@@ -385,36 +442,128 @@ function filterOptions(select, options, query, label) {
 function showTableOptions() {
   const system = systemSelect.value;
   tableSearch.disabled = !system;
-  if (!system) return setOptions(tableSelect, '请先选择系统', []);
+  if (!system) return setOptions(tableSelect, '请先选择来源', []);
   const tables = new Map(catalog.fields.filter(field => field.system === system).map(field => [field.table, field]));
   filterOptions(tableSelect, [...tables].map(([table, field]) => {
     const option = new Option(tableLabel(field), table);
-    option.dataset.searchText = table;
+    option.dataset.searchText = [table, field.tableLabel].filter(Boolean).join(' ');
     return option;
   }), tableSearch.value, '表名');
 }
 
-function showFieldOptions() {
-  const table = tableSelect.value;
-  fieldSearch.disabled = !table;
-  if (!table) return setOptions(fieldSelect, '请先选择表名', []);
-  const fields = catalog.fields.filter(field => field.system === systemSelect.value && field.table === table);
-  const ordinary = [];
-  const generated = [];
-  for (const field of fields) {
+function showTableFields(table = navigationTable) {
+  if (!table || !catalog) return;
+  const changedTable = navigationTable?.system !== table.system || navigationTable?.table !== table.table;
+  navigationTable = { system: table.system, table: table.table, tableLabel: table.tableLabel, jsonKind: table.jsonKind };
+  if (changedTable) tableFieldSearch.value = tableFieldStatus.value = '';
+  tableFieldSearch.disabled = tableFieldStatus.disabled = false;
+  const names = jsonReviewLabels(table);
+  byId('table-field-source').textContent = table.system + ' · 当前' + (names?.container ?? '表单');
+  byId('table-field-heading').textContent = tableLabel(table);
+  byId('table-field-caption').textContent = '全部可评审' + (names?.item ?? '字段');
+  const fields = catalog.fields.filter(item => item.system === table.system && item.table === table.table);
+  const generated = item => Boolean(item.identity || item.computed || item.likelyGenerated);
+  const ordered = [...fields.filter(item => !generated(item)), ...fields.filter(generated)];
+  const keywords = tableFieldSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const scope = tableFieldStatus.value;
+  const visible = ordered.filter(item => (!scope || fieldReviewStates.get(item.id)?.status === scope) && keywords.every(word =>
+    [fieldLabel(item), item.name, item.sourceLocation, fieldSourceLocation(item)].filter(Boolean).join(' ').toLowerCase().includes(word)));
+  const focusedField = tableFieldList.contains(document.activeElement) ? document.activeElement.dataset.tableFieldId : null;
+  const scrollTop = changedTable ? 0 : tableFieldList.scrollTop;
+  tableFieldList.replaceChildren(...visible.map(item => {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.tableFieldId = item.id;
+    button.setAttribute('aria-current', String(item.id === selectedFieldId));
+    button.disabled = saving;
+    const title = document.createElement('span');
+    title.className = 'task-name';
+    const name = document.createElement('span');
+    name.className = 'field-list-name';
+    name.textContent = fieldLabel(item);
+    const badge = document.createElement('span');
+    badge.className = 'field-review-state';
+    const masterDataBadge = document.createElement('span');
+    masterDataBadge.className = 'master-data-badge';
+    masterDataBadge.textContent = '主数据待认定';
+    masterDataBadge.hidden = true;
+    title.append(name, masterDataBadge, badge);
+    button.append(title);
     const labels = [];
-    if (field.primaryKeyOrdinal) labels.push('主键');
-    if (field.identity) labels.push('自增');
-    if (field.computed) labels.push('计算列');
-    if (field.likelyGenerated && !field.identity && !field.computed) labels.push('系统生成待核对');
-    const label = fieldLabel(field) + (labels.length ? '（' + labels.join(' · ') + '）' : '');
-    const options = field.identity || field.computed || field.likelyGenerated ? generated : ordinary;
-    const option = new Option(label, field.id);
-    option.dataset.searchText = field.name;
-    options.push(option);
+    if (item.primaryKeyOrdinal) labels.push('主键');
+    if (item.identity) labels.push('自增');
+    if (item.computed) labels.push('计算列');
+    if (item.likelyGenerated && !item.identity && !item.computed) labels.push('系统生成待核对');
+    if (item.usageStatus === 'unknown') labels.push('使用情况待核查');
+    if (item.sourceLocation) labels.push(fieldSourceLocation(item));
+    if (labels.length) {
+      const location = document.createElement('span');
+      location.className = 'task-table';
+      location.textContent = labels.join(' · ');
+      button.append(location);
+    }
+    const draft = document.createElement('small');
+    draft.className = 'draft-mark';
+    draft.textContent = '未保存';
+    draft.hidden = !drafts.has(item.id);
+    button.append(draft);
+    button.addEventListener('click', () => enterTask(item));
+    row.append(button);
+    return row;
+  }));
+  updateVisibleFieldStates();
+  tableFieldList.scrollTop = scrollTop;
+  const empty = byId('table-field-empty');
+  empty.hidden = visible.length > 0;
+  const unknownStates = scope && fields.some(item => !fieldReviewStates.has(item.id));
+  empty.textContent = !fields.length ? '当前表单没有纳入本轮评审的字段。'
+    : unknownStates ? (fieldStateError ? '评审状态尚未完整读取，请刷新状态后筛选。' : '正在读取评审状态，请稍候。')
+    : '没有符合条件的字段，请调整评审状态或搜索。';
+  byId('table-field-count').textContent = keywords.length || scope
+    ? '显示 ' + visible.length + ' / ' + fields.length + ' 个字段'
+    : '共 ' + fields.length + ' 个字段';
+  byId('table-field-filter-note').hidden = !selectedFieldId || visible.some(item => item.id === selectedFieldId);
+  if (focusedField && !saving) {
+    const button = [...tableFieldList.querySelectorAll('button')].find(item => item.dataset.tableFieldId === focusedField);
+    (button ?? tableFieldSearch).focus({ preventScroll: true });
   }
-  filterOptions(fieldSelect, [...ordinary, ...generated], fieldSearch.value, '字段');
 }
+
+function mergeFieldReviewState(id, state) {
+  const previous = fieldReviewStates.get(id);
+  if (!previous || state.version >= previous.version) fieldReviewStates.set(id, state);
+}
+
+function rememberSavedFieldState(id, record) {
+  mergeFieldReviewState(id, { status: record?.completed === true ? 'completed' : record?.matrix ? 'pending' : 'unreviewed',
+    version: record?.version ?? 0, masterData: record?.masterData === true });
+  updateTableFieldStates();
+}
+
+function updateTableFieldStates() {
+  if (tableFieldStatus.value && navigationTable) showTableFields();
+  else updateVisibleFieldStates();
+}
+
+function updateVisibleFieldStates() {
+  for (const button of tableFieldList.querySelectorAll('button')) {
+    button.disabled = saving;
+    const id = button.dataset.tableFieldId;
+    button.querySelector('.draft-mark').hidden = !drafts.has(id);
+    const state = fieldReviewStates.get(id);
+    const badge = button.querySelector('.field-review-state');
+    badge.dataset.state = state?.status ?? 'unknown';
+    badge.textContent = fieldStateLabels[state?.status] ?? (fieldStateError ? '状态读取失败' : '状态读取中');
+    button.querySelector('.master-data-badge').hidden = state?.masterData !== true;
+  }
+}
+tableFieldSearch.addEventListener('input', () => showTableFields());
+tableFieldStatus.addEventListener('change', () => {
+  tableFieldList.scrollTop = 0;
+  showTableFields();
+});
+byId('refresh-field-states').addEventListener('click', refreshProgress);
 
 async function request(path, options) {
   const requestOptions = { ...options };
@@ -446,14 +595,24 @@ async function request(path, options) {
 
 async function refreshProgress() {
   const ticket = ++progressLoading;
+  byId('refresh-field-states').disabled = true;
+  byId('field-state-message').textContent = '正在刷新评审状态…';
   try {
-    const { total, systems, batch, batches } = await request('/api/progress');
+    const { total, systems, batch, batches, usage, fieldStates } = await request('/api/progress');
     if (ticket !== progressLoading) return;
+    if (!fieldStates || typeof fieldStates !== 'object' || Array.isArray(fieldStates) ||
+      Object.values(fieldStates).some(state => !Object.hasOwn(fieldStateLabels, state?.status) ||
+        !Number.isInteger(state.version) || state.version < 0)) throw new Error('Invalid field review states');
+    for (const [id, state] of Object.entries(fieldStates)) mergeFieldReviewState(id, state);
+    fieldStateError = false;
+    updateTableFieldStates();
+    byId('field-state-message').textContent = '评审状态按已保存记录显示。';
     batchCounts = batches ?? { 'outline-revision': batch };
     const remaining = total.total - total.completed;
     catalogSummary.textContent = '已完成 ' + countFormat.format(total.completed) + ' / ' +
       countFormat.format(total.total) + '（' + percentFormat.format(total.total ? total.completed / total.total : 0) +
-      '） · 待完成 ' + countFormat.format(remaining);
+      '） · 待完成 ' + countFormat.format(remaining) + (usage ?
+        ' · 全表为空已排除 ' + countFormat.format(usage.excluded) + ' · 使用情况待核查 ' + countFormat.format(usage.unknown) : '');
     updateBatchProgress();
     progressRows.replaceChildren(...systems.map(system => {
       const row = document.createElement('tr');
@@ -463,7 +622,7 @@ async function refreshProgress() {
       row.append(heading);
       const counts = [system.total, system.completed, system.pending, system.unreviewed, system.total - system.completed];
       const values = counts.map(count => countFormat.format(count));
-      values.push(percentFormat.format(system.completed / system.total));
+      values.push(percentFormat.format(system.total ? system.completed / system.total : 0));
       for (const value of values) row.insertCell().textContent = value;
       return row;
     }));
@@ -474,6 +633,12 @@ async function refreshProgress() {
     batchBreakdown.textContent = '暂时无法读取当前批次统计。';
     catalogSummary.textContent = '';
     progressTable.hidden = true;
+    fieldStateError = true;
+    updateTableFieldStates();
+    byId('field-state-message').textContent = fieldReviewStates.size
+      ? '状态刷新失败，保留已读取状态。请刷新状态重试。' : '评审状态读取失败，请刷新状态重试。';
+  } finally {
+    if (ticket === progressLoading) byId('refresh-field-states').disabled = false;
   }
 }
 
@@ -503,7 +668,7 @@ function updateBatchProgress() {
     }
   } else {
     progressSummary.textContent = activeBatchId ? '正在读取清单进度…' : '';
-    batchBreakdown.textContent = activeBatchId ? '所选清单进度暂不可用。' : '未选择评审清单；可直接从全部字段选择并评审。';
+    batchBreakdown.textContent = activeBatchId ? '所选清单进度暂不可用。' : '未选择评审清单；可点击「从全部表单选择」开始评审。';
     byId('batch-meter').setAttribute('aria-valuenow', '0');
     byId('batch-meter').firstElementChild.style.width = '0%';
     byId('batch-counts').replaceChildren();
@@ -515,7 +680,16 @@ function updateBatchProgress() {
 function chooseBatch(id) {
   const batch = catalog.collection.batches.find(option => option.id === id);
   if (id && !batch) return;
+  const wasGrouped = taskGroups.length > 0;
   activeBatchId = batch?.id ?? '';
+  taskGroups = batch?.groups ?? [];
+  if (taskGroups.length && !wasGrouped) {
+    flatBatchStatus = batchStatus.value;
+    batchStatus.value = '';
+  } else if (!taskGroups.length && wasGrouped) {
+    batchStatus.value = flatBatchStatus;
+  }
+  reviewListDialog.classList.toggle('review-list-dialog--grouped', taskGroups.length > 0);
   batchSelect.value = activeBatchId;
   progressTitle.textContent = batch ? batchCaption(batch) : '';
   byId('review-list-empty').hidden = Boolean(batch);
@@ -525,6 +699,10 @@ function chooseBatch(id) {
   else batchReport.removeAttribute('href');
   const scope = new Set(batch?.fieldIds ?? []);
   tasks = catalog.fields.filter(field => scope.has(field.id));
+  if (taskGroups.length) {
+    const byId = new Map(tasks.map(field => [field.id, field]));
+    tasks = batch.fieldIds.map(fieldId => byId.get(fieldId));
+  }
   updateBatchProgress();
 }
 
@@ -546,7 +724,8 @@ function showBatchTasks() {
     return matchesStatus && keywords.every(keyword => label.includes(keyword));
   });
   const focusedTask = document.activeElement?.dataset.taskId;
-  const buttons = visible.map(field => {
+  const focusedGroup = document.activeElement?.dataset.taskGroupId;
+  const entries = visible.map(field => {
     const state = taskStates[batchProgress?.tasks?.[field.id]] ?? '进度待读取';
     const missing = batchProgress?.missingLineage?.[field.id];
     const item = document.createElement('li');
@@ -568,21 +747,60 @@ function showBatchTasks() {
     badge.textContent = state + (missing ? ' · ' + missing + ' 条血缘待补' : '') +
       (drafts.has(field.id) ? ' · 未保存' : '');
     badge.classList.toggle('draft-mark', drafts.has(field.id));
-    button.append(title, table, badge);
+    button.append(title);
+    if (!taskGroups.length) button.append(table);
+    button.append(badge);
     button.addEventListener('click', () => enterTask(field));
     item.append(button);
     return item;
   });
-  batchTasks.replaceChildren(...buttons);
+  if (taskGroups.length) {
+    const byId = new Map(visible.map((field, index) => [field.id, entries[index]]));
+    const filtered = Boolean(keywords.length || scope);
+    const groups = taskGroups.flatMap(group => {
+      const matches = group.fieldIds.filter(id => byId.has(id));
+      if (!matches.length) return [];
+      const item = document.createElement('li');
+      item.className = 'batch-task-group';
+      const details = document.createElement('details');
+      details.open = filtered || expandedTaskGroups.has(group.id);
+      const summary = document.createElement('summary');
+      summary.dataset.taskGroupId = group.id;
+      const name = document.createElement('span');
+      name.textContent = group.name;
+      const counts = document.createElement('small');
+      const completed = group.fieldIds.filter(id => batchProgress?.tasks?.[id] === 'completed').length;
+      const fieldCount = filtered ? matches.length + ' / ' + group.fieldIds.length : group.fieldIds.length;
+      counts.textContent = fieldCount + ' 个字段' + (batchProgress ? ' · 已确认 ' + completed : '');
+      summary.append(name, counts);
+      const list = document.createElement('ul');
+      list.append(...matches.map(id => byId.get(id)));
+      details.append(summary, list);
+      details.addEventListener('toggle', () => {
+        if (filtered || !details.isConnected) return;
+        if (details.open) expandedTaskGroups.add(group.id);
+        else expandedTaskGroups.delete(group.id);
+      });
+      item.append(details);
+      return [item];
+    });
+    batchTasks.replaceChildren(...groups);
+  } else {
+    batchTasks.replaceChildren(...entries);
+  }
   batchResult.textContent = visible.length ? '显示 ' + visible.length + ' / ' + tasks.length + ' 项' : '没有匹配的任务。';
   if (focusedTask && !saving) {
-    const focused = buttons.find(item => item.firstChild.dataset.taskId === focusedTask)?.firstChild;
+    const focused = entries.find(item => item.firstChild.dataset.taskId === focusedTask)?.firstChild;
     (focused ?? batchStatus).focus({ preventScroll: true });
+  } else if (focusedGroup) {
+    const summary = [...batchTasks.querySelectorAll('summary')].find(item => item.dataset.taskGroupId === focusedGroup);
+    (summary ?? batchStatus).focus({ preventScroll: true });
   }
 }
 
 async function enterTask(field) {
   if (!field || saving) return;
+  if (reviewListDialog.open) setReviewListOpen(false);
   await openField(field);
   if (active?.id === field.id) byId('field-title').focus();
 }
@@ -621,19 +839,31 @@ function setActive(id, record, draft) {
   byId('load-message').textContent = '';
   const field = catalog.fields.find(option => option.id === id);
   byId('field-title').textContent = fieldLabel(field);
+  byId('field-space').hidden = false;
+      byId('field-space').href = '/architecture?field=' + encodeURIComponent(field.id);
+      byId('field-trace').href = '/trace?field=' + encodeURIComponent(field.id);
+  byId('field-trace').hidden = false;
   byId('field-context').textContent = field.system + ' / ' + tableLabel(field);
-  byId('field-description').textContent = field.labelSource ? '名称依据 · ' + field.labelSource : '';
+  byId('field-description').textContent = [field.usageStatus === 'unknown' ? '使用情况待核查' : '',
+    field.usageStatus === 'offline_unconfirmed' ? '线下提交 · 使用情况待确认 · '+field.sourceLocation+' · '+field.extractionStatus : '',
+    field.usageStatus === 'json_unconfirmed' ? [jsonReviewLabels(field)?.item, '实际载体及业务属性待确认', fieldSourceLocation(field)].filter(Boolean).join(' · ') : '',
+    field.jsonKind === 'form_item' ? ({current_state:'现状材料',proposed_design:'拟议设计',to_be:'拟议设计'}[field.formDesignState] || '现状或设计属性待核对') : '',
+    field.labelSource ? '名称依据 · ' + field.labelSource : ''].filter(Boolean).join(' · ');
   byId('open-comparison').hidden = false;
   byId('field-name-evidence').hidden = !field.labelSource;
   byId('open-comparison').textContent = '同名对照（' + catalog.fields.filter(option => option.name === field.name).length + '）';
   byId('reference-list').scrollTop = 0;
+  showTableFields(field);
   showBatchTasks();
   updateSaveButton();
-  status.textContent = hasMultipleA() ? multipleAMessage : draft ? '已恢复该字段未保存的填写' : active.version ? '当前记录已保存' : '填写岗位或血缘后保存';
+  status.textContent = hasMultipleA() && draft && !onlyMasterDataChanged(active) ? multipleAMessage :
+    draft ? '已恢复该字段未保存的填写' : active.version ? '当前记录已保存' : '';
 }
 
 async function selectField(id) {
+  byId('excluded-field').hidden = true;
   const ticket = ++loading;
+  selectedFieldId = id || '';
   active = null;
   conflict = null;
   conflictRecovery = false;
@@ -644,39 +874,60 @@ async function selectField(id) {
   candidateCurrent.hidden = true;
   byId('open-comparison').hidden = true;
   byId('field-name-evidence').hidden = true;
+  byId('field-trace').hidden = true;
+  byId('field-space').hidden = true;
+  save.disabled = true;
   showTab('matrix-tab');
   status.textContent = '';
-  if (!id) return;
+  if (!id) {
+    showTableFields();
+    showBatchTasks();
+    byId('field-context').textContent = navigationTable.system + ' / ' + tableLabel(navigationTable);
+    byId('field-title').textContent = '选择要评审的字段';
+    byId('field-description').textContent = '';
+    byId('editor-empty-title').textContent = '请从左侧选择字段';
+    byId('editor-empty-description').textContent = '左侧已列出当前表单的字段。点击字段后填写职责矩阵或核对血缘。';
+    byId('load-message').textContent = '';
+    return;
+  }
   const draft = drafts.get(id);
-  if (draft) return setActive(id, null, draft);
+  const field = catalog.fields.find(field => field.id === id);
+  byId('field-context').textContent = field.system + ' / ' + tableLabel(field);
+  byId('field-title').textContent = fieldLabel(field);
+  byId('field-description').textContent = '';
+  byId('editor-empty-title').textContent = '正在读取字段评审';
+  byId('editor-empty-description').textContent = '读取完成后可填写职责矩阵或核对血缘。';
+  if (draft && (!field.jsonKind || field.jsonRelations)) return setActive(id, null, draft);
   byId('load-message').textContent = '正在读取记录…';
   try {
-    const { review } = await request(pathFor(id));
-    if (ticket === loading) setActive(id, review);
+    const { review, jsonEvidence } = await request(pathFor(id));
+    if (ticket === loading) {
+      if (jsonEvidence) Object.assign(field, jsonEvidence);
+      rememberSavedFieldState(id, review);
+      setActive(id, review, draft);
+    }
   } catch (error) {
     if (ticket !== loading) return;
-    fieldSelect.value = '';
-    byId('field-context').textContent = '字段底册';
+    if (draft) {
+      setActive(id, null, draft);
+      status.textContent = '未保存填写已保留；原始引用读取失败，请重新选择该字段后重试。';
+      return;
+    }
     byId('load-message').textContent = (error.message || '读取失败。') + ' 请重新选定字段。';
+    byId('editor-empty-title').textContent = '字段评审读取失败';
   }
 }
 
 systemSelect.addEventListener('change', () => {
-  tableSearch.value = fieldSearch.value = '';
+  tableSearch.value = '';
   tableSelect.value = '';
-  fieldSelect.value = '';
   showTableOptions();
-  showFieldOptions();
   catalogApply.disabled = true;
 });
 tableSelect.addEventListener('change', () => {
-  fieldSearch.value = fieldSelect.value = '';
-  showFieldOptions();
-  catalogApply.disabled = true;
+  catalogApply.disabled = !tableSelect.value;
 });
 tableSearch.addEventListener('input', showTableOptions);
-fieldSearch.addEventListener('input', showFieldOptions);
-fieldSelect.addEventListener('change', () => { catalogApply.disabled = !fieldSelect.value; });
 
 function hasMultipleA() {
   return Object.values(active.values).some(row => row.A?.length > 1);
@@ -685,7 +936,7 @@ function hasMultipleA() {
 function updateSaveButton() {
   const dirty = drafts.has(active.id);
   const collected = Object.values(active.lineageNotes).filter(noteComplete).length;
-  const currentState = active.baseCompleted ? '已确认' : active.version ? '已收待确认' : '未收';
+  const currentState = active.baseCompleted ? '已确认' : active.hasReview ? '已收待确认' : '未收';
   editorState.textContent = currentState + (dirty ? ' · 有未保存修改' : '');
   editorState.dataset.state = dirty ? 'dirty' : active.baseCompleted ? 'completed' : 'pending';
   editorState.hidden = false;
@@ -696,51 +947,55 @@ function updateSaveButton() {
   const missing = active.references.length - collected;
   byId('completion-hint').hidden = !missing;
   byId('completion-hint').textContent = '还需补齐 ' + missing + ' 条血缘记录，去填写 →';
-  if (!status.textContent) status.textContent = dirty ? '修改尚未保存' : active.version ? '当前记录已保存' : '填写岗位或血缘后保存';
+  if (!status.textContent) status.textContent = dirty ? '修改尚未保存' : active.version ? '当前记录已保存' : '';
+  masterDataControl.checked = active.masterData;
+  masterDataControl.disabled = saving;
   completion.checked = active.completed;
   completion.disabled = saving || collected < active.references.length;
   completion.title = completion.disabled && !saving ? '请先填写每条血缘的写入时点和上游变更后的处理。' : '';
   nextTask.hidden = !tasks.some(field => field.id === active.id);
   nextTask.disabled = saving || dirty || !nextPendingTask();
   nextTask.title = dirty ? '请先保存。也可从任务列表切换，本页草稿会保留。' : '';
-  save.disabled = saving || Boolean(conflict) || conflictRecovery || !dirty || hasMultipleA();
-}
-
-function contentMatchesBase() {
-  return JSON.stringify(active.values) === JSON.stringify(active.base) &&
-    JSON.stringify(active.lineageNotes) === JSON.stringify(active.baseLineageNotes);
+  save.disabled = saving || Boolean(conflict) || conflictRecovery || !dirty ||
+    (hasMultipleA() && !onlyMasterDataChanged(active));
 }
 
 function markContentChanged() {
-  const unchanged = contentMatchesBase();
+  const unchanged = matrixMatchesBase(active);
   if (unchanged) active.completed = completionIntent ?? active.baseCompleted;
   else active.completed = false;
 }
 
 function remember() {
-  const { id, values, base, version, legacy, priorOptions, completed, baseCompleted, lineageNotes, baseLineageNotes } = active;
+  const { id, references, ...state } = active;
+  const { values, completed, lineageNotes, masterData } = state;
   const serialized = JSON.stringify(values);
   const serializedNotes = JSON.stringify(lineageNotes);
-  if (serialized === JSON.stringify(base) && completed === baseCompleted &&
-      serializedNotes === JSON.stringify(baseLineageNotes)) {
+  if (matrixMatchesBase(state) && completed === state.baseCompleted && masterData === state.baseMasterData) {
     drafts.delete(id);
   } else {
     const previous = drafts.get(id);
     const submissionId = previous && JSON.stringify(previous.values) === serialized && previous.completed === completed &&
-      JSON.stringify(previous.lineageNotes) === serializedNotes
+      JSON.stringify(previous.lineageNotes) === serializedNotes && previous.masterData === masterData
       ? previous.submissionId : createSubmissionId();
-    drafts.set(id, { version, base, values, legacy, priorOptions, completed, baseCompleted, lineageNotes, baseLineageNotes, submissionId, completionIntent });
+    drafts.set(id, { ...state, submissionId, completionIntent });
   }
   if (!drafts.has(id)) completionIntent = null;
   updateSaveButton();
-  status.textContent = drafts.has(active.id) ? '修改尚未保存' : active.version ? '当前记录已保存' : '填写岗位或血缘后保存';
+  status.textContent = drafts.has(active.id) ? '修改尚未保存' : active.version ? '当前记录已保存' : '';
   showBatchTasks();
   if (conflict) describeConflict();
+  updateTableFieldStates();
 }
 
 completion.addEventListener('change', () => {
   active.completed = completion.checked;
   completionIntent = completion.checked;
+  remember();
+});
+
+masterDataControl.addEventListener('change', () => {
+  active.masterData = masterDataControl.checked;
   remember();
 });
 
@@ -814,11 +1069,15 @@ byId('conflict-retry').addEventListener('click', async () => {
 });
 
 byId('rebase').addEventListener('click', () => {
-  const { merged, mergedNotes, state } = mergeDraft(conflict);
+  const markerOnly = onlyMasterDataChanged(active);
+  const { merged, mergedNotes, masterData, state } = mergeDraft(conflict);
   active.version = conflict.version;
   active.base = state.values;
   active.baseCompleted = conflict.completed === true && notesComplete(state.lineageNotes);
-  active.completed = false;
+  active.completed = markerOnly ? active.baseCompleted : false;
+  active.hasReview = state.hasReview;
+  active.baseMasterData = state.baseMasterData;
+  active.masterData = masterData;
   active.legacy = state.legacy;
   active.priorOptions = new Map([...active.priorOptions, ...state.priorOptions]);
   active.values = merged;
@@ -837,18 +1096,21 @@ byId('rebase').addEventListener('click', () => {
 
 editor.addEventListener('submit', async event => {
   event.preventDefault();
-  if (!active || saving || conflict || hasMultipleA()) return;
+  if (!active || saving || conflict || conflictRecovery) return;
   const draft = drafts.get(active.id);
   if (!draft) return;
+  const markerOnly = onlyMasterDataChanged(draft);
+  if (hasMultipleA() && !markerOnly) return;
   const field = catalog.fields.find(item => item.id === active.id);
   saving = true;
   candidateBrowser.setBusy(true);
   candidateCurrent.disabled = true;
-  completion.disabled = nextTask.disabled = true;
+  masterDataControl.disabled = completion.disabled = nextTask.disabled = true;
   batchSearch.disabled = batchStatus.disabled = batchSelect.disabled = lineageFields.disabled = true;
   showBatchTasks();
-  tableSearch.disabled = fieldSearch.disabled = true;
-  systemSelect.disabled = tableSelect.disabled = fieldSelect.disabled = byId('matrix').disabled = save.disabled = true;
+  updateTableFieldStates();
+  tableSearch.disabled = true;
+  systemSelect.disabled = tableSelect.disabled = byId('matrix').disabled = save.disabled = true;
   status.textContent = '正在保存。';
   try {
     const { review } = await request(pathFor(active.id), {
@@ -856,8 +1118,10 @@ editor.addEventListener('submit', async event => {
       body: JSON.stringify(reviewPayload(field, catalog, draft, active.references)),
     });
     drafts.delete(active.id);
+    rememberSavedFieldState(active.id, review);
     setActive(active.id, review);
-    status.textContent = review.completed ? '已保存，已计入完成' : '已保存，待现场确认';
+    status.textContent = markerOnly ? masterDataSavedMessage(review) :
+      review.completed ? '已保存，已计入完成' : '已保存，待现场确认';
     refreshProgress();
   } catch (error) {
     status.textContent = error.message || '保存失败，本次填写已保留。';
@@ -879,10 +1143,10 @@ editor.addEventListener('submit', async event => {
     lineageFields.disabled = false;
     batchSearch.disabled = batchStatus.disabled = batchSelect.disabled = false;
     showBatchTasks();
-    tableSearch.disabled = fieldSearch.disabled = false;
-    systemSelect.disabled = tableSelect.disabled = fieldSelect.disabled = byId('matrix').disabled = false;
+    updateTableFieldStates();
+    tableSearch.disabled = false;
+    systemSelect.disabled = tableSelect.disabled = byId('matrix').disabled = false;
     showTableOptions();
-    showFieldOptions();
     updateSaveButton();
   }
 });
@@ -898,17 +1162,27 @@ document.addEventListener('keydown', event => {
     else if (!save.disabled && active) editor.requestSubmit();
   }
 });
-function syncPicker(field) {
-  systemSelect.value = field.system;
-  tableSearch.value = fieldSearch.value = '';
+function syncPicker(table) {
+  systemSelect.value = table.system;
+  tableSearch.value = '';
   showTableOptions();
-  tableSelect.value = field.table;
-  showFieldOptions();
-  fieldSelect.value = field.id;
+  tableSelect.value = table.table;
+}
+function openTable(table) {
+  if (saving || !comparison.hide()) return;
+  tableFieldSearch.value = tableFieldStatus.value = '';
+  showTableFields(table);
+  selectField('');
+  refreshProgress();
+  (tableFieldList.querySelector('button') ?? tableFieldSearch).focus();
 }
 function openField(field) {
+  if (saving) return;
   if (!comparison.hide()) return;
+  byId('excluded-field').hidden = true;
   syncPicker(field);
+  selectedFieldId = field.id;
+  showTableFields(field);
   return selectField(field.id);
 }
 
@@ -924,34 +1198,88 @@ async function initializeCatalog() {
   try {
     const data = await request('/api/fields');
     catalog = data;
+    if (data.reviewContext) {
+      const info = data.reviewContext;
+      const summary = byId('review-context-summary');
+      summary.hidden = false;
+      summary.textContent = '本轮材料：第19周 '+info.processModels+' 份流程模型 · 第18周线下表单 '+info.offlineTables+' 个表单视图、'+info.offlineFields+' 个字段标签 · '+info.fieldCandidates+' 条字段对应候选。线下表单与用友、勤哲、KFU8QZ并列评审；候选与实际运行证据分别确认，业务术语管理在数据血缘核对后开展。';
+      if (data.jsonSummary) {
+        const json = data.jsonSummary;
+        summary.textContent += ' 流程JSON另覆盖现有 '+json.materials+' 份快照的 '+json.dataFields+' 个逻辑模型属性、'+json.formItems+' 个表单数据项，按原引用关联并分别评审。';
+      }
+    }
     data.collection.batches ??= [{ id: 'outline-revision', name: data.collection.name, fieldIds: Object.keys(data.collection.tasks) }];
     batchSelect.replaceChildren(new Option('请选择评审清单', ''),
       ...data.collection.batches.map(batch => new Option(batchCaption(batch) + ' · ' + batch.fieldIds.length + ' 项', batch.id)));
     batchSelect.disabled = false;
-    chooseBatch(activeBatchId);
+    const params = new URLSearchParams(window.location.search);
+    const requestedBatch = data.collection.batches.find(batch => batch.id === params.get('batch'));
+    chooseBatch(requestedBatch?.id ?? activeBatchId);
     for (const option of data.positionCatalog.options) currentPositions.set(option.id, option);
     const departments = new Set(data.positionCatalog.options.map(option => option.department));
     departmentFilter.replaceChildren(new Option('全部部门', ''),
       ...[...departments].map(department => new Option(department, department)));
     const systems = new Set(data.fields.map(field => field.system));
-    setOptions(systemSelect, '请选择系统', [...systems].map(system => new Option(system, system)));
+    setOptions(systemSelect, '请选择来源', [...systems].map(system => new Option(system, system)));
     batchSearch.disabled = batchStatus.disabled = false;
     showBatchTasks();
     byId('load-message').textContent = '';
-    byId('catalog-title').textContent = '从全部 ' + countFormat.format(data.fields.length) + ' 个字段中选择';
-    const requested = new URLSearchParams(window.location.search).get('field');
-    if (requested === null) {
-      byId('field-context').textContent = '全部字段';
-      byId('field-title').textContent = '选择要评审的字段';
-      openCatalog();
+    byId('catalog-title').textContent = '从全部表单选择';
+    const requested = params.get('field');
+    const materialId = params.get('material'), pointer = params.get('pointer');
+    if (requested === null && !(materialId && pointer)) {
+      byId('field-context').textContent = '全部表单';
+      byId('field-title').textContent = '选择要评审的表单';
+      if (requestedBatch) setReviewListOpen(true);
+      else openCatalog();
       return;
     }
-    const field = data.fields.find(option => option.id === requested);
+    const matches = requested === null ? data.fields.filter(option => option.materialId === materialId && option.sourcePointer === pointer) : data.fields.filter(option => option.id === requested);
+    const field = matches.length === 1 ? matches[0] : null;
+    const excluded = data.excludedFields?.find(option => option.id === requested);
+    if (excluded) {
+      showTableFields(excluded);
+      byId('field-context').textContent = excluded.system + ' / ' + tableLabel(excluded);
+      byId('field-title').textContent = fieldLabel(excluded);
+      byId('field-space').hidden = false;
+      byId('field-space').href = '/architecture?field=' + encodeURIComponent(excluded.id);
+      byId('field-trace').href = '/trace?field=' + encodeURIComponent(excluded.id);
+      byId('field-trace').hidden = false;
+      byId('field-description').textContent = '全表为空 · 不纳入当前统计和评审';
+      byId('excluded-field').hidden = false;
+      byId('editor-empty').hidden = true;
+      const recordStatus = byId('excluded-record-status');
+      recordStatus.textContent = '正在读取已有记录…';
+      try {
+        const { review } = await request(pathFor(excluded.id));
+        recordStatus.textContent = review ? '已有记录版本：' + review.version + ' · ' +
+          (review.completed ? '已确认' : review.matrix ? '待确认' : '未评审') +
+          (review.masterData === true ? ' · 主数据待认定' : '') : '此字段尚无已保存的评审记录。';
+        const content = byId('excluded-record-content');
+        content.replaceChildren();
+        if (review?.matrix) {
+          for (const [action, label] of Object.entries(actions)) {
+            const paragraph = document.createElement('p');
+            paragraph.textContent = label + '：' + Object.entries(roles).map(([role, name]) => {
+              const selected = review.positionSelections?.[action]?.[role];
+              return name + ' ' + (selected?.map(option => option.label).join('、') || review.matrix?.[action]?.[role] || '未填');
+            }).join('；');
+            content.append(paragraph);
+          }
+          for (const [id, notes] of Object.entries(review.lineageNotes ?? {})) {
+            const paragraph = document.createElement('p');
+            paragraph.textContent = id + '：' + Object.entries(lineageInputs).map(([key, name]) => name + '：' + (notes[key] || '未填')).join('；');
+            content.append(paragraph);
+          }
+        }
+      } catch (error) { recordStatus.textContent = (error.message || '读取历史记录失败。') + ' 可刷新重试；原记录未改变。'; }
+      return;
+    }
     if (!field) {
       byId('field-title').textContent = '未找到字段';
       byId('field-context').textContent = '字段底册';
       byId('field-description').textContent = '';
-      byId('load-message').textContent = '当前底册未找到链接指定的字段，请从全部字段中重新选择。';
+      byId('load-message').textContent = '当前底册未找到链接指定的字段，请点击「从全部表单选择」重新选择。';
       return;
     }
     await openField(field);

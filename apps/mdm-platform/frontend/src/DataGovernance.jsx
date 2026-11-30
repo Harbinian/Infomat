@@ -13,10 +13,10 @@ import {businessDateTime} from './businessGuidance.js';
 import {governanceDetailName,historicalGovernanceActor} from './handoffGovernancePresentation.js';
 
 const ROOT = '/api/process-data-governance';
-const names = { mdm_preparing:'待MDM准备', mdm_governing:'MDM治理中', waiting_business_fact:'等待业务事实', mdm_review:'待MDM审核', completed:'已完成', source_withdrawn:'来源已撤回', pending:'待MDM判断', needs_business_fact:'待补充业务事实', confirmed:'已确认', not_applicable:'不适用', terminated:'已终止', open:'待部门答复', answered:'已答复待MDM核对', closed:'已关闭', cancelled:'已取消', data_object_identity:'对象身份', critical_field:'关键字段', data_flow:'数据流', lifecycle_rule:'生命周期规则', approved:'通过', rejected:'退回' };
+const names = { mdm_preparing:'待MDM准备', mdm_governing:'MDM治理中', waiting_business_fact:'等待业务事实', mdm_review:'待MDM审核', completed:'已完成', source_withdrawn:'来源已撤回', pending:'待MDM判断', needs_business_fact:'待补充业务事实', confirmed:'已确认', not_applicable:'不适用', terminated:'已终止', open:'待部门答复', answered:'已答复待MDM核对', closed:'已关闭', cancelled:'已取消', data_object_identity:'对象身份', critical_field:'关键字段', data_flow:'数据流', lifecycle_rule:'数据生存周期规则', approved:'通过', rejected:'退回' };
 const actionNames = { create:'建立工作包', generate:'生成待核对明细', decide:'记录治理结论', ask:'向业务部门提问', answer:'答复业务事实', close:'核对并关闭问题', complete:'完成工作包审核' };
 const actions = { create:'reconcile', generate:'generate_candidates', decide:'decide_detail', ask:'request_business_fact', answer:'answer_targeted_business_fact', close:'close_business_fact', complete:'complete_work_package' };
-const reasonNames = { source_data_object:'流程已声明数据对象', declared_field:'流程已声明字段', identifier_object:'对象用于标识', used_by_multiple_behaviors:'多个行为使用该对象', has_declared_source_relation:'已声明来源关系', no_declared_field:'尚未声明字段', declared_behavior_link:'已声明数据与行为关系', no_declared_behavior_link:'尚未声明数据与行为关系', source_high_risk_flag:'来源标注高风险', irreversible_action:'包含不可逆动作', all_records_scope:'涉及全部记录', no_declared_lifecycle_event:'尚未声明生命周期事件', no_declared_data_object:'尚未声明数据对象' };
+const reasonNames = { source_data_object:'流程已声明数据对象', declared_field:'流程已声明字段', identifier_object:'对象用于标识', used_by_multiple_behaviors:'多个行为使用该对象', has_declared_source_relation:'已声明来源关系', no_declared_field:'尚未声明字段', declared_behavior_link:'已声明数据与行为关系', no_declared_behavior_link:'尚未声明数据与行为关系', source_high_risk_flag:'来源标注高风险', irreversible_action:'包含不可逆动作', all_records_scope:'涉及全部记录', no_declared_lifecycle_event:'尚未声明数据生存周期事件', no_declared_data_object:'尚未声明数据对象' };
 const operationNames = { create:'创建', read:'读取', use:'使用', update:'更新', delete:'删除', archive:'归档', destroy:'销毁', retain:'保留', transfer:'传递' };
 const label = v => names[v] || businessStatus(v,'办理状态待核对');
 const operation = v => operationNames[v] || businessStatus(v,'使用方式待核对');
@@ -42,7 +42,7 @@ function sourceText(row = {}) {
   if (s.missing_data_scope) return '固定版本没有声明数据对象，需要MDM核对适用范围，必要时向业务部门询问具体事实。';
   if (s.missing_field_scope) return `对象“${s.data_name || '对象名称未记录'}”未声明字段。`;
   if (s.missing_data_flow_scope) return `对象“${s.data_name || '对象名称未记录'}”未声明创建、更新或使用关系。`;
-  if (s.missing_lifecycle_scope) return `对象“${s.data_name || '对象名称未记录'}”未声明生命周期事件。`;
+  if (s.missing_lifecycle_scope) return `对象“${s.data_name || '对象名称未记录'}”未声明数据生存周期事件。`;
   return [s.data_name || '对象名称未记录', s.field_name || '', s.description || (typeof s.definition==='string'?s.definition:s.definition?.business_meaning||s.definition?.name), s.behavior_name || '', s.action && operation(s.action), s.operations?.map(operation).join('、'), s.route_label || '', s.exception_handling].filter(Boolean).join('；') || '已发布的流程材料';
 }
 function candidateText(row) {
@@ -160,7 +160,7 @@ export function DataGovernance({ api, draft, setDraft, onNavigate, user, termino
     if (query.get('factRequest')) choose('fact', query.get('factRequest')); else if (query.get('package')) choose('package', query.get('package'));
   }
   return <div className="process-preview data-governance">
-    <section className="card"><h2>按固定流程版本办理数据治理</h2><p>MDM工作组核对对象、字段和生命周期，并记录判断依据；业务部门只答复定向的事实问题。系统按固定规则生成待核对内容，不调用AI，也不自动确认。</p>
+    <section className="card"><h2>按固定流程版本办理数据治理</h2><p>MDM工作组核对对象、字段和数据生存周期，并记录判断依据；业务部门只答复定向的事实问题。系统按固定规则生成待核对内容，不调用AI，也不自动确认。</p>
       <p>请选择已发布的流程版本建立工作包，也可选择历史已发布版本。每个工作包保留所选流程版本的内容，不随最新流程变化。</p>
       <p><a href={selection.kind==='package'&&selection.id?handoffWorkspaceHref({kind:'package',id:String(selection.id)},'/app/data-governance?package='+encodeURIComponent(selection.id)):'/app/data-map-handoffs?return_to=%2Fapp%2Fdata-governance'} onClick={onNavigate}>进入数据地图承接工作区</a>，查看本包承接、冲突、来源升级及撤回恢复，办完可返回原工作包核对状态。</p>
       <div className="import-actions"><button className="secondary" disabled={loading || busy} onClick={() => load()}>刷新工作包状态</button><button className="secondary" disabled={busy} onClick={() => choose('')}>返回工作包待办</button></div>

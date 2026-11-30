@@ -2,7 +2,7 @@ import {businessName,userMessage} from './businessPresentation.js';
 import {governanceDetailName} from './handoffGovernancePresentation.js';
 
 const gateNames = Object.freeze({1:'来源流程与审核材料',2:'治理明细与业务事实',3:'数据定义及来源依据',4:'依赖、分歧与术语',5:'本次批准与发布复核'});
-const detailKinds = Object.freeze({data_object_identity:'对象',critical_field:'字段',data_flow:'数据使用范围',lifecycle_rule:'生命周期规则'});
+const detailKinds = Object.freeze({data_object_identity:'对象',critical_field:'字段',data_flow:'数据使用范围',lifecycle_rule:'数据生存周期规则'});
 export const handoffGateName = gate => Object.hasOwn(gateNames,gate)?gateNames[gate]:'其他发布条件';
 export function handoffGateStatus(gate) {
   if(gate?.status==='pass')return '已通过';
@@ -30,8 +30,8 @@ const messages = Object.freeze({
   OWNER_REQUIRED:'本对象尚未明确归口部门。请在“编辑完整草案”核对并选择归口部门。',
   FIELD_CONTEXT_REQUIRED:'请在“编辑完整草案”为本字段选择所属对象、数据使用范围及数据项定义，并明确字段类型和是否必填。',
   CONTEXT_INCOMPLETE:'请在“编辑完整草案”补齐本数据使用范围的部门、用途及允许操作。',
-  LIFECYCLE_INCOMPLETE:'请在“编辑完整草案”补齐本生命周期规则适用的数据使用范围、阶段、操作、触发条件及责任部门。',
-  CONTEXT_REQUIRES_NEW_RELATION:'数据使用范围、生命周期规则及数据来源认定须建立本次关系，不能直接沿用旧关系。请在“编辑完整草案”按相应条目类型核对办理方式。',
+  LIFECYCLE_INCOMPLETE:'请在“编辑完整草案”补齐本数据生存周期规则适用的数据使用范围、阶段、操作、触发条件及责任部门。',
+  CONTEXT_REQUIRES_NEW_RELATION:'数据使用范围、数据生存周期规则及数据来源认定须建立本次关系，不能直接沿用旧关系。请在“编辑完整草案”按相应条目类型核对办理方式。',
   DEPARTMENT_UNAVAILABLE:'本条目引用的部门当前不可用。请核对部门状态和本条目责任，确认后在“编辑完整草案”选择当前适用的部门。',
   BASE_HEAD_CHANGED:'本条目修改前采用的版本已不是当前有效版本。请核对已有内容的最新状态，再调整草案采用的版本及依据。',
   DEPENDENCIES_CHANGED:'本草案所依据的事实、分歧、来源或已有版本已变化。请先“查看最新记录”，核对受影响内容后保存草案并重新检查。',

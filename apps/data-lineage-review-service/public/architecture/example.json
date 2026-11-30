@@ -1,0 +1,241 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "example-order-chain",
+  "name": "订单链路示例",
+  "departments": [
+    {
+      "id": "sales",
+      "name": "销售部",
+      "color": "#36d6b0"
+    },
+    {
+      "id": "supply",
+      "name": "供应链部",
+      "color": "#a68bfa"
+    },
+    {
+      "id": "logistics",
+      "name": "仓储部",
+      "color": "#f1aa62"
+    }
+  ],
+  "systems": [
+    {
+      "id": "crm",
+      "name": "客户关系系统",
+      "code": "CRM"
+    },
+    {
+      "id": "erp",
+      "name": "资源计划系统",
+      "code": "ERP"
+    },
+    {
+      "id": "wms",
+      "name": "仓储管理系统",
+      "code": "WMS"
+    }
+  ],
+  "elements": [
+    {
+      "id": "crm.sales_order",
+      "type": "table",
+      "name": "销售订单",
+      "code": "sales_order",
+      "systemId": "crm",
+      "departmentId": "sales",
+      "ownerIds": [
+        "crm.owner"
+      ]
+    },
+    {
+      "id": "crm.sales_order.order_no",
+      "type": "field",
+      "name": "订单编号",
+      "code": "order_no",
+      "tableId": "crm.sales_order",
+      "systemId": "crm",
+      "departmentId": "sales",
+      "dataType": "VARCHAR",
+      "ownerIds": [
+        "crm.owner"
+      ]
+    },
+    {
+      "id": "crm.sales_order.customer_id",
+      "type": "field",
+      "name": "客户编码",
+      "code": "customer_id",
+      "tableId": "crm.sales_order",
+      "systemId": "crm",
+      "departmentId": "sales",
+      "dataType": "VARCHAR",
+      "ownerIds": [
+        "crm.owner"
+      ]
+    },
+    {
+      "id": "crm.sales_order.order_date",
+      "type": "field",
+      "name": "下单日期",
+      "code": "order_date",
+      "tableId": "crm.sales_order",
+      "systemId": "crm",
+      "departmentId": "sales",
+      "dataType": "DATE",
+      "ownerIds": [
+        "crm.owner"
+      ]
+    },
+    {
+      "id": "crm.owner",
+      "type": "owner",
+      "name": "销售专员",
+      "systemId": "crm",
+      "departmentId": "sales"
+    },
+    {
+      "id": "erp.fulfillment_order",
+      "type": "table",
+      "name": "履约单",
+      "code": "fulfillment_order",
+      "systemId": "erp",
+      "departmentId": "supply",
+      "ownerIds": [
+        "erp.owner"
+      ]
+    },
+    {
+      "id": "erp.fulfillment_order.sales_order_no",
+      "type": "field",
+      "name": "来源订单号",
+      "code": "sales_order_no",
+      "tableId": "erp.fulfillment_order",
+      "systemId": "erp",
+      "departmentId": "sales",
+      "dataType": "VARCHAR",
+      "ownerIds": [
+        "erp.owner"
+      ]
+    },
+    {
+      "id": "erp.fulfillment_order.fulfillment_no",
+      "type": "field",
+      "name": "履约单号",
+      "code": "fulfillment_no",
+      "tableId": "erp.fulfillment_order",
+      "systemId": "erp",
+      "departmentId": "supply",
+      "dataType": "VARCHAR",
+      "ownerIds": [
+        "erp.owner"
+      ]
+    },
+    {
+      "id": "erp.fulfillment_order.item_code",
+      "type": "field",
+      "name": "物料编码",
+      "code": "item_code",
+      "tableId": "erp.fulfillment_order",
+      "systemId": "erp",
+      "departmentId": "supply",
+      "dataType": "VARCHAR",
+      "ownerIds": [
+        "erp.owner"
+      ]
+    },
+    {
+      "id": "erp.owner",
+      "type": "owner",
+      "name": "计划专员",
+      "systemId": "erp",
+      "departmentId": "supply"
+    },
+    {
+      "id": "wms.outbound_order",
+      "type": "table",
+      "name": "出库单",
+      "code": "outbound_order",
+      "systemId": "wms",
+      "departmentId": "logistics",
+      "ownerIds": [
+        "wms.owner"
+      ]
+    },
+    {
+      "id": "wms.outbound_order.source_no",
+      "type": "field",
+      "name": "来源单号",
+      "code": "source_no",
+      "tableId": "wms.outbound_order",
+      "systemId": "wms",
+      "departmentId": "logistics",
+      "dataType": "VARCHAR",
+      "ownerIds": [
+        "wms.owner"
+      ]
+    },
+    {
+      "id": "wms.outbound_order.material_code",
+      "type": "field",
+      "name": "出库物料",
+      "code": "material_code",
+      "tableId": "wms.outbound_order",
+      "systemId": "wms",
+      "departmentId": "supply",
+      "dataType": "VARCHAR",
+      "ownerIds": [
+        "wms.owner"
+      ]
+    },
+    {
+      "id": "wms.outbound_order.outbound_no",
+      "type": "field",
+      "name": "出库单号",
+      "code": "outbound_no",
+      "tableId": "wms.outbound_order",
+      "systemId": "wms",
+      "departmentId": "logistics",
+      "dataType": "VARCHAR",
+      "ownerIds": [
+        "wms.owner"
+      ]
+    },
+    {
+      "id": "wms.owner",
+      "type": "owner",
+      "name": "仓储专员",
+      "systemId": "wms",
+      "departmentId": "logistics"
+    }
+  ],
+  "relations": [
+    {
+      "id": "flow-1",
+      "source": "crm.sales_order.order_no",
+      "target": "erp.fulfillment_order.sales_order_no",
+      "nature": "value_flow",
+      "direction": "forward",
+      "status": "candidate",
+      "evidence": "示例数据，用于演示字段间的取值方向。"
+    },
+    {
+      "id": "flow-2",
+      "source": "erp.fulfillment_order.fulfillment_no",
+      "target": "wms.outbound_order.source_no",
+      "nature": "value_flow",
+      "direction": "forward",
+      "status": "candidate",
+      "evidence": "示例数据，用于演示字段间的取值方向。"
+    },
+    {
+      "id": "flow-3",
+      "source": "erp.fulfillment_order.item_code",
+      "target": "wms.outbound_order.material_code",
+      "nature": "value_flow",
+      "direction": "forward",
+      "status": "candidate",
+      "evidence": "示例数据，用于演示字段间的取值方向。"
+    }
+  ]
+}

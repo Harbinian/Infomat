@@ -81,6 +81,7 @@ async function inspectUsingPermit(pool,db,options,permit){
 }
 async function inspectGovernanceDeployment(pool,options={}){
   if(options.component==='quality-audit')return require('./qualityAuditSchema').inspectPreparation(pool,options);
+  if(options.component==='organization-directory')return require('./directoryCutoverInventory').inspectDirectoryCutover(pool,options);
   if(options.component!==undefined)throw fail('GOVERNANCE_MIGRATION_COMPONENT_INVALID');
   const db=await pool.getConnection();
   try{

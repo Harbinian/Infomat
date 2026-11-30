@@ -1,7 +1,7 @@
 name: infomat-5173
 services:
   pmo:
-    image: infomat-pmo:${PMO_IMAGE_TAG:-workspace-20261112130123}
+    image: infomat-pmo:${PMO_IMAGE_TAG:-contribution-20261127-r2}
     build:
       context: ../..
       dockerfile: pmo/gantt-react/Dockerfile
@@ -13,6 +13,8 @@ services:
     restart: unless-stopped
     init: true
     read_only: true
+    environment:
+      PMO_PROJECT_REWARDS_DEMO_DIR: /app/artifacts/pmo/project-rewards-demo
     mem_limit: 1g
     cpus: 2
     pids_limit: 256
@@ -27,6 +29,7 @@ services:
       # 周会事项台账正本（PMO 行动台账）。必须可写：登记、状态流转、关闭结论都要落盘。
       - ../weekly-issues:/app/pmo/weekly-issues
       - ../../artifacts/pmo/deliverables:/app/artifacts/pmo/deliverables
+      - ../../artifacts/pmo/project-rewards-demo:/app/artifacts/pmo/project-rewards-demo
       - ./public:/app/pmo/gantt-react/public:ro
       # 责任部门名册：发布行动项时校验责任部门、生成发布文本用的主备对接人。只读挂载，
       # 名册更新后无需重建镜像（该文件状态为「待项目决策组确认」，会随人员调整变化）。

@@ -20,3 +20,5 @@ tests
 !scripts/risk-context.py
 !scripts/check-persistence.py
 !scripts/processing-checks.py
+!scripts/supply-trace.py
+!scripts/run-supply-trace.mjs

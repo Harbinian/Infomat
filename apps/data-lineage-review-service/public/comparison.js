@@ -1,6 +1,8 @@
 import { actions, roles, lineageInputs, recordState, noteComplete, notesComplete, hasMultipleA,
-  selectionLabels, createSubmissionId, mergeReview, reviewPayload } from '/review-model.js';
-import { fieldLabel, tableLabel, fieldLocation, describeLocation, referenceLabel, groupLabel } from '/field-presentation.js';
+  selectionLabels, createSubmissionId, mergeReview, reviewPayload, matrixMatchesBase,
+  onlyMasterDataChanged, masterDataSavedMessage } from '/review-model.js';
+import { fieldLabel, tableLabel, fieldLocation, describeLocation, referenceLabel, groupLabel,
+  reviewReferencePresentation } from '/field-presentation.js';
 
 const element = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -49,16 +51,16 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
 
   function remember(entry, contentChanged = false) {
     const state = entry.state;
-    const sameContent = JSON.stringify(state.values) === JSON.stringify(state.base) &&
-      JSON.stringify(state.lineageNotes) === JSON.stringify(state.baseLineageNotes);
+    const sameContent = matrixMatchesBase(state);
     if (contentChanged) state.completed = sameContent ? (state.completionIntent ?? state.baseCompleted) : false;
     const previous = drafts.get(state.id);
-    if (sameContent && state.completed === state.baseCompleted) {
+    if (sameContent && state.completed === state.baseCompleted && state.masterData === state.baseMasterData) {
       drafts.delete(state.id);
       state.completionIntent = null;
     } else {
       const sameDraft = previous && JSON.stringify(previous.values) === JSON.stringify(state.values) &&
-        JSON.stringify(previous.lineageNotes) === JSON.stringify(state.lineageNotes) && previous.completed === state.completed;
+        JSON.stringify(previous.lineageNotes) === JSON.stringify(state.lineageNotes) &&
+        previous.completed === state.completed && previous.masterData === state.masterData;
       const { id, references, ...draft } = state;
       drafts.set(id, { ...draft, submissionId: sameDraft ? previous.submissionId : createSubmissionId() });
     }
@@ -72,7 +74,7 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
     if (!entry.state) return;
     const state = entry.state;
     const dirty = drafts.has(state.id);
-    entry.badge.textContent = dirty ? '未保存' : state.baseCompleted ? '已确认' : state.version ? '已收待确认' : '未收集';
+    entry.badge.textContent = dirty ? '未保存' : state.baseCompleted ? '已确认' : state.hasReview ? '已收待确认' : '未收集';
     entry.badge.dataset.state = dirty ? 'dirty' : state.baseCompleted ? 'completed' : 'pending';
     for (const [action, row] of Object.entries(entry.cells)) {
       for (const [role, cell] of Object.entries(row)) {
@@ -88,16 +90,21 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
     entry.notesDetails.hidden = state.references.length === 0;
     entry.completion.checked = state.completed;
     entry.completion.disabled = busy || missing > 0;
+    entry.masterData.checked = state.masterData;
+    entry.masterData.disabled = busy;
     entry.completion.title = missing ? '请先补齐本字段每条血缘的写入时点和变更处理。' : '';
     entry.gap.hidden = !missing;
     entry.gap.textContent = '待补 ' + missing + ' 条血缘';
-    entry.save.disabled = busy || !dirty || hasMultipleA(state) || Boolean(entry.conflict) || entry.recovery;
+    entry.save.disabled = busy || !dirty || (hasMultipleA(state) && !onlyMasterDataChanged(state)) ||
+      Boolean(entry.conflict) || entry.recovery;
     entry.fieldset.disabled = busy;
     entry.single.disabled = busy;
     entry.retry.disabled = busy;
     entry.merge.disabled = busy;
     entry.retryConflict.disabled = busy;
-    if (hasMultipleA(state)) entry.message.textContent = '历史 A 有多个岗位，请单选或清空后保存。';
+    if (hasMultipleA(state) && dirty && !onlyMasterDataChanged(state)) {
+      entry.message.textContent = '历史 A 有多个岗位，请单选或清空后保存。';
+    }
   }
 
   function updateSummary() {
@@ -138,7 +145,7 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
   }
 
   function referenceData(field) {
-    const collected = (getCatalog().collection.tasks[field.id] ?? []).map(item => ({
+    const collected = (getCatalog().collection.tasks[field.id] ?? []).map(item => reviewReferencePresentation(item, field)).map(item => ({
       title: item.id + ' · ' + item.title, source: item.source, evidence: item.evidence,
       pending: item.pending, write: item.write, change: item.change,
     }));
@@ -180,7 +187,7 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
     entry.notesFields.replaceChildren();
     for (const item of entry.state.references) {
       const section = element('section', 'compare-note');
-      section.append(element('h4', '', item.id + ' · ' + item.title));
+      section.append(element('h4', '', item.id + ' · ' + reviewReferencePresentation(item, entry.field).title));
       const row = element('div', 'compare-note-inputs');
       for (const [key, label] of Object.entries(lineageInputs)) {
         const wrapper = element('label', '', label);
@@ -277,6 +284,16 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
       (inputs.find(input => !input.value.trim()) ?? inputs[0])?.focus();
     }, 'text-button');
     gap.hidden = true;
+    const masterDataLabel = element('label', 'completion-control');
+    const masterData = element('input');
+    masterData.type = 'checkbox';
+    masterData.disabled = true;
+    masterData.setAttribute('aria-label', tableLabel(field) + ' · 标记为主数据待认定');
+    masterData.addEventListener('change', () => {
+      entry.state.masterData = masterData.checked;
+      remember(entry);
+    });
+    masterDataLabel.append(masterData, '标记为主数据待认定');
     const completeLabel = element('label', 'completion-control');
     const completion = element('input');
     completion.type = 'checkbox';
@@ -290,7 +307,7 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
     completeLabel.append(completion, '确认完成');
     const save = button('保存本项', () => runSave([entry]), 'primary');
     save.disabled = true;
-    footer.append(feedback, retry, gap, completeLabel, save);
+    footer.append(feedback, retry, gap, masterDataLabel, completeLabel, save);
     const conflict = element('section', 'conflict compare-conflict');
     conflict.hidden = true;
     const differences = element('p');
@@ -299,7 +316,7 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
     retryConflict.hidden = true;
     conflict.append(differences, merge, retryConflict);
     node.append(header, body, conflict, footer);
-    Object.assign(entry, { notesDetails, notesSummary, notesFields, message: feedback, retry, gap, completion, save,
+    Object.assign(entry, { notesDetails, notesSummary, notesFields, message: feedback, retry, gap, masterData, completion, save,
       conflictPanel: conflict, differences, merge, retryConflict });
     renderReferences(entry);
     return entry;
@@ -386,10 +403,13 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
   }
 
   function applyMerge(entry) {
-    const { merged, mergedNotes, state } = mergeReview(entry.state, entry.conflict, positions);
     const active = entry.state;
+    const markerOnly = onlyMasterDataChanged(active);
+    const { merged, mergedNotes, masterData, state } = mergeReview(active, entry.conflict, positions);
+    const baseCompleted = entry.conflict.completed === true && notesComplete(state.lineageNotes);
     Object.assign(active, { version: entry.conflict.version, base: state.values, baseLineageNotes: state.lineageNotes,
-      baseCompleted: entry.conflict.completed === true && notesComplete(state.lineageNotes), completed: false,
+      baseCompleted, completed: markerOnly ? baseCompleted : false,
+      baseMasterData: state.baseMasterData, hasReview: state.hasReview, masterData,
       completionIntent: null, legacy: state.legacy, values: merged, lineageNotes: mergedNotes,
       priorOptions: new Map([...active.priorOptions, ...state.priorOptions]) });
     drafts.delete(active.id);
@@ -403,7 +423,9 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
 
   async function persist(entry) {
     const draft = drafts.get(entry.field.id);
-    if (!entry.state || !draft || hasMultipleA(entry.state) || entry.conflict || entry.recovery) return false;
+    if (!entry.state || !draft || entry.conflict || entry.recovery) return false;
+    const markerOnly = onlyMasterDataChanged(draft);
+    if (hasMultipleA(entry.state) && !markerOnly) return false;
     entry.message.textContent = '正在保存…';
     try {
       const { review } = await request(pathFor(entry.field.id), {
@@ -413,7 +435,8 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
       drafts.delete(entry.field.id);
       entry.state = makeState(entry.field, review);
       states.set(entry.field.id, entry.state);
-      entry.message.textContent = review.completed ? '已保存，已计入完成' : '已保存，待现场确认';
+      entry.message.textContent = markerOnly ? masterDataSavedMessage(review) :
+        review.completed ? '已保存，已计入完成' : '已保存，待现场确认';
       return true;
     } catch (error) {
       entry.message.textContent = error.message || '保存失败，本项填写已保留。';

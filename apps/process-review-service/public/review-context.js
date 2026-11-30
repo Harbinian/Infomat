@@ -26,7 +26,7 @@ export function renderContextPage(c){
   if(!context)return heading('数据血缘评审','流程动作、线下原表与系统表字段共同核对。')+empty('尚未加载本轮评审材料');
   const f=c.filters.lineage,department=f.department||'',query=f.query.toLowerCase();
   const rows=context.processes.filter(p=>(!department||p.department===department)&&(!query||`${p.processName} ${p.sourceFile}`.toLowerCase().includes(query)));
-  return heading('数据血缘评审','先核对数据怎样产生、引用、计算和传递；术语治理后置。')+
+  return heading('数据血缘评审','先核对数据的产生、引用、计算和传递，再开展业务术语管理。')+
     `<section class="panel"><div class="panel-body"><p>本轮 ${context.processModels} 份流程模型；历史快照单独查看，原有血缘线索继续保留。</p><p>线下表单与用友、勤哲、KFU8QZ并列为数据来源，按表、字段进入同一数据矩阵。候选对应不代表实际同步。</p><details class="disclosure"><summary>材料范围与待核对事项</summary><ul>${context.warnings.map(x=>`<li>${e(x)}</li>`).join('')}</ul></details></div></section>`+
     `<div class="toolbar section-spacer"><input type="search" data-filter="lineage.query" aria-label="搜索血缘评审流程" placeholder="搜索流程或提交文件" value="${e(f.query)}"><select data-filter="lineage.department" aria-label="筛选血缘提交部门"><option value="">全部提交部门</option>${[...new Set(context.processes.map(p=>p.department))].map(d=>`<option ${d===department?'selected':''} value="${e(d)}">${e(d)}</option>`).join('')}</select><span data-filter-region="count">${rows.length} 份材料</span></div>`+
     `<section class="panel" data-filter-region="results"><div class="table-wrap"><table class="data-table"><thead><tr><th>流程材料与来源</th><th>数据对象</th><th>线下原表线索</th><th>系统字段候选</th><th>评审入口</th></tr></thead><tbody>${rows.map(p=>{

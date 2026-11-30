@@ -5,9 +5,11 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Store } from './store.mjs';
+import { createMysqlReviewStore } from './mysql-store.mjs';
 import { executeCommand, getPublicState, importMaterials, ReviewError } from './domain.mjs';
 import { loadReviewContext } from './review-context.mjs';
 import { loadReviewRound, withReviewRound } from './review-round.mjs';
+import { frontendAssets } from './frontend-release.mjs';
 
 const appDir = fileURLToPath(new URL('.', import.meta.url));
 const loopbackHosts = ['127.0.0.1', 'localhost'];
@@ -24,10 +26,17 @@ const json = (response, status, body, extraHeaders = {}) => {
 const deny = (message, code = 'FORBIDDEN', status = 403) => { throw new ReviewError(message, code, status); };
 const equal = (a, b) => typeof a === 'string' && typeof b === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
+function isPrivateIPv4(address) {
+  return isIPv4(address) && /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(address);
+}
+
 function validateHost(request, allowedHosts) {
   const host = request.headers.host;
   const match = /^(localhost|(?:\d{1,3}\.){3}\d{1,3})(?::(\d{1,5}))?$/.exec(host || '');
-  if (!match || !allowedHosts.includes(match[1])) deny('访问地址未列入评审服务的允许清单', 'INVALID_HOST');
+  if (!match || !(allowedHosts.includes(match[1]) ||
+      (allowedHosts.includes('private-ipv4') && isPrivateIPv4(match[1])))) {
+    deny('访问地址未列入评审服务的允许清单', 'INVALID_HOST');
+  }
   if (Number(match[2] || 80) !== request.socket.localPort) deny('访问端口与评审服务不一致', 'INVALID_HOST');
   return `http://${host}`;
 }
@@ -51,9 +60,13 @@ async function readJson(request) {
 }
 
 export function createApp({ dataDir, store = new Store({ dataDir }), publicDir = path.join(appDir, 'public'),
+  frontendRoot = process.env.REVIEW_FRONTEND_ROOT,
   allowedHosts = loopbackHosts, network = 'loopback', reviewContext = loadReviewContext(process.env.REVIEW_CONTEXT_PATH), reviewRound = loadReviewRound(process.env.REVIEW_ROUND_PATH) } = {}) {
-  withReviewRound(store.read(),reviewRound);
-  const publicState=userId=>withReviewRound(getPublicState(store.read(),userId),reviewRound);
+  const startupState = store.read();
+  const ready = startupState instanceof Promise ? startupState.then(state => withReviewRound(state, reviewRound))
+    : withReviewRound(startupState, reviewRound);
+  const publicState=async (userId,options)=>withReviewRound(getPublicState(await store.read(),userId,options),reviewRound);
+  const frontend = frontendAssets(frontendRoot);
   const sessions = new Map();
   const sessionCookie = request => String(request.headers.cookie || '').split(';').map(value => value.trim()).find(value => value.startsWith('review_session='))?.slice('review_session='.length);
   const sessionFor = request => {
@@ -62,9 +75,9 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
     if (!session || session.expiresAt < Date.now()) { if (cookie) sessions.delete(cookie); return null; }
     return session;
   };
-  const sessionResult = session => {
-    const state = store.read();
-    return { users: state.users, currentUser: session ? state.users.find(user => user.id === session.userId) || null : null, csrfToken: session?.csrfToken || '', mode: 'local-isolated', network };
+  const sessionResult = async (session, state) => {
+    state ??= await store.read();
+    return { users: state.users, currentUser: session ? state.users.find(user => user.id === session.userId) || null : null, csrfToken: session?.csrfToken || '', mode: 'local-isolated', network, frontendVersion: (await frontend.active())?.version ?? null };
   };
 
   async function staticFile(pathname, response) {
@@ -76,10 +89,17 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
       }
       if (!filename) deny('本地前端依赖尚未安装', 'STATIC_NOT_FOUND', 404);
     } else {
-      const relative = pathname === '/' ? 'index.html' : pathname.slice(1);
+      const release = /^\/_frontend\/([a-z0-9-]+)\/(.+)$/.exec(pathname);
+      const relative = pathname === '/' ? 'index.html' : release ? release[2] : pathname.slice(1);
       if (!relative || relative.split(/[\\/]/).some(segment => !segment || segment === '.' || segment === '..' || segment.startsWith('.')) || !MIME[path.extname(relative)]) deny('页面不存在', 'NOT_FOUND', 404);
       let publicRoot;
-      try { publicRoot = await realpath(publicDir); filename = await realpath(path.resolve(publicDir, relative)); } catch { deny('页面不存在', 'NOT_FOUND', 404); }
+      try {
+        const activeRelease = pathname === '/' ? await frontend.active() : null;
+        const directory = release ? await frontend.releasePath(release[1]) : activeRelease?.directory ?? publicDir;
+        if (!directory) deny('页面不存在', 'NOT_FOUND', 404);
+        publicRoot = await realpath(directory);
+        filename = await realpath(path.resolve(publicRoot, relative));
+      } catch { deny('页面不存在', 'NOT_FOUND', 404); }
       if (!filename.startsWith(`${publicRoot}${path.sep}`) || !(await stat(filename)).isFile()) deny('页面不存在', 'NOT_FOUND', 404);
     }
     const content = await readFile(filename);
@@ -106,24 +126,24 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
         if (request.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(request.headers['sec-fetch-site'])) deny('不允许跨站写入', 'INVALID_ORIGIN');
       }
       if (pathname === '/api/health' && request.method === 'GET') {
-        const round=withReviewRound(store.read(),reviewRound).reviewRound;
-        json(response, 200, { service: 'process-review-service', version: '0.1.0', jointReviewContract: 'continuous-joint-review-v1', mode: 'local-isolated', storage: 'isolated-sqlite', formalIntegration: false, network, reviewContextDigest:reviewContext?.digest, reviewContext:reviewContext?.summary,reviewRound:round?{label:round.label,digest:round.digest,retainOnly:round.retainOnly,capturedAt:round.capturedAt,currentCount:round.currentCount,historyCount:round.historyCount,departments:round.departments}:null }); return;
+        const round=withReviewRound(await store.read(),reviewRound).reviewRound;
+        json(response, 200, { service: 'process-review-service', version: '0.1.0', jointReviewContract: 'continuous-joint-review-v1', opinionEntryContract: 'pmo-scribe-v2', mode: 'local-isolated', storage: store.storage ?? 'isolated-sqlite', formalIntegration: false, network, reviewContextDigest:reviewContext?.digest, reviewContext:reviewContext?.summary,reviewRound:round?{label:round.label,digest:round.digest,retainOnly:round.retainOnly,capturedAt:round.capturedAt,currentCount:round.currentCount,historyCount:round.historyCount,departments:round.departments}:null }); return;
       }
       if (pathname === '/api/session') {
-        if (request.method === 'GET') { json(response, 200, sessionResult(session)); return; }
+        if (request.method === 'GET') { json(response, 200, await sessionResult(session)); return; }
         const body = await readJson(request);
         if (body.userId === '') {
           sessions.delete(sessionCookie(request));
-          json(response, 200, sessionResult(null), { 'Set-Cookie': 'review_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' }); return;
+          json(response, 200, await sessionResult(null), { 'Set-Cookie': 'review_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' }); return;
         }
-        const state = store.read();
+        const state = await store.read();
         if (!state.users.some(user => user.id === body.userId)) deny('演练身份不存在', 'INVALID_USER', 400);
         for (const [key, value] of sessions) if (value.expiresAt < Date.now()) sessions.delete(key);
         if (sessions.size >= 1000) deny('本机演练会话过多', 'SESSION_LIMIT', 429);
         const token = randomBytes(32).toString('hex');
         const created = { userId: body.userId, csrfToken: randomBytes(32).toString('hex'), expiresAt: Date.now() + 12 * 60 * 60 * 1000 };
         sessions.set(token, created);
-        json(response, 200, sessionResult(created), { 'Set-Cookie': `review_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200` }); return;
+        json(response, 200, await sessionResult(created, state), { 'Set-Cookie': `review_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200` }); return;
       }
       if (!pathname.startsWith('/api/')) {
         if (request.method !== 'GET') deny('页面不存在', 'NOT_FOUND', 404);
@@ -131,7 +151,7 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
       }
       if (!session) deny('请先选择本地演练身份', 'AUTH_REQUIRED', 401);
       if (request.method === 'POST' && !equal(request.headers['x-review-csrf'], session.csrfToken)) deny('会话校验已变化，请核对身份后重试', 'INVALID_CSRF');
-      if (pathname === '/api/bootstrap' && request.method === 'GET') { json(response, 200, {...publicState(session.userId),reviewContext:reviewContext?.summary}); return; }
+      if (pathname === '/api/bootstrap' && request.method === 'GET') { json(response, 200, {...await publicState(session.userId,{includeIssueLedger:true}),reviewContext:reviewContext?.summary,frontendVersion:(await frontend.active())?.version ?? null}); return; }
       const supportingMatch=pathname.match(/^\/api\/review-support\/([a-f0-9]{64})$/);
       if(supportingMatch && request.method==='GET') {
         const source=reviewContext?.supporting.get(supportingMatch[1]);
@@ -141,24 +161,26 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
       }
       const materialMatch = pathname.match(/^\/api\/materials\/([A-Za-z0-9-]+)$/);
       if (materialMatch && request.method === 'GET') {
-        const metadata = publicState(session.userId).materials.find(material => material.id === materialMatch[1]);
+        const metadata = (await publicState(session.userId)).materials.find(material => material.id === materialMatch[1]);
         if (!metadata) deny('材料不存在', 'NOT_FOUND', 404);
-        json(response, 200, { ...metadata, ...store.material(metadata.id),reviewContext:reviewContext?.bySha.get(metadata.sha256) }); return;
+        json(response, 200, { ...metadata, ...await store.material(metadata.id),reviewContext:reviewContext?.bySha.get(metadata.sha256) }); return;
       }
       if (pathname === '/api/commands' && request.method === 'POST') {
         const body = await readJson(request);
-        const state = executeCommand(store, { type: body.type, payload: body.payload, expectedRevision: body.expectedRevision, actorId: session.userId });
-        json(response, 200, { state: withReviewRound(getPublicState(state, session.userId),reviewRound) }); return;
+        const state = await executeCommand(store, { type: body.type, payload: body.payload, expectedRevision: body.expectedRevision, actorId: session.userId });
+        json(response, 200, { state: withReviewRound(getPublicState(state, session.userId,{includeIssueLedger:true}),reviewRound) }); return;
       }
       if (pathname === '/api/import' && request.method === 'POST') {
         if(reviewRound?.retainOnly)deny('本轮仅接收第19周共享目录中已核对的提交材料，请先核对并更新清单','REVIEW_ROUND_LOCKED',403);
         const body = await readJson(request);
-        const state = importMaterials(store, { files: body.files, expectedRevision: body.expectedRevision, actorId: session.userId });
-        json(response, 200, { state: withReviewRound(getPublicState(state, session.userId),reviewRound) }); return;
+        const state = await importMaterials(store, { files: body.files, expectedRevision: body.expectedRevision, actorId: session.userId });
+        json(response, 200, { state: withReviewRound(getPublicState(state, session.userId,{includeIssueLedger:true}),reviewRound) }); return;
       }
       if (pathname === '/api/export' && request.method === 'GET') {
-        const state = publicState(session.userId);
-        json(response, 200, { format: 'process-review-local-export-v1', mode: 'local-isolated', exportedAt: new Date().toISOString(), ...state, reviewContextDigest:reviewContext?.digest,reviewContext:reviewContext?.catalog,materials: state.materials.map(material => ({ ...material, ...store.material(material.id) })) }, { 'Content-Disposition': 'attachment; filename="process-review-local-export.json"' }); return;
+        const state = await publicState(session.userId);
+        const materials = [];
+        for (const material of state.materials) materials.push({ ...material, ...await store.material(material.id) });
+        json(response, 200, { format: 'process-review-local-export-v1', mode: 'local-isolated', exportedAt: new Date().toISOString(), ...state, reviewContextDigest:reviewContext?.digest,reviewContext:reviewContext?.catalog,materials }, { 'Content-Disposition': 'attachment; filename="process-review-local-export.json"' }); return;
       }
       deny('接口不存在', 'NOT_FOUND', 404);
     } catch (error) {
@@ -167,31 +189,46 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
       json(response, known ? error.status : 500, { error: known ? error.message : '本地服务处理失败，本次操作未确认保存', code: known ? error.code : 'INTERNAL_ERROR' });
     }
   }
-  return { handler, store, close: () => { sessions.clear(); store.close(); } };
+  return { handler, store, ready, close: () => { sessions.clear(); return store.close(); } };
 }
 
 export async function startServer({ port = Number(process.env.REVIEW_PORT || 3090), dataDir = process.env.REVIEW_DATA_DIR,
-  host = '127.0.0.1', lanHosts = [], ...options } = {}) {
-  const lanEnabled = host === '0.0.0.0' && lanHosts.length > 0 && lanHosts.every(address =>
-    isIPv4(address) && /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(address));
+  host = '127.0.0.1', lanHosts = [], storage = 'sqlite', ...options } = {}) {
+  const allPrivate = lanHosts.length === 1 && lanHosts[0] === 'private-ipv4';
+  const lanEnabled = host === '0.0.0.0' && lanHosts.length > 0 && (allPrivate || lanHosts.every(isPrivateIPv4));
   if ((!lanEnabled && host !== '127.0.0.1') || !Number.isInteger(port) || port < 0 || port > 65535 || [3000, 3001].includes(port)) {
     throw new ReviewError('默认仅监听 127.0.0.1。全地址监听须明确配置局域网 IPv4，禁止使用 3000/3001', 'INVALID_LISTEN');
   }
   const network = lanEnabled ? 'lan' : 'loopback';
   const allowedHosts = lanEnabled ? [...loopbackHosts, ...lanHosts] : loopbackHosts;
-  const app = createApp({ dataDir, ...options, allowedHosts, network });
-  const server = http.createServer(app.handler);
-  server.requestTimeout = 30000; server.headersTimeout = 15000;
-  try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); }); }
-  catch (error) { app.close(); throw error; }
-  return { server, store: app.store, port: server.address().port, close: async () => { server.closeIdleConnections(); await new Promise(resolve => server.close(resolve)); app.close(); } };
+  if (!['sqlite', 'mysql'].includes(storage) || (storage === 'mysql' && lanEnabled)) {
+    throw new ReviewError('MySQL候选仅供回环隔离验证，请核对存储选择和监听地址', 'INVALID_STORAGE_MODE');
+  }
+  const store = options.store ?? (storage === 'mysql' ? await createMysqlReviewStore() : undefined);
+  let app, server;
+  try {
+    app = createApp({ dataDir, ...options, store, allowedHosts, network });
+    await app.ready;
+    server = http.createServer(app.handler);
+    server.requestTimeout = 30000;
+    server.headersTimeout = 15000;
+    await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
+  } catch (error) {
+    if (app) await app.close();
+    else await store?.close();
+    if (storage === 'mysql' && !(error instanceof ReviewError) && error.code !== 'EADDRINUSE') {
+      throw new ReviewError('评审隔离库暂不可用，请核对连接与库结构', 'MYSQL_REVIEW_NOT_READY', 503);
+    }
+    throw error;
+  }
+  return { server, store: app.store, port: server.address().port, close: async () => { server.closeIdleConnections(); await new Promise(resolve => server.close(resolve)); await app.close(); } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
     const host = process.env.REVIEW_BIND_HOST || '127.0.0.1';
     const lanHosts = (process.env.REVIEW_LAN_IP || '').split(',').map(address => address.trim()).filter(Boolean);
-    const running = await startServer({ host, lanHosts });
+    const running = await startServer({ host, lanHosts, storage: process.env.REVIEW_STORAGE || 'sqlite' });
     console.log(`Isolated process review listening on ${host}:${running.port} (synthetic rehearsal identities)`);
     let stopping = false;
     const stop = async () => { if (stopping) return; stopping = true; await running.close(); };

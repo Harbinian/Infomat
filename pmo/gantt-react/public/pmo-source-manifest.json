@@ -11,14 +11,14 @@
       "path": "信息化项目_计划管控真源.md",
       "purpose": "维护任务排程、资源责任、风险交付、阶段门和执行管控字段",
       "exists": true,
-      "sha256_16": "b5f2cfce2075b62d"
+      "sha256_16": "f8931e68113d5eb3"
     },
     {
       "role": "WBS结构真源",
       "path": "信息化项目_WBS结构真源.md",
       "purpose": "维护 WBS 编号、父子层级、排序和摘要/里程碑结构",
       "exists": true,
-      "sha256_16": "8792d7d79fafc09f"
+      "sha256_16": "22de8ca97f1a6fc6"
     },
     {
       "role": "工作平衡",
@@ -60,7 +60,7 @@
       "path": "信息化项目_WBS增补记录.md",
       "purpose": "维护授权增补批次、任务身份和字段前后记录，不改变任务状态",
       "exists": true,
-      "sha256_16": "9bb2d2b58b1c67bf"
+      "sha256_16": "211d7ea60fe1d9ab"
     }
   ],
   "serviceOutputs": [
@@ -74,8 +74,8 @@
     "schemaVersion": "pmo-task-amendments-v1",
     "path": "task-amendments.json",
     "source": "信息化项目_WBS增补记录.md",
-    "batchCount": 2,
-    "sha256_16": "8c5452fc37455127"
+    "batchCount": 3,
+    "sha256_16": "401f7e73152ef9aa"
   },
   "taskSummary": {
     "recordCount": 516,

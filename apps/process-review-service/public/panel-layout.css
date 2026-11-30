@@ -1,0 +1,12 @@
+.topbar > div:first-child { display: flex; align-items: center; gap: 9px; }
+.app-shell.navigation-collapsed { grid-template-columns: 56px minmax(0, 1fr); }
+:root .app-shell.navigation-collapsed .sidebar { padding-inline: 6px; }
+.navigation-collapsed .brand { justify-content: center; padding-inline: 0; }
+.navigation-collapsed .brand > div, .navigation-collapsed .nav-label,
+.navigation-collapsed .nav-group, .navigation-collapsed .sidebar-note { display: none; }
+:root .app-shell.navigation-collapsed .nav-button { justify-content: center; gap: 0; padding-inline: 0; font-size: 0; }
+.navigation-collapsed .nav-symbol { font-size: 17px; }
+.app-shell .walk-layout.details-collapsed { grid-template-columns: minmax(0, 1fr); }
+.details-panel[hidden] { display: none; }
+.meeting-mode #navigation-toggle { display: none; }
+.meeting-mode .app-shell.navigation-collapsed { grid-template-columns: minmax(0, 1fr); }

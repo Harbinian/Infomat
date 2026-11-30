@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数据架构浏览器 · Infomat</title>
+  <link rel="stylesheet" href="/architecture/styles.css">
+  <link rel="stylesheet" href="/architecture/governance.css">
+  <script type="module" src="/architecture/app.mjs"></script>
+</head>
+<body>
+  <header class="site-header"><div class="identity"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#brand"></use></svg></span><b>Infomat</b><i></i><span>数据治理工作台</span></div>
+    <nav><a href="/architecture">三维架构</a><a href="/architecture?model=material">物料生命周期</a><a href="/matrix" target="_blank" rel="noopener">字段评审 ↗</a><a href="/trace" target="_blank" rel="noopener">血缘追溯 ↗</a></nav>
+    <label id="scope-control" hidden>链路范围 <select id="scope"></select></label>
+    <div class="session"><span class="status-dot"></span><span id="review-mode">模型浏览</span></div>
+  </header>
+  <main>
+    <div class="page-title"><div><div class="breadcrumb">字段元数据评审 <span>/</span> 数据架构</div><h1>数据架构浏览器</h1></div>
+      <div class="rollup-tools" role="group" aria-label="关系上卷层级">
+        <span>关系上卷</span><div class="tabs" id="levels">
+          <button data-level="field" aria-pressed="true" disabled>字段级</button>
+          <button data-level="table" aria-pressed="false" disabled>表级</button>
+          <button data-level="system" aria-pressed="false" disabled>系统级</button>
+        </div>
+        <label id="evidence-control" hidden><input type="checkbox" id="technical-fields"> 查看排除项</label>
+        <button id="pick-fields" aria-haspopup="dialog" disabled>选择字段</button>
+      </div>
+      <div class="actions"><div class="tabs"><button id="spatial-tab" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#cube"></use></svg> 空间视图</button><button id="relations-tab" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#list"></use></svg> 关系清单</button></div><button id="import" class="primary"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#import"></use></svg> 载入数据</button></div>
+    </div>
+    <nav id="life-stages" aria-label="物料生命周期环节" hidden></nav>
+    <div class="workspace">
+      <aside class="panel explorer">
+        <div class="panel-heading"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#layers"></use></svg> <h2 id="tree-title">系统目录</h2><span class="count" id="system-count">0</span></div>
+        <div class="search"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#search"></use></svg><input id="search" type="search" aria-label="搜索系统与元素" placeholder="搜索系统、表或字段"></div>
+        <label id="field-table-control" hidden>中心表<select id="field-table"></select></label>
+        <label id="center-field-control" hidden>中心字段<select id="center-field"></select></label>
+        <div id="picked-summary" hidden><span role="status"></span><button type="button">清空</button></div>
+        <div id="tree" class="tree"></div>
+        <section id="scope-note" hidden><h3>范围说明</h3><p></p></section>
+        <section id="scope-gaps" hidden></section>
+        <section class="legend"><h3>部门颜色</h3><div id="departments"></div>
+          <h3>元素类型</h3><div class="type-key"><span><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#cube"></use></svg> 数据表</span><span><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#sphere"></use></svg> 字段</span><span><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#owner"></use></svg> 数据责任方</span></div>
+        </section>
+      </aside>
+      <section id="stage" class="stage" aria-label="架构空间">
+        <div id="viewport" tabindex="0" aria-label="三维场景，方向键旋转，加减号缩放，Home 键复位"></div>
+        <div id="labels" class="labels"></div>
+        <header class="stage-head"><div><div class="scene-heading"><span class="live"></span><h2>架构空间</h2></div><div class="scene-source" id="source">读取中…</div></div>
+          <button id="fit" title="复位视角" aria-label="复位视角"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#reset"></use></svg></button></header>
+        <div class="view-tools"><button id="zoom-in" title="放大" aria-label="放大"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#plus"></use></svg></button><button id="zoom-out" title="缩小" aria-label="缩小"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#minus"></use></svg></button><button id="focus" title="聚焦所选元素" aria-label="聚焦所选元素"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#focus"></use></svg></button></div>
+        <div class="scene-key"><span class="line-sample"></span><span id="edge-key">字段关系</span><span id="structure-key"><i class="line-sample dotted"></i> 结构归属</span></div>
+        <div id="scene-message" role="status" hidden></div>
+        <footer class="stage-foot"><span><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#mouse"></use></svg> 拖动旋转 <i>·</i> 滚轮缩放 <i>·</i> 右键平移</span><span><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#axis"></use></svg> 正交投影</span></footer>
+      </section>
+      <section class="panel relations-panel" id="relations-pane" hidden><div class="panel-heading"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#link"></use></svg><h2>字段关系清单</h2><span id="relation-count" class="count"></span></div>
+        <div id="relation-list"></div></section>
+      <aside class="panel inspector"><div class="panel-heading"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#info"></use></svg> <h2>元素详情</h2></div><div id="detail" class="detail"></div></aside>
+    </div>
+    <footer class="summary"><span id="dataset-label"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#database"></use></svg> <b>当前数据集</b><span id="dataset-name">读取中…</span></span><div id="stats"></div></footer>
+    <p id="notice" role="status" hidden></p>
+  </main>
+  <dialog id="field-picker" aria-labelledby="field-picker-title">
+    <div class="dialog-head"><h2 id="field-picker-title">选择字段</h2><button type="button" id="pick-cancel">取消</button></div>
+    <p>可跨表勾选。图中显示每个所选字段连到的上游和下游。两端都勾选时，同一条关系只显示一次。</p>
+    <div class="pick-filters">
+      <label>搜索字段<input id="pick-query" type="search" placeholder="字段名、代码、表名或系统"></label>
+      <label>所在表<select id="pick-table"></select></label>
+      <label><input id="pick-only" type="checkbox"> 只看已选</label>
+    </div>
+    <div class="pick-columns pick-head"><span>字段</span><span>所属系统 / 表</span><span>直接关系</span></div>
+    <div id="pick-options" aria-label="可选字段"></div>
+    <div class="pick-pager"><span id="pick-page"></span><button id="pick-prev">上一页</button><button id="pick-next">下一页</button></div>
+    <footer><strong id="pick-count" role="status"></strong><button id="pick-clear">清空勾选</button><button class="primary" id="pick-apply">查看关系</button></footer>
+  </dialog>
+  <dialog id="input-inspector" aria-labelledby="input-title">
+    <form method="dialog" class="dialog-head"><h2 id="input-title">填写与审批依据</h2><button aria-label="关闭清单">关闭</button></form>
+    <p>按环节或表单筛选，点开字段可查表单原文、查询或取数规则。系统写入的值仍可能来自人工输入。个人交付报表留空。</p>
+    <div class="input-filters"><label>业务环节或表单<select id="input-table"></select></label><label>填写方式<select id="input-kind"></select></label><label>查找字段或岗位<input type="search" id="input-search" placeholder="字段、代码或填写依据中的岗位"></label><label><input type="checkbox" id="input-approval"> 审签相关</label></div>
+    <div class="input-head"><span>字段或动作</span><span>所在表单或表</span><span>当前依据</span></div>
+    <div id="input-list"></div>
+    <footer><span id="input-count" role="status"></span><div><button id="input-back" hidden>返回上次查看</button><button id="input-prev">上一页</button><button id="input-next">下一页</button></div></footer>
+  </dialog>
+  <dialog id="loader"><form method="dialog" class="dialog-head"><h2>载入架构数据</h2><button aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#close"></use></svg></button></form>
+    <p>选择本地 JSON 文件。打开文件可切换数据集，追加文件可为当前数据集补入元素和字段关系。</p>
+    <div class="file-actions"><button id="open-file" class="primary"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#file"></use></svg> 打开文件</button><button id="append-file"><svg class="icon" aria-hidden="true"><use href="/architecture/icons.svg#plus"></use></svg> 追加到当前数据集</button></div>
+    <p id="file-message" role="status"></p><div class="downloads"><button id="save-dataset">下载当前数据</button><button id="blank">下载空白模板</button><button id="show-example">打开示例</button></div>
+  </dialog>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <dialog id="model-review" aria-labelledby="model-review-title">
+    <div class="dialog-head"><div><small>三维模型评审</small><h2 id="model-review-title"></h2></div><button type="button" data-close>关闭</button></div>
+    <form><fieldset>
+      <label>记录人<input name="reviewer" required maxlength="100" autocomplete="off"></label>
+      <label>核对依据<textarea name="evidence" maxlength="3000" rows="2" placeholder="单据编号、字段值或已复核的来源"></textarea></label>
+      <label>待核问题<textarea name="question" maxlength="3000" rows="2"></textarea></label>
+      <label>评审结论<textarea name="decision" maxlength="3000" rows="2" placeholder="有权主体已确认的事项及适用范围"></textarea></label>
+    </fieldset><div class="review-actions"><button type="submit" class="primary">保存评审记录</button><button type="button" data-rebase hidden>采用最新版本</button><a data-matrix hidden target="_blank" rel="noopener">本字段 CRUD / RACI ↗</a></div></form>
+    <p role="status"></p><section data-history></section>
+  </dialog>
+</body>
+</html>

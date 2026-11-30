@@ -3,6 +3,151 @@
   "source": "信息化项目_WBS增补记录.md",
   "batches": [
     {
+      "id": "wbs-20261120-mes-renumbering",
+      "date": "2026-11-20",
+      "title": "MES一期系统集成测试编号修正",
+      "scope": "调整MES一期系统集成测试及其8个子项的编号。任务ID、排程和前置关系沿用原记录。",
+      "records": [
+        {
+          "taskId": "382",
+          "wbs": "8.18",
+          "isSummary": true,
+          "fields": [
+            {
+              "key": "wbs",
+              "label": "WBS",
+              "before": "8.99",
+              "after": "8.18",
+              "kind": "changed",
+              "addition": ""
+            }
+          ]
+        },
+        {
+          "taskId": "383",
+          "wbs": "8.18.1",
+          "isSummary": false,
+          "fields": [
+            {
+              "key": "wbs",
+              "label": "WBS",
+              "before": "8.99.1",
+              "after": "8.18.1",
+              "kind": "changed",
+              "addition": ""
+            }
+          ]
+        },
+        {
+          "taskId": "384",
+          "wbs": "8.18.2",
+          "isSummary": false,
+          "fields": [
+            {
+              "key": "wbs",
+              "label": "WBS",
+              "before": "8.99.2",
+              "after": "8.18.2",
+              "kind": "changed",
+              "addition": ""
+            }
+          ]
+        },
+        {
+          "taskId": "385",
+          "wbs": "8.18.3",
+          "isSummary": false,
+          "fields": [
+            {
+              "key": "wbs",
+              "label": "WBS",
+              "before": "8.99.3",
+              "after": "8.18.3",
+              "kind": "changed",
+              "addition": ""
+            }
+          ]
+        },
+        {
+          "taskId": "386",
+          "wbs": "8.18.4",
+          "isSummary": false,
+          "fields": [
+            {
+              "key": "wbs",
+              "label": "WBS",
+              "before": "8.99.4",
+              "after": "8.18.4",
+              "kind": "changed",
+              "addition": ""
+            }
+          ]
+        },
+        {
+          "taskId": "387",
+          "wbs": "8.18.5",
+          "isSummary": false,
+          "fields": [
+            {
+              "key": "wbs",
+              "label": "WBS",
+              "before": "8.99.5",
+              "after": "8.18.5",
+              "kind": "changed",
+              "addition": ""
+            }
+          ]
+        },
+        {
+          "taskId": "388",
+          "wbs": "8.18.6",
+          "isSummary": false,
+          "fields": [
+            {
+              "key": "wbs",
+              "label": "WBS",
+              "before": "8.99.6",
+              "after": "8.18.6",
+              "kind": "changed",
+              "addition": ""
+            }
+          ]
+        },
+        {
+          "taskId": "389",
+          "wbs": "8.18.7",
+          "isSummary": false,
+          "fields": [
+            {
+              "key": "wbs",
+              "label": "WBS",
+              "before": "8.99.7",
+              "after": "8.18.7",
+              "kind": "changed",
+              "addition": ""
+            }
+          ]
+        },
+        {
+          "taskId": "390",
+          "wbs": "8.18.8",
+          "isSummary": false,
+          "fields": [
+            {
+              "key": "wbs",
+              "label": "WBS",
+              "before": "8.99.8",
+              "after": "8.18.8",
+              "kind": "changed",
+              "addition": ""
+            }
+          ]
+        }
+      ],
+      "leafCount": 8,
+      "summaryCount": 1
+    },
+    {
       "id": "wbs-20261110-mdm-platform-name",
       "date": "2026-11-10",
       "title": "统一MDM平台名称",

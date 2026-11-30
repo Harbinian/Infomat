@@ -176,7 +176,7 @@ export function GovernanceUtilities({ api, user, kind, draft, setDraft, draftBlo
   const actionNames = { 'term-todo':'创建术语待办', create:'新增术语', edit:'修改术语', approve:'审核通过', reject:'审核驳回', delete:'删除待审术语', assign:'指定责任人', reassign:'改派责任人', coordination:'提交协调结果', 'final-decide':detail?.status === 'escalated' ? '记录项目决定并交部门核对' : '记录处理方案并交部门核对', 'department-recheck':'本人重新核对本部门',escalate:'升级冲突', reopen:'重新打开', archive:'归档冲突', detect:'检测冲突' };
   const actionButton = action => <button key={action} disabled={Boolean(draft) || busy || draftBlocked} onClick={() => start(action, detail)}>{actionNames[action]}</button>;
   return <div className="identity-module governance-utilities">
-    <section className="card"><h2>{terms ? '查阅和维护术语词典' : '协调和处理冲突'}</h2>
+    <section className="card"><h2>{terms ? '查阅和维护业务术语词典' : '协调和处理冲突'}</h2>
       <p>{terms ? '按现有流程归属申报、维护和审核术语。流程选项沿用已有记录，实际归属仍须以业务确认结果为准。' : '先查看双方内容、当前责任人和处理历史，再选择当前身份可办理的动作。处理决定保留在冲突记录中，不自动修改术语或字段定义。'}</p>
       {readOnly&&<p role="note">当前管理员身份只读，兼任业务角色也不能{terms?'维护或审核术语':'检测、分派、协调或决定冲突'}。原办理输入保留供核对，不能在此身份下提交。</p>}
       <div className="identity-actions"><button disabled={busy} onClick={() => setRevision(n => n + 1)}>刷新{title}</button></div>

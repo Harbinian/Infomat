@@ -80,14 +80,14 @@ function Login({ api, expired, notice, onLoggedIn }) {
     <section className="login-intro">
       <PresentationScene variant="login" />
       <PresentationControls />
-      <div className="brand"><img src="/logo.png" alt="" /><span>MDM平台</span></div>
+      <div className="brand"><img src="/logo.png" alt="" /><span>主数据管理平台</span></div>
       <h1>从当前身份<br />进入治理工作</h1>
       <p>使用现有账号登录，继续查看和办理有权访问的事项。</p>
       <div className="intro-note"><strong>按当前授权办理</strong><p>在此平台查看和办理流程、数据治理及账号事项，每项操作按本人当前有效职责和可办理范围核验。</p></div>
     </section>
     <section className="login-card" aria-labelledby="login-title">
       <span className="eyebrow">账号登录</span>
-      <h2 id="login-title">{expired ? '请重新登录' : '登录 MDM平台'}</h2>
+      <h2 id="login-title">{expired ? '请重新登录' : '登录主数据管理平台'}</h2>
       <p className="muted">{expired ? (notice || '登录状态已失效，请重新核对身份后继续。') : '沿用现有工号或登录名及密码。'}</p>
       <form onSubmit={submit} noValidate aria-busy={busy}>
         <FormField id="login-name" label="工号或登录名" autoComplete="username" value={loginName} disabled={busy} error={errors.loginName} onChange={e => { setLoginName(e.target.value); setDirty(Boolean(e.target.value || password)); }} />
@@ -325,7 +325,7 @@ function App() {
   return <div className="app-shell">
     <a className="skip-link" href="#main">跳到主要内容</a>
     <header className="app-header">
-      <div className="brand"><img src="/logo.png" alt="" /><span>MDM平台</span></div>
+      <div className="brand"><img src="/logo.png" alt="" /><span>主数据管理平台</span></div>
       <PresentationControls />
       <div className="header-identity"><strong>{user.personName || user.name}</strong><span>{user.identityKind === 'system_admin' ? '系统维护身份' : user.departmentName || '部门待明确'}</span><button className="secondary" onClick={logout} disabled={requestState.busy}>退出登录</button></div>
     </header>

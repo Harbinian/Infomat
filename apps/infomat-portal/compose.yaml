@@ -2,7 +2,7 @@ name: infomat-portal
 services:
   portal:
     build: .
-    image: infomat-portal:all-ip-20261112
+    image: infomat-lan/portal:20261127
     restart: unless-stopped
     init: true
     read_only: true

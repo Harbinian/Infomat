@@ -4,6 +4,13 @@ const { runtimeSchemaProbes } = require('./mysqlRuntimeSchema');
 const { mdmMysqlSchemaSql, splitSqlStatements } = require('./mysqlSchema');
 const { withMysqlDeadline, lazyMysqlPool } = require('./boundedMysql');
 const { inspectSessionSchema } = require('./sessionMigration');
+const { securityLog } = require('./securityLog');
+const { formalDirectoryConfig, verifyFormalDirectoryDatabase } = require('./directoryAuthorityLock');
+
+const connectivityCodes = new Set(['MYSQL_DEADLINE', 'ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET',
+  'EHOSTUNREACH', 'ENOTFOUND', 'EAI_AGAIN', 'PROTOCOL_CONNECTION_LOST', 'ER_ACCESS_DENIED_ERROR',
+  'ER_DBACCESS_DENIED_ERROR', 'ER_BAD_DB_ERROR', 'ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR',
+  'ER_TABLEACCESS_DENIED_ERROR', 'ER_COLUMNACCESS_DENIED_ERROR']);
 
 function probesFromSql(sql) {
   return splitSqlStatements(sql).filter(s => /^CREATE TABLE/i.test(s.trim())).map(statement => {
@@ -48,14 +55,16 @@ function requiredProbes(env) {
   return [...new Set(probes)];
 }
 
-function createReadiness({ env = process.env, version, pool, now = Date.now } = {}) {
+function createReadiness({ env = process.env, version, pool, now = Date.now, log = securityLog(null) } = {}) {
   const timeout = integer(env, 'MDM_READY_TIMEOUT_MS', 2000, 100, 10000);
   const cacheMs = integer(env, 'MDM_READY_CACHE_MS', 3000, 1000, 30000);
+  const formalDirectory = formalDirectoryConfig(env);
   const database = pool || lazyMysqlPool(env, 1, timeout);
   let cached;
   let nextCheck = 0;
   let inFlight;
   let stopping = false;
+  let previousFailure;
   const body = (ready, reason) => ({ status: ready ? 'ready' : 'not_ready', ready, reason,
     identityModel: 'person', readModels: { identity: env.MDM_IDENTITY_READ_MODEL === 'mysql' ? 'mysql' : 'invalid', processGovernance: env.PROCESS_GOVERNANCE_READ_MODEL === 'mysql' ? 'mysql' : 'invalid' },
     version, checkedAt: new Date(now()).toISOString() });
@@ -77,12 +86,19 @@ function createReadiness({ env = process.env, version, pool, now = Date.now } = 
     if (cached && now() < nextCheck) return cached;
     if (inFlight) return inFlight;
     inFlight = (async () => {
+      const startedAt = now();
+      let phase = 'ACQUIRE';
       try {
         await withMysqlDeadline(database, async connection => {
+          phase = 'PING';
           await connection.execute('SELECT 1');
+          if (formalDirectory) await verifyFormalDirectoryDatabase(connection,formalDirectory,formalDirectory.mdmDatabase);
+          phase = 'COLUMNS';
           for (const sql of requiredProbes(env)) await connection.execute(sql);
+          phase = 'SESSIONS';
           const sessions = await inspectSessionSchema(connection);
           if (sessions.state !== 'applied') throw new Error('SESSION_SCHEMA_UNAVAILABLE');
+          phase = 'FEATURE_SCHEMA';
           await require('./todoTermSourceMigration').assertTodoTermSourceReady(connection);
           if(env.TERMINOLOGY_GOVERNANCE_ENABLED==='1')await require('./terminologyGovernanceRepository').assertReady(connection,env);
           if(env.PROCESS_AUTHORING_WORKSPACE_ENABLED==='1'&&!(await require('./processAuthoringWorkspaceSchema').inspectSchema(connection)).ready)throw new Error('AUTHORING_WORKSPACE_SCHEMA_UNAVAILABLE');
@@ -110,7 +126,17 @@ function createReadiness({ env = process.env, version, pool, now = Date.now } = 
           }
         }, timeout);
         cached = body(true, null);
-      } catch (_) { cached = body(false, 'MYSQL_OR_SCHEMA_UNAVAILABLE'); }
+        previousFailure = undefined;
+      } catch (error) {
+        const cause = connectivityCodes.has(error?.code) ? error.code : 'CHECK_FAILED';
+        const code = `READY_${phase}:${cause}`;
+        if (code !== previousFailure) {
+          log.write({ event: 'dependency_degraded', code, route: '/api/ready', status: 503,
+            duration_ms: Math.max(0, now() - startedAt) });
+          previousFailure = code;
+        }
+        cached = body(false, 'MYSQL_OR_SCHEMA_UNAVAILABLE');
+      }
       nextCheck = now() + (cached.ready ? cacheMs : Math.min(cacheMs, 1000));
       return cached;
     })().finally(() => { inFlight = null; });

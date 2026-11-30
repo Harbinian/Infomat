@@ -1,3 +1,6 @@
+import {activeBatchMaterialIds} from './batch-versions.js';
+import {materialSource} from './material-scope.js';
+
 export function walkCoverageReadiness(batch, materialId) {
   const coverage = batch.coverage?.[materialId] || {};
   const required = batch.requiredDepartments || [];
@@ -14,14 +17,14 @@ export function batchFreezeBlockers(batch, state) {
   if (!batch.leadId) blockers.push('指定主持人');
   if (!batch.recorderId) blockers.push('指定记录员');
   if (!batch.requiredDepartments.length) blockers.push('明确必需反馈部门');
-  for (const id of batch.materialIds) {
+  for (const id of activeBatchMaterialIds(batch)) {
     const material = state.materials.find(item => item.id === id);
     if (!material) {
       blockers.push('批次中的材料快照无法读取');
       continue;
     }
-    const label = `${material.name}（${material.sourcePath}）`;
-    if (material.status !== 'confirmed') blockers.push(`请${material.sourceDepartment || '来源部门'}代表确认 ${label}`);
+    const label = `${material.name}（${materialSource(material)}）`;
+    if (material.status !== 'confirmed' && !material.batchVersion?.selectedAt) blockers.push(`请${material.sourceDepartment || '来源部门'}代表确认 ${label}`);
     if (material.themeId !== batch.themeId) blockers.push(`${label}的主题与本批次不一致`);
   }
   for (const department of batch.requiredDepartments) {

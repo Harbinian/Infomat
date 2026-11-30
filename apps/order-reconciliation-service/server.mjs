@@ -1,5 +1,6 @@
 import http from 'node:http';
 import {issueName,queryText} from './public/business-terms.js';
+import {csvCell} from './public/csv.js';
 import {readFile} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
@@ -8,6 +9,7 @@ import {networkInterfaces} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {join,resolve} from 'node:path';
 import {once} from 'node:events';
+import {setImmediate as yieldEventLoop} from 'node:timers/promises';
 import {isIP} from 'node:net';
 import {Store} from './store.mjs';
 import {Runner} from './collector.mjs';
@@ -15,12 +17,17 @@ import {checkFilters} from './order-checks.mjs';
 import {materialFilters} from './material-checks.mjs';
 import {chainFilters} from './chain-checks.mjs';
 import {processingFilters} from './processing-checks.mjs';
+import {SupplyTraceStore,supplyFilters,supplyColumns} from './supply-trace.mjs';
 import {statisticsFilters} from './unified-statistics.mjs';
 import {buildDetailEvidence,validateDirectory} from './detail-evidence.mjs';
+import {createMaterialReadinessHandler} from './material-readiness.mjs';
+import {readU8MaterialReadiness} from './source-node.mjs';
 const app=fileURLToPath(new URL('.',import.meta.url));
 const root=process.env.ORDER_DATA_ROOT?resolve(process.env.ORDER_DATA_ROOT):resolve(app,'../../artifacts/order-reconciliation-9998');
 const store=new Store(join(root,'results.sqlite'));
+const supplyTrace=new SupplyTraceStore(join(root,'supply-trace.sqlite'));
 const runner=new Runner(store,root);
+const checkMaterialReadiness=createMaterialReadinessHandler({readRows:process.env.ORDER_DB_DRIVER==='node'?readU8MaterialReadiness:undefined});
 let userDirectory=null;
 try{userDirectory=validateDirectory(JSON.parse(await readFile(join(root,'user-evidence.json'),'utf8')));}catch{console.warn('USER_EVIDENCE_UNAVAILABLE');}
 const port=9998;
@@ -45,13 +52,21 @@ const staticFiles={'/business-terms.js':['business-terms.js','text/javascript'],
 Object.assign(staticFiles,{'/quantity-review':['quantity.html','text/html'],'/quantity.js':['quantity.js','text/javascript'],'/quantity.css':['quantity.css','text/css']});
 Object.assign(staticFiles,{'/order-checks':['order-checks.html','text/html'],'/order-checks.js':['order-checks.js','text/javascript'],'/order-checks.css':['order-checks.css','text/css']});
 Object.assign(staticFiles,{'/material-checks':['material-checks.html','text/html'],'/material-checks.js':['material-checks.js','text/javascript'],'/material-checks.css':['material-checks.css','text/css']});
-const csvCell=v=>{let text=v===null||v===undefined?'':typeof v==='object'?JSON.stringify(v):String(v);if(/^[=+\-@\t\r]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"';};
+Object.assign(staticFiles,{
+ '/material-readiness':['material-readiness.html','text/html'],
+ '/material-readiness.js':['material-readiness.js','text/javascript'],
+ '/material-readiness.css':['material-readiness.css','text/css'],
+ '/material-readiness-xlsx-worker.js':['material-readiness-xlsx-worker.js','text/javascript'],
+ '/vendor/exceljs.min.js':['vendor/exceljs.min.js','text/javascript'],
+ '/csv.js':['csv.js','text/javascript']
+});
 Object.assign(staticFiles,{'/chain-checks':['chain-checks.html','text/html'],'/chain-checks.js':['chain-checks.js','text/javascript'],'/chain-checks.css':['chain-checks.css','text/css']});
 Object.assign(staticFiles,{'/processing-checks':['processing-checks.html','text/html'],'/processing-checks.js':['processing-checks.js','text/javascript'],'/processing-checks.css':['processing-checks.css','text/css']});
+Object.assign(staticFiles,{'/supply-trace':['supply-trace.html','text/html'],'/supply-trace.js':['supply-trace.js','text/javascript'],'/supply-trace.css':['supply-trace.css','text/css']});
 Object.assign(staticFiles,{'/legacy-statistics':['legacy-statistics.html','text/html'],'/legacy-statistics.js':['legacy-statistics.js','text/javascript'],'/unified-statistics.js':['unified-statistics.js','text/javascript'],'/unified-statistics.css':['unified-statistics.css','text/css']});
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');
- res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+ res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
  const remote=(req.socket.remoteAddress||'').replace(/^::ffff:/,'');
  if(access!=='lan'&&!local.has(remote)){send(res,403,{ok:false,error:'当前运行模式仅允许本机访问'});return;}
  if(!validHost(req.headers.host)){send(res,403,{ok:false,error:'访问地址不在本服务范围'});return;}
@@ -59,6 +74,28 @@ const server=http.createServer(async(req,res)=>{
  if(req.headers.origin && req.headers.origin!==`http://${req.headers.host}`){send(res,403,{ok:false,error:'请从当前订单核对页面操作'});return;}
  try{
   const url=new URL(req.url,`http://${req.headers.host}`);
+  if(url.pathname==='/api/material-readiness/check'&&!url.search){await checkMaterialReadiness(req,res);return;}
+  if(req.method==='GET'&&url.pathname.startsWith('/api/supply-trace')){
+   if(!['/api/supply-trace/review','/api/supply-trace/rows','/api/supply-trace/detail','/api/supply-trace/export'].includes(url.pathname))throw new Error('INVALID_QUERY');
+   if(url.pathname==='/api/supply-trace/detail'){
+    for(const key of url.searchParams.keys())if(!['batch','run','id'].includes(key)||url.searchParams.getAll(key).length!==1)throw new Error('INVALID_QUERY');
+    const id=url.searchParams.get('id');if(!id||id.length>400)throw new Error('INVALID_QUERY');
+    const filtered=new URLSearchParams(url.searchParams);filtered.delete('id');const f=supplyFilters(filtered);
+    const row=supplyTrace.detail(f.batch,f.run,id);send(res,row?200:404,row||{ok:false,error:'该补采复核中没有此核查项'});return;
+   }
+   const f=supplyFilters(url.searchParams);
+   if(url.pathname==='/api/supply-trace/review'){for(const key of url.searchParams.keys())if(!['batch','run'].includes(key))throw new Error('INVALID_QUERY');send(res,200,supplyTrace.review(f.batch,f.run));return;}
+   if(url.pathname==='/api/supply-trace/rows'){send(res,200,supplyTrace.rows(f));return;}
+   supplyTrace.where(f);res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="supply-trace-${f.batch}.csv"`});
+   res.write('\uFEFF'+supplyColumns.map(csvCell).join(',')+'\r\n');
+   let exported=0;
+   for(const values of supplyTrace.export(f)){
+    if(res.destroyed)break;
+    if(!res.write(values.map(csvCell).join(',')+'\r\n'))await new Promise(resolveDrain=>{const done=()=>{res.off('drain',done);res.off('close',done);resolveDrain();};res.once('drain',done);res.once('close',done);});
+    if(++exported%128===0)await yieldEventLoop();
+   }
+   if(!res.destroyed)res.end();return;
+  }
   if(req.method==='GET'&&url.pathname==='/api/processing-checks/review'){
    if([...url.searchParams.keys()].some(k=>k!=='batch'))throw new Error('INVALID_QUERY');
    const f=processingFilters(url.searchParams);send(res,200,store.processing.review(f.batch));return;
@@ -175,7 +212,7 @@ const server=http.createServer(async(req,res)=>{
    res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="${file.name}"`,'Content-Length':file.size});
    await pipeline(createReadStream(file.path),res);return;
   }
-  if(req.method==='GET'&&url.pathname==='/api/health'){const batches=store.list();send(res,200,{ok:true,service:'order-reconciliation',version:'0.14.0',port,readOnlySources:true,sourceDriver:process.env.ORDER_DB_DRIVER==='node'?'node-mssql':'windows-powershell',runtime:process.version,storage:'sqlite',access,activeBatch:runner.active,latestSuccessfulBatch:batches.find(b=>b.status==='succeeded')??null});return;}
+  if(req.method==='GET'&&url.pathname==='/api/health'){const batches=store.list();send(res,200,{ok:true,service:'order-reconciliation',version:'0.15.0',port,readOnlySources:true,sourceDriver:process.env.ORDER_DB_DRIVER==='node'?'node-mssql':'windows-powershell',runtime:process.version,storage:'sqlite',access,activeBatch:runner.active,latestSuccessfulBatch:batches.find(b=>b.status==='succeeded')??null});return;}
   if(req.method==='GET'&&url.pathname==='/api/batches'){send(res,200,{batches:store.list()});return;}
   if(req.method==='POST'&&url.pathname==='/api/batches'){
    if(req.headers['x-requested-with']!=='order-reconciliation'||!String(req.headers['content-type']||'').startsWith('application/json')){send(res,403,{ok:false,error:'请从本服务页面发起盘点'});return;}
@@ -205,6 +242,8 @@ const server=http.createServer(async(req,res)=>{
   send(res,404,{ok:false,error:'入口不存在'});
  }catch(error){
   if(res.headersSent){res.destroy();return;}
+  if(error.message==='SUPPLY_TRACE_NOT_COLLECTED'){send(res,409,{ok:false,error:'该盘点尚无已保存的上下级供料补采复核，原盘点结果保持原样'});return;}
+  if(error.message==='SUPPLY_TRACE_INVALID'){send(res,503,{ok:false,error:'补采复核依据或汇总校验失败，未提供部分结果'});return;}
   if(error.message==='UNIFIED_STATISTICS_NOT_COLLECTED'){send(res,409,{ok:false,error:'该历史盘点未保存全域统计与分级，原核查结果仍保留'});return;}
   if(error.message==='UNIFIED_STATISTICS_INVALID'){send(res,503,{ok:false,error:'统计依据或文件校验失败，未提供部分结果'});return;}
   if(error.message==='CHAIN_CHECKS_NOT_COLLECTED'){send(res,409,{ok:false,error:'所选历史盘点未采集链路风险，未使用当前数据补算'});return;}
@@ -220,6 +259,6 @@ const server=http.createServer(async(req,res)=>{
  }
 });
 server.requestTimeout=15000;server.headersTimeout=10000;
-server.on('error',()=>{console.error('9998_START_FAILED');store.close();process.exitCode=1;});
+server.on('error',()=>{console.error('9998_START_FAILED');supplyTrace.close();store.close();process.exitCode=1;});
 server.listen(port,'0.0.0.0',()=>{store.recoverInterrupted();console.log(JSON.stringify({service:'order-reconciliation',port,sourceAccess:'SELECT-only',access,ready:true}));});
-for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{server.close(()=>{store.close();process.exit(0);});});
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{server.close(()=>{supplyTrace.close();store.close();process.exit(0);});});

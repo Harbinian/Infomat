@@ -1,10 +1,10 @@
 import {businessName,businessStatus,businessText,userMessage} from './businessPresentation.js';
 import {businessDateTime} from './businessGuidance.js';
 
-const operationLabels={create:'创建',modify:'修订',reuse:'沿用已有版本',context_link:'登记数据使用范围',rule:'建立生命周期规则',authority:'记录来源权威关系',read:'读取',use:'使用',update:'更新',delete:'删除',archive:'归档',destroy:'销毁',retain:'保留',transfer:'传递',record:'登记记录',not_applicable:'不适用',terminated:'终止'};
+const operationLabels={create:'创建',modify:'修订',reuse:'沿用已有版本',context_link:'登记数据使用范围',rule:'建立数据生存周期规则',authority:'记录来源权威关系',read:'读取',use:'使用',update:'更新',delete:'删除',archive:'归档',destroy:'销毁',retain:'保留',transfer:'传递',record:'登记记录',not_applicable:'不适用',terminated:'终止'};
 const roleLabels={mdm_lead:'MDM工作组组长',mdm_steward:'MDM治理经办人',department_contact:'部门主对接人',department_mdm_reviewer:'部门负责人',data_conflict_handler:'数据冲突处理人',decision_group:'项目决策组',data_quality_auditor:'数据质量审计人',admin:'系统管理员'};
 export const handoffOperationName=value=>operationLabels[value]||'原记录未提供可读的操作说明';
-const detailTypeLabels={data_object_identity:'数据对象识别',critical_field:'关键字段',data_flow:'数据使用环节',lifecycle_rule:'数据生命周期规则'};
+const detailTypeLabels={data_object_identity:'数据对象识别',critical_field:'关键字段',data_flow:'数据使用环节',lifecycle_rule:'数据生存周期规则'};
 export const governanceDetailType=value=>Object.hasOwn(detailTypeLabels,value)?detailTypeLabels[value]:'治理明细';
 export function handoffRequestNotice(error){
   const message=error?.message||error;

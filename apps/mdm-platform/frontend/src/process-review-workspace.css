@@ -1,4 +1,4 @@
-/* Desktop review follows the 3001 reading palette and list/detail pattern. */
+/* Shared review list/detail layout. Route palette: process-review-online.css. */
 body:has(.process-preview) .workspace {padding:22px 30px;}
 body:has(.process-preview) .page-heading {margin-bottom:16px;}
 .process-preview {max-width:1400px;margin:0 auto;}

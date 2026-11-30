@@ -2,6 +2,7 @@ const { identityInteger, sameIdentityInteger } = require('./sessionSubject');
 const { readPersonAuthority } = require('./identityMysqlRepository');
 const { readonlyWriteViolation } = require('./permissionFieldConstraints');
 const { permissionSetHas } = require('./roleDefinitions');
+const { personAuthorityReadLock } = require('./directoryAuthorityLock');
 
 const OPERATION_PERMISSIONS = Object.freeze({
   createAccount: ['identity:manage-account', 'identity:assign-role'],
@@ -61,12 +62,10 @@ async function lockAndAssertMaintenanceAuthority(db, context, operation, actorPe
       !sameIdentityInteger(context.personId, actorPersonId)) {
     throw failure(401, {error:'登录信息已失效，请重新登录',code:'SESSION_IDENTITY_INVALID'});
   }
-  // Maintenance chains: actor account X -> actor person X -> qualification S
-  // -> original target chain. X avoids a self-maintenance S-to-X upgrade.
-  // Reciprocal operations can deadlock; the existing transaction owns rollback
-  // and service-error propagation, with no automatic request replay.
+  // The account lock avoids a self-maintenance lock upgrade. In the split
+  // candidate the authority gate is already held, and person is a read-only view.
   await db.execute('SELECT CAST(account_id AS CHAR) AS account_id FROM user_accounts WHERE account_id=CAST(? AS SIGNED) FOR UPDATE', [String(context.accountId)]);
-  await db.execute('SELECT CAST(person_id AS CHAR) AS person_id FROM person WHERE person_id=CAST(? AS SIGNED) FOR UPDATE', [String(context.personId)]);
+  await db.execute(`SELECT CAST(person_id AS CHAR) AS person_id FROM person WHERE person_id=CAST(? AS SIGNED) ${personAuthorityReadLock()}`, [String(context.personId)]);
   const authority = await readPersonAuthority(db, context, context.personId, {currentRead:true,includeFieldConstraints:true});
   assertCurrentMaintenanceAuthority(authority, context, operation, actorPersonId);
 }

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>里程碑奖励 · Infomat</title>
+  <link rel="icon" href="./favicon.ico">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="workspace"><span class="wordmark">Infomat</span><span>信息化一期</span></div>
+    <div class="identity">
+      <span class="demo-label">本机演练 · 合成数据</span>
+      <label for="account">演练身份</label>
+      <select id="account"><option value="">访客</option></select>
+    </div>
+  </header>
+  <main>
+    <div class="heading"><h1>里程碑奖励</h1></div>
+    <div id="pmo-deployment" class="deployment-note" hidden>
+      <a href="/#/pmo">返回PMO项目看板</a>
+      <p>当前为合成数据演练，采用已验收贡献积分分配基准，按得分及资格计算奖金。演练身份和记录不构成正式审批或真实付款。</p>
+    </div>
+    <nav aria-label="奖励模块">
+      <button type="button" data-view="board" aria-current="page">里程碑公示</button>
+      <button type="button" data-view="evaluation" hidden>里程碑评价</button>
+      <button type="button" data-view="mine" hidden>我的奖励</button>
+      <button type="button" data-view="assignments" hidden>项目人员调配</button>
+      <button type="button" data-view="settlement" hidden>结算登记</button>
+    </nav>
+    <p id="feedback" role="status" hidden></p>
+    <section data-panel="board" aria-label="里程碑公示">
+      <div class="summary">
+        <div><span>项目奖励额度</span><strong id="total-budget">—</strong></div>
+        <div><span>发奖里程碑</span><strong id="milestone-count">—</strong></div>
+        <div><span>已发放轮次</span><strong id="paid-count">—</strong></div>
+      </div>
+      <div class="card table-wrap">
+        <table>
+          <thead><tr><th>发奖里程碑</th><th>关闭条件</th><th>本轮额度</th><th>办理状态</th></tr></thead>
+          <tbody id="board-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section data-panel="evaluation" aria-label="里程碑评价" hidden><div id="evaluation-content"></div></section>
+    <section data-panel="mine" aria-label="我的奖励" hidden><div id="mine-results"></div></section>
+    <section data-panel="assignments" aria-label="项目人员调配" hidden>
+      <div class="assignment-grid">
+        <form id="movement" class="card form-card">
+          <h2>登记人员调配</h2>
+          <div class="form-row">
+            <label>调配类型<select name="action"><option value="in">调入项目</option><option value="out">调出项目</option></select></label>
+            <label>人员<select name="personId" required></select></label>
+          </div>
+          <fieldset id="movement-roles"><legend>调入后的实际参与角色</legend><div id="role-options" class="role-options"></div></fieldset>
+          <label>生效时间（北京时间）<input name="effectiveAt" type="datetime-local" required></label>
+          <label>调配原因<textarea name="reason" rows="3" maxlength="200" required></textarea></label>
+          <button class="primary" type="submit">保存调配</button>
+        </form>
+        <div class="card roster">
+          <header><h2>当前项目名单</h2><span id="roster-count"></span></header>
+          <table><thead><tr><th>人员</th><th>参与状态</th><th>当前角色</th></tr></thead><tbody id="roster-rows"></tbody></table>
+        </div>
+      </div>
+      <div class="card table-wrap changes">
+        <header><h2>调配记录</h2></header>
+        <table><thead><tr><th>人员</th><th>调配</th><th>生效时间</th><th>办理时间</th><th>操作账号</th><th>原因</th></tr></thead><tbody id="changes-rows"></tbody></table>
+      </div>
+    </section>
+    <section data-panel="settlement" aria-label="结算登记" hidden>
+      <div class="card form-card">
+        <form id="settlement-select" class="form-row">
+          <label>里程碑<select name="milestone"></select></label>
+          <label>关闭时间（北京时间）<input name="at" type="datetime-local" required></label>
+          <button class="primary" type="submit">核对关闭名单</button>
+        </form>
+        <p id="settlement-summary"></p>
+      </div>
+      <div id="settlement-forms" class="settlement-grid" hidden>
+        <form id="acceptance" class="card form-card">
+          <h2>登记验收</h2>
+          <label>验收记录编号<input name="reference" required maxlength="200"></label>
+          <label>验收时间（北京时间）<input name="at" type="datetime-local" required></label>
+          <button class="primary" type="submit">登记验收</button>
+        </form>
+        <div class="card form-card"><h2>贡献积分结算</h2><p>在里程碑评价中核定工作任务、评分、实际贡献和资格，经复核审批后生成结算版本。旧规则历史保留，旧格式金额导入已停用。</p></div>
+        <form id="payment" class="card form-card">
+          <h2>登记发放</h2>
+          <label>发放记录编号<input name="reference" required maxlength="200"></label>
+          <label>发放时间（北京时间）<input name="at" type="datetime-local" required></label>
+          <button class="primary" type="submit">登记发放</button>
+        </form>
+      </div>
+      <div id="version-list"></div>
+    </section>
+  </main>
+</body>
+</html>

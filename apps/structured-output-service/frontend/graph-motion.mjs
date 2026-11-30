@@ -5,7 +5,7 @@ export const MOTION_MS = Object.freeze({ select: 150, locate: 250, direction: 12
 export const targetKey = target => target ? JSON.stringify([target.kind, target.parentRef || '', target.ref]) : '';
 const list = value => Array.isArray(value) ? value : [];
 const sameTarget = (a, b) => targetKey(a) === targetKey(b);
-export const kindLabel = kind => ({ process: '流程', behavior: '环节', relation: '环节流转', data: '数据对象', 'data-field': '数据字段', form: '表单／记录', 'form-area': '表单区域', 'form-item': '表单字段', term: '术语', 'data-link': '数据与环节关系', 'data-source': '数据来源', 'form-link': '表单与环节关系', 'field-source': '字段取值来源', 'lifecycle-route': '生命周期路径', 'lifecycle-event': '生命周期事件' }[kind] || '辅助信息');
+export const kindLabel = kind => ({ process: '流程', behavior: '环节', relation: '环节流转', data: '数据对象', 'data-field': '数据字段', form: '表单／记录', 'form-area': '表单区域', 'form-item': '表单字段', term: '术语', 'data-link': '数据与环节关系', 'data-source': '数据来源', 'form-link': '表单与环节关系', 'field-source': '字段取值来源', 'lifecycle-route': '数据生存周期路径', 'lifecycle-event': '数据生存周期事件' }[kind] || '辅助信息');
 export const statusLabel = status => ({ missing: '引用对象缺失', ambiguous: '关联对象无法唯一确定', 'wrong-owner': '父级不符', external: '外部引用，当前文件不解析' }[status] || '');
 
 /** One cancellable owner for animation, pulse timers and final viewport reporting. */

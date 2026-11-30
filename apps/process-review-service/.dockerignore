@@ -4,11 +4,14 @@
 !package-lock.json
 !domain.mjs
 !joint-review.mjs
+!opinion-attribution.mjs
 !server.mjs
 !store.mjs
+!mysql-store.mjs
 !topics.mjs
 !review-context.mjs
 !review-round.mjs
+!frontend-release.mjs
 !config/
 !config/organization-catalog.json
 !public/

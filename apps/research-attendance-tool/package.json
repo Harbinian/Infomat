@@ -1,0 +1,9 @@
+{
+  "name": "infomat-research-attendance-tool",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline attendance preview and work-hour export",
+  "dependencies": {
+    "exceljs": "4.4.0"
+  }
+}

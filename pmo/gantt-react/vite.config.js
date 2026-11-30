@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pmoDeliverablesPlugin } from './plugins/pmoDeliverablesPlugin.js'
 import { pmoWeeklyIssuesPlugin } from './plugins/pmoWeeklyIssuesPlugin.js'
+import { pmoProjectRewardsPlugin } from './plugins/pmoProjectRewardsPlugin.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '../..')
@@ -62,7 +63,7 @@ function pmoProcedureDashboardPlugin() {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [pmoProcedureDashboardPlugin(), pmoDeliverablesPlugin(), pmoWeeklyIssuesPlugin(), react()],
+  plugins: [pmoProcedureDashboardPlugin(), pmoDeliverablesPlugin(), pmoWeeklyIssuesPlugin(), pmoProjectRewardsPlugin(), react()],
   server: {
     host: '0.0.0.0',
     port: 5174,

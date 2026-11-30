@@ -193,4 +193,82 @@ export async function readNodeDataset({key,source,queryFile,outputFile,expectedH
   }
 }
 
+// The interactive lookup uses the same fixed U8 account as the batch collector.
+// Only parameter names and lookup ordinals are generated. Pasted values stay in TDS parameters.
+export async function readU8MaterialReadiness({mode, codes, rowLimit, signal}) {
+  const [matchQuery, evidenceQuery] = await Promise.all([
+    readFile(new URL('./sql/u8-material-readiness-match.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./sql/u8-material-readiness.sql', import.meta.url), 'utf8')
+  ]);
+  const sql = (await import('mssql')).default;
+  const pool = new sql.ConnectionPool({...await configuration('u8'), requestTimeout: 15000});
+  pool.on('error', () => {});
+  async function queryRows(request, statement) {
+    signal.throwIfAborted();
+    const cancel = () => request.cancel();
+    signal.addEventListener('abort', cancel, {once: true});
+    try {
+      const {recordset} = await request.query(`SET LOCK_TIMEOUT 5000;\n${statement}`);
+      return recordset;
+    } finally {
+      signal.removeEventListener('abort', cancel);
+    }
+  }
+  try {
+    signal.throwIfAborted();
+    await pool.connect();
+    const lookups = [];
+    const batchSize = 500;
+    for (let offset = 0; offset < codes.length; offset += batchSize) {
+      const request = pool.request()
+        .input('lookupPart', sql.Bit, mode === 'part')
+        .input('rowLimit', sql.Int, rowLimit - lookups.length + 1);
+      const parameters = codes.slice(offset, offset + batchSize).map((code, index) => {
+        request.input(`code${index}`, sql.NVarChar(120), code);
+        return `(${offset + index}, @code${index})`;
+      });
+      const statement = matchQuery.replace('/* lookup parameters */', parameters.join(','));
+      lookups.push(...await queryRows(request, statement));
+      if (lookups.length > rowLimit) return lookups;
+    }
+    const detailIds = [...new Set(lookups.map(row => row.detailId).filter(id => id !== null))];
+    if (!detailIds.every(Number.isSafeInteger)) throw new Error('INVALID_SOURCE_DETAIL_ID');
+    const evidence = [];
+    const evidenceBatchSize = 1500;
+    for (let offset = 0; offset < detailIds.length; offset += evidenceBatchSize) {
+      const request = pool.request().input('rowLimit', sql.Int, rowLimit - evidence.length + 1);
+      const parameters = detailIds.slice(offset, offset + evidenceBatchSize).map((id, index) => {
+        request.input(`detail${index}`, sql.Int, id);
+        return `(@detail${index})`;
+      });
+      const statement = evidenceQuery.replace('/* detail parameters */', parameters.join(','));
+      evidence.push(...await queryRows(request, statement));
+      if (evidence.length > rowLimit) return evidence;
+    }
+    const evidenceByDetail = new Map();
+    for (const row of evidence) {
+      if (!evidenceByDetail.has(row.detailId)) evidenceByDetail.set(row.detailId, []);
+      evidenceByDetail.get(row.detailId).push(row);
+    }
+    const rows = [];
+    const identityFields = ['orderId', 'productionOrder', 'lineNumber', 'productCode', 'storedPartCode'];
+    for (const lookup of lookups) {
+      if (lookup.detailId === null) {
+        rows.push({...lookup, materialCode: null, materialName: null, unit: null, allocationCount: null,
+          required: null, issued: '0', audited: '0', issueCount: 0, openCount: 0});
+        continue;
+      }
+      const group = evidenceByDetail.get(lookup.detailId);
+      if (!group || identityFields.some(field => group[0][field] !== lookup[field])) throw new Error('READINESS_SOURCE_CHANGED');
+      for (const evidence of group) {
+        rows.push({...lookup, ...evidence});
+        if (rows.length > rowLimit) return rows;
+      }
+    }
+    return rows;
+  } finally {
+    await pool.close().catch(() => {});
+  }
+}
+
 export const __test={reviewQuery,buildStringQuery,normalizeRow,consume,transportOptions};

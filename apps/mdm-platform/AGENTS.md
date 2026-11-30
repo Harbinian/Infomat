@@ -22,7 +22,7 @@
 - MySQL使用 MYSQL_HOST、MYSQL_PORT、MYSQL_USER、MYSQL_PASSWORD、MYSQL_DATABASE、MYSQL_CONNECTION_LIMIT。SQLite仅保留历史迁移与隔离测试，公开命令须有 legacy-sqlite: 前缀；不得恢复正式回退或新增SQLite能力。表结构、接口、账号、字段或状态变化须说明兼容、历史影响和验证，不能擅自迁移正式库。
 - 人员身份为 person -> user_accounts -> person_roles，一人一账号；独立admin无人员关联且默认关闭，治理只读。users/user_roles、users.role、requireRole与SQLite不作正式授权。
 - RBAC使用 server/auth.js 的现有权限中间件及 server/access.js 的范围核验，不按角色名称直接放行。代码模型 rbac-raci-v5-2026-10-19、九个固定角色（系统、MDM、目录维护三组）、二十二项权限、十三项RACI说明活动由 server/roleDefinitions.js 固定；v5代码与显式模型迁移须同批切换，v3目标按职责v4、人事角色v5顺序升级，当前运行版本另查部署记录。当前分工见ROLE_HANDOFFS.md；RACI说明不授予权限或改写历史。管理页只读，不自定义角色、继承、通配权限或矩阵。
-- 组织与员工目录由`hr_directory_manager`使用独立`directory:maintain`维护，MDM平台为员工唯一维护源；保存直接生效并在同事务记录前后内容、操作人和原因。系统间基础读取接口默认关闭，合同见`DIRECTORY_API.md`，不返回联系方式、账号或授权。
+- 组织人员服务已接管组织与员工目录维护，MDM继续负责员工开户、启停与授权。正式入口同时核对获准工号和 `directory:maintain`。保存直接生效并在同事务记录前后内容、操作人和原因。系统间基础读取接口合同见 `DIRECTORY_API.md`。
 - admin只管理已有员工的账号、授权和访问审计，治理材料及组织人员目录只读；叠加业务角色也不能写。部门角色只授予人员所属部门；授予部门负责人角色时，在账号授权事务内明确同步最终责任登记，替换须核对现任并确认交接，不扩展管理员的通用目录编辑权。最终负责人仅取 departments.final_responsible_person_id，不猜姓名、岗位或历史常量。旧账号保留，权限及身份变化处理旧数据兼容。
 
 ## 流程核对与正式流转

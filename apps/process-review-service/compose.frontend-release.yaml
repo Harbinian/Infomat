@@ -1,0 +1,11 @@
+services:
+  review:
+    environment:
+      REVIEW_FRONTEND_ROOT: /review-frontend
+    volumes:
+      - type: bind
+        source: "${REVIEW_FRONTEND_HOST_ROOT:?Set the staged frontend release directory}"
+        target: /review-frontend
+        read_only: true
+        bind:
+          create_host_path: false

@@ -125,8 +125,8 @@ export function TerminologyGovernance({api,user,draft,setDraft,onQueryChange,leg
   const versions=detail?.versions||[],historical=versions.find(row=>String(row.version_id)===historyId);
   const actionButtons=record=>actionsOf(record).filter(action=>Object.hasOwn(termActionLabels,action)||editActions.has(action)).map(action=><button type="button" key={action} disabled={Boolean(draft)||busy} onClick={()=>start(action)}>{editActions.has(action)?'修订提报':termActionLabels[action]}</button>);
   return <div className="terminology-workspace identity-module" data-terminology-governance>
-    <section className="card"><div className="term-section-title"><div><h2>公司术语词典</h2><p>按定义、适用条件与业务语境查阅同一概念。已生效词条及其历史定义供登录人员查阅，提报与内部办理按当前资格开放。</p></div><div className="term-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>setRevision(value=>value+1)}>刷新词典</button>{!draft&&actionsOf(capability).includes('create_term')&&<button type="button" onClick={()=>start('create_term')}>提报新术语</button>}</div></div>
-      {!capability&&!error&&<StatusPanel kind="loading" title="正在核对术语词典使用资格…"/>}{capability?.ready===false&&<StatusPanel kind="error" title="术语治理暂未就绪">当前不能读取或办理新词典，请联系维护人员核对服务状态。</StatusPanel>}
+    <section className="card"><div className="term-section-title"><div><h2>公司业务术语词典</h2><p>按定义、适用条件与业务语境查阅同一概念。已生效词条及其历史定义供登录人员查阅，提报与内部办理按当前资格开放。</p></div><div className="term-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>setRevision(value=>value+1)}>刷新词典</button>{!draft&&actionsOf(capability).includes('create_term')&&<button type="button" onClick={()=>start('create_term')}>提报新术语</button>}</div></div>
+      {!capability&&!error&&<StatusPanel kind="loading" title="正在核对术语词典使用资格…"/>}{capability?.ready===false&&<StatusPanel kind="error" title="业务术语管理暂未就绪">当前不能读取或办理新词典，请联系维护人员核对服务状态。</StatusPanel>}
     </section>
     {error&&<StatusPanel kind="error" title="术语读取或办理未完成">{exactFailure(error)}</StatusPanel>}{notice&&<StatusPanel title={notice}/>}
     <div className="term-workspace-columns">

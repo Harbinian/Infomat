@@ -593,8 +593,8 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
     return row ? normalizePersonUser(row) : null;
   }
 
-  async function getPersonAccountByPersonId(personId, executor = pool) {
-    const row = await first(executor, `
+  async function getPersonAccountByPersonId(personId, { includePassword = true } = {}) {
+    const row = await first(pool, `
       SELECT
         CAST(p.person_id AS CHAR) AS person_id,
         p.employee_no,
@@ -606,7 +606,7 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
         p.status,
         CAST(ua.account_id AS CHAR) AS account_id,
         ua.login_name,
-        ua.password_hash,
+        ${includePassword ? 'ua.password_hash,' : ''}
         ua.must_change_password,
         ua.account_status,
         CAST(ua.auth_version AS CHAR) AS auth_version,
@@ -701,7 +701,7 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
       }
       const personId = sessionPersonId(session);
       if (!personId) return { valid: false, reason: 'missing_person' };
-      const user = await getPersonAccountByPersonId(personId);
+      const user = await getPersonAccountByPersonId(personId, { includePassword: false });
       if (!user || user.accountStatus !== 'active' || user.status !== 'active') {
         return { valid: false, reason: 'account_inactive' };
       }

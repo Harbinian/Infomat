@@ -3,6 +3,7 @@ const { sessionSubject, identityInteger, sameIdentityInteger } = require('./sess
 const { readPersonAuthority } = require('./identityMysqlRepository');
 const { failure, normalizePublication } = require('./publicationSpreadsheet');
 const { officePublicationState, exactColumns, splitIdentityRows, identityParam, planOffice, planMembership, applyOffices, applyMemberships } = require('./officePublication');
+const { detailFields, detailSelect, storedEmployment, directoryEmployment } = require('./directoryPersonnel');
 
 const keyOf = value => String(value || '').trim().toLowerCase();
 const hash = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -58,10 +59,11 @@ function directoryChangeReason(value) {
   return value.trim();
 }
 
-async function directoryPlan(db, normalized, lock = false) {
+async function directoryPlan(db, normalized, lock = false, {personnelDetails = false} = {}) {
   const suffix = lock ? ' FOR UPDATE' : '';
   const [departmentRows] = await db.query('SELECT id,code,name,parent_id,department_type,status,CAST(final_responsible_person_id AS CHAR) AS directory_final_responsible_person_id,CAST(data_owner_person_id AS CHAR) AS directory_data_owner_person_id,' + exactColumns(['id','parent_id']) + ' FROM departments ORDER BY id' + suffix);
-  const [personRows] = await db.query('SELECT person_id,employee_no,person_name,current_department_id,employment_status,status,mobile,email,' + exactColumns(['person_id','current_department_id']) + ' FROM person ORDER BY person_id' + suffix);
+  const [personRows] = await db.query('SELECT person_id,employee_no,person_name,current_department_id,employment_status,status,mobile,email,' + exactColumns(['person_id','current_department_id'])
+    + (personnelDetails ? detailSelect : '') + ' FROM person ORDER BY person_id' + suffix);
   const departmentState = splitIdentityRows(departmentRows, ['id','parent_id']);
   const responsibilities = departmentState.identities.map(row => ({departmentId:row.id,finalResponsiblePersonId:identityInteger(row.directory_final_responsible_person_id),dataOwnerPersonId:identityInteger(row.directory_data_owner_person_id)}));
   // Qualification references use the same locked read, but do not rewrite the
@@ -122,8 +124,9 @@ async function directoryPlan(db, normalized, lock = false) {
       }
     }
   } else {
-    const [accountRows] = await db.query('SELECT person_id,account_status,' + exactColumns(['person_id']) + ' FROM user_accounts ORDER BY person_id' + suffix);
-    const [assignmentRows] = await db.query("SELECT person_id,scope_department_id," + exactColumns(['person_id','scope_department_id']) + " FROM person_roles WHERE assignment_status='active' AND scope_type='department' ORDER BY person_id,role_id" + suffix);
+    const authorityLock = lock ? ' FOR SHARE' : '';
+    const [accountRows] = await db.query('SELECT person_id,account_status,' + exactColumns(['person_id']) + ' FROM user_accounts ORDER BY person_id' + authorityLock);
+    const [assignmentRows] = await db.query("SELECT person_id,scope_department_id," + exactColumns(['person_id','scope_department_id']) + " FROM person_roles WHERE assignment_status='active' AND scope_type='department' ORDER BY person_id,role_id" + authorityLock);
     // publish's request-id read can establish an earlier RR snapshot. Keep this
     // target qualification current and locked on the same transaction connection.
     const [adminRows] = await db.query("SELECT DISTINCT pr.person_id," + exactColumns(['person_id'],'pr.') + " FROM person_roles pr JOIN roles r ON r.role_id=pr.role_id WHERE pr.assignment_status='active' AND r.role_code='admin' AND r.status='active'" + (lock ? ' FOR SHARE' : ''));
@@ -136,17 +139,32 @@ async function directoryPlan(db, normalized, lock = false) {
       const department = matches.length === 1 ? matches[0] : null;
       if (!department || department.status !== 'active') errors.push({ row: normalized.content.sourceRows[index], message: '部门不存在、未启用或名称不唯一，请先发布组织架构或使用明确的部门编码' });
       if (department && record.department_name && record.department_name !== department.name) errors.push({ row: normalized.content.sourceRows[index], message: '部门编码与部门名称不一致' });
-      const desired = { employee_no: record.employee_no, person_name: record.person_name, current_department_id: department?.id || null, employment_status: record.employment_status || existing?.employment_status || 'active', mobile: fields.mobile ? record.mobile || null : existing?.mobile || null, email: fields.email ? record.email || null : existing?.email || null };
-      const membership = planMembership(record, fields, existing, offices, departments, normalized.content.sourceRows[index]);
+      const directoryStatus = record.employment_status || directoryEmployment(existing) || 'active';
+      const employment = storedEmployment(directoryStatus);
+      const desired = { employee_no: record.employee_no, person_name: record.person_name, current_department_id: department?.id || null, employment_status: employment.employment_status, mobile: fields.mobile ? record.mobile || null : existing?.mobile || null, email: fields.email ? record.email || null : existing?.email || null };
+      if (personnelDetails) {
+        desired.employment_stage = employment.employment_stage;
+        for (const field of detailFields) desired[field] = (fields[field] ? record[field] : existing?.[field]) || null;
+      }
+      const reviewedFields = ['person_name','current_department_id','employment_status','mobile','email',...(personnelDetails ? detailFields : [])];
+      const differences = reviewedFields.map(field => ({
+        field:field === 'current_department_id' ? 'department_name' : field,
+        before:field === 'employment_status' ? directoryEmployment(existing) : existing?.[field],
+        after:field === 'employment_status' ? directoryStatus : desired[field]
+      })).filter(change => String(change.before ?? '') !== String(change.after ?? '')).map(change =>
+        change.field === 'department_name' ? {...change,before:byId.get(String(change.before))?.name || '',after:department?.name || '未匹配'}
+          : {...change,before:change.before ?? '',after:change.after ?? ''});
+      const membershipInput = record.employment_status ? {...record,employment_status:employment.employment_status} : record;
+      const membership = planMembership(membershipInput, fields, existing, offices, departments, normalized.content.sourceRows[index]);
       errors.push(...membership.errors);
-      const same = existing && !membership.membershipChanged && ['person_name', 'current_department_id', 'employment_status', 'mobile', 'email'].every(field => String(existing[field] || '') === String(desired[field] || ''));
+      const same = existing && !membership.membershipChanged && differences.length === 0;
       if (existing && adminIds.has(String(existing.person_id)) && (!sameIdentityInteger(existing.current_department_id,desired.current_department_id) || existing.employment_status !== desired.employment_status || membership.membershipChanged)) errors.push({row:normalized.content.sourceRows[index],message:'此人员仍有系统管理员身份，请先调整管理员身份再变更部门、在职状态或办公室归属；姓名和联系方式可由目录维护人员更正'});
       if (existing && !sameIdentityInteger(existing.current_department_id, desired.current_department_id) && assignments.some(row => sameIdentityInteger(row.person_id, existing.person_id))) errors.push({ row: normalized.content.sourceRows[index], message: '此人员还有部门范围的有效角色，请先撤销原部门授权，再调整部门' });
       if (existing && desired.employment_status !== 'active' && accounts.some(row => sameIdentityInteger(row.person_id, existing.person_id) && row.account_status === 'active')) errors.push({ row: normalized.content.sourceRows[index], message: '离职或停职人员仍有有效账号，请先停用账号' });
       if (existing && (desired.employment_status !== 'active' || !sameIdentityInteger(existing.current_department_id,desired.current_department_id)) && responsibilities.some(row => sameIdentityInteger(row.finalResponsiblePersonId,existing.person_id) || sameIdentityInteger(row.dataOwnerPersonId,existing.person_id))) errors.push({row:normalized.content.sourceRows[index],message:'此人员仍有部门负责人或数据负责人职责，请先办理职责调整'});
       summary[!existing ? 'added' : same ? 'unchanged' : 'updated'] += 1;
       changes.push({ existing, desired, same, officeIds:membership.officeIds, membershipChanged:membership.membershipChanged });
-      reviewChanges.push({row:normalized.content.sourceRows[index],key:record.employee_no,action:!existing?'added':same?'unchanged':'updated',fields:['person_name','current_department_id','employment_status','mobile','email'].filter(field=>String(existing?.[field]??'')!==String(desired[field]??'')).map(field=>({field:field==='current_department_id'?'department_name':field,before:field==='current_department_id'?byId.get(String(existing?.[field]))?.name||'':existing?.[field]??'',after:field==='current_department_id'?department?.name||'未匹配':desired[field]??''}))});
+      reviewChanges.push({row:normalized.content.sourceRows[index],key:record.employee_no,action:!existing?'added':same?'unchanged':'updated',fields:differences});
       if (membership.review) reviewChanges[reviewChanges.length-1].fields.push(membership.review);
     }
     return { summary, errors, changes, reviewChanges, baseHash: hash({ ...snapshot, accounts:accountState.snapshot, assignments:assignmentState.snapshot, admins:adminState.snapshot, offices:officeState.snapshot }), sourceHashVersion:DIRECTORY_SOURCE_HASH_VERSION,
@@ -185,21 +203,28 @@ async function applyDirectory(db, kind, changes, actorId) {
     for (const change of changes) {
       if (change.same) continue;
       const row = change.desired;
-      if (change.existing) await db.execute('UPDATE person SET person_name=?,current_department_id=?,employment_status=?,mobile=?,email=? WHERE person_id=?', [row.person_name, identityParam(row.current_department_id), row.employment_status, row.mobile, row.email, identityParam(change.existing.person_id)]);
-      else await db.execute("INSERT INTO person (employee_no,person_name,current_department_id,employment_status,mobile,email,status) VALUES (?,?,?,?,?,?,'active')", [row.employee_no, row.person_name, identityParam(row.current_department_id), row.employment_status, row.mobile, row.email]);
+      const columns = ['person_name','current_department_id','employment_status','mobile','email'];
+      if (Object.hasOwn(row,'employment_stage')) columns.push('employment_stage',...detailFields);
+      const values = columns.map(field => field === 'current_department_id' ? identityParam(row[field]) : row[field]);
+      const placeholders = columns.map(() => '?').join(',');
+      if (change.existing) await db.execute(`UPDATE person SET ${columns.map(column => column+'=?').join(',')} WHERE person_id=?`, [...values,identityParam(change.existing.person_id)]);
+      else await db.execute(`INSERT INTO person (employee_no,${columns.join(',')},status) VALUES (?,${placeholders},'active')`, [row.employee_no,...values]);
     }
     await applyMemberships(db, changes, actorId);
   }
 }
 
-function makePublicationRepository(pool) {
+function makePublicationRepository(pool, { authorizeDirectory, personnelDetails = false, transferBatch } = {}) {
+  const personnelOptions = {personnelDetails};
   async function latest(db, kind, key, lock = false) {
-    const [rows] = await db.execute(`SELECT ${metadataColumns},payload_json FROM mdm_publications WHERE kind=? AND dataset_key=? ORDER BY version_no DESC LIMIT 1${lock ? ' FOR UPDATE' : ''}`, [kind, key]);
+    const lockClause = lock ? (authorizeDirectory ? ' FOR SHARE' : ' FOR UPDATE') : '';
+    const [rows] = await db.execute(`SELECT ${metadataColumns},payload_json FROM mdm_publications WHERE kind=? AND dataset_key=? ORDER BY version_no DESC LIMIT 1${lockClause}`, [kind, key]);
     return rows[0] || null;
   }
-  async function plan(db, normalized, key, lock = false) {
+  async function plan(db, normalized, key, lock = false, reason) {
     const previous = await latest(db, normalized.content.kind, key, lock);
-    if (normalized.content.kind !== 'master_data') return { previous, ...await directoryPlan(db, normalized, lock) };
+    if (normalized.content.transfer_mode) return {previous, ...await transferBatch.plan(db,normalized,reason,lock)};
+    if (normalized.content.kind !== 'master_data') return { previous, ...await directoryPlan(db, normalized, lock, personnelOptions) };
     const current = previous ? JSON.parse(previous.payload_json) : null;
     if (current && current.keyHeader !== normalized.content.keyHeader) throw failure('同一数据集的唯一标识列不能改变；需要其他标识时请建立新数据集');
     const keys = content => new Map(content.rows.map(row => [keyOf(row[content.headers.indexOf(content.keyHeader)]), JSON.stringify(content.headers.map((header, i) => [header, row[i]]).sort(([a], [b]) => a.localeCompare(b)))]));
@@ -242,16 +267,18 @@ function makePublicationRepository(pool) {
       }
       return { ...result, content, ...(row.kind !== 'master_data' ? {audit} : {}) };
     },
-    async preview(normalized, proposedKey) {
+    async preview(normalized, proposedKey, {reason} = {}) {
       const key = datasetKey(normalized.content.kind, proposedKey);
-      const result = await plan(pool, normalized, key);
+      const result = await plan(pool, normalized, key, false, reason);
       return { datasetKey: key, expectedLatestId: identityInteger(result.previous?.id) || 0, baseHash: result.sourceHash || result.baseHash, ...(result.sourceHashVersion ? {sourceHashVersion:result.sourceHashVersion} : {}), contentHash: normalized.contentHash, summary: result.summary, changes: result.reviewChanges || [], errors: result.errors };
     },
     async publish(input, actor) {
       const subject = sessionSubject(actor);
       const actorId = identityInteger(subject.personId);
       if(!actorId)throw failure('缺少有效发布人');
-      const normalized = normalizePublication(input.content);
+      const normalized = transferBatch && input.content?.transfer_mode
+        ? transferBatch.normalize(input.content) : normalizePublication(input.content,personnelOptions);
+      if (authorizeDirectory && normalized.content.kind === 'master_data') throw failure('请选择组织或人员目录');
       const reason = normalized.content.kind === 'master_data' ? null : directoryChangeReason(input.reason);
       const key = datasetKey(normalized.content.kind, input.datasetKey);
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(input.requestId || ''))) throw failure('发布请求标识无效');
@@ -259,12 +286,20 @@ function makePublicationRepository(pool) {
       const db = await pool.getConnection();
       try {
         await db.beginTransaction();
-        await db.execute('SELECT account_id FROM user_accounts WHERE person_id=CAST(? AS SIGNED) FOR UPDATE',[identityParam(actorId)]);
-        await db.execute('SELECT person_id FROM person WHERE person_id=CAST(? AS SIGNED) FOR UPDATE',[identityParam(actorId)]);
-        await db.execute('SELECT person_role_id FROM person_roles WHERE person_id=CAST(? AS SIGNED) FOR UPDATE',[identityParam(actorId)]);
-        const authority = await readPersonAuthority(db, actor, actorId, { currentRead: true });
-        if(!authority.valid || !authority.permissions.has(publicationWritePermission(normalized.content.kind)) || authority.readOnly){
-          const denied=failure('发布人的账号或授权已变化，请重新登录核对','PUBLICATION_ACCESS_CHANGED');denied.statusCode=403;throw denied;
+        let actorName;
+        if (authorizeDirectory) {
+          ({name:actorName} = await authorizeDirectory(db,actor));
+        } else {
+          await db.execute('SELECT account_id FROM user_accounts WHERE person_id=CAST(? AS SIGNED) FOR UPDATE',[identityParam(actorId)]);
+          await db.execute('SELECT person_id FROM person WHERE person_id=CAST(? AS SIGNED) FOR UPDATE',[identityParam(actorId)]);
+          await db.execute('SELECT person_role_id FROM person_roles WHERE person_id=CAST(? AS SIGNED) FOR UPDATE',[identityParam(actorId)]);
+          const authority = await readPersonAuthority(db, actor, actorId, { currentRead: true });
+          if (!authority.valid || !authority.permissions.has(publicationWritePermission(normalized.content.kind)) || authority.readOnly) {
+            const denied=failure('发布人的账号或授权已变化，请重新登录核对','PUBLICATION_ACCESS_CHANGED');
+            denied.statusCode=403;
+            throw denied;
+          }
+          actorName = authority.user?.personName;
         }
         const [already] = await db.execute(`SELECT ${metadataColumns} FROM mdm_publications WHERE request_id=?`, [input.requestId]);
         if (already[0]) {
@@ -281,21 +316,36 @@ function makePublicationRepository(pool) {
           const expired = failure('目录核对方式已更新，请保留文件、列对应关系和原因，重新核对后再保存', 'PUBLICATION_SOURCE_CHECK_EXPIRED');
           expired.statusCode = 409; throw expired;
         }
-        const prepared = await plan(db, normalized, key, true);
+        const prepared = await plan(db, normalized, key, true, reason);
         const expectedMatches=prepared.previous?sameIdentityInteger(prepared.previous.id,input.expectedLatestId):Number(input.expectedLatestId)===0;
         if (!expectedMatches || (prepared.sourceHash || prepared.baseHash) !== input.baseHash) throw conflict('核对后目录或发布版本已变化，请重新核对');
         if (prepared.errors.length) throw failure('导入内容仍有待处理问题', 'PUBLICATION_REVIEW_REQUIRED', { issues: prepared.errors });
-        if (normalized.content.kind !== 'master_data') await applyDirectory(db, normalized.content.kind, prepared.changes, actorId);
+        if (normalized.content.kind !== 'master_data' && normalized.content.transfer_mode!=='transfer_history') {
+          await applyDirectory(db, normalized.content.kind, prepared.changes, actorId);
+        }
         const ref = crypto.randomUUID();
         await db.execute('INSERT INTO mdm_publications (publication_ref,request_id,kind,dataset_key,title,version_no,previous_publication_id,source_file_name,content_hash,payload_json,row_count,published_by_person_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [ref, input.requestId, normalized.content.kind, key, normalized.content.title, Number(prepared.previous?.version_no || 0) + 1, prepared.previous?.id || null, normalized.content.sourceFileName, normalized.contentHash, JSON.stringify(normalized.content), normalized.content.rows.length, identityParam(actorId)]);
         const [[created]]=await db.execute('SELECT CAST(LAST_INSERT_ID() AS CHAR) id');
-        await db.execute("INSERT INTO mdm_version_log (entity_type,entity_id,operation,operated_by_person_id,metadata_json) VALUES ('publication',?,'publish',?,?)", [created.id, identityParam(actorId), JSON.stringify({ kind: normalized.content.kind, publicationRef: ref, contentHash: normalized.contentHash, rowCount: normalized.content.rows.length, ...(reason ? { reason, ...(authority.user?.personName?{actor_name:authority.user.personName}:{}), changes: prepared.reviewChanges, records: prepared.changes.map(change => ({ before: change.existing || null, after: change.desired })) } : {}) })]);
+        const directoryAudit = !reason ? {} : {
+          reason, ...(actorName ? {actor_name:actorName} : {}),
+          ...(prepared.personnelTransfers ? {
+            changes:prepared.reviewChanges.map(change=>({...change,fields:change.fields.filter(field=>field.field!=='transfer_reason')})),
+            personnel_transfers:prepared.personnelTransfers,
+            sheet_name:normalized.content.sheetName || null
+          } : {
+            changes:prepared.reviewChanges,
+            records:prepared.changes.map(change=>({before:change.existing || null,after:change.desired}))
+          })
+        };
+        const audit = JSON.stringify({kind:normalized.content.kind,publicationRef:ref,contentHash:normalized.contentHash,rowCount:normalized.content.rows.length,...directoryAudit});
+        if (Buffer.byteLength(audit)>16777215) throw failure('本批变更记录超出保存容量，请分批导入');
+        await db.execute("INSERT INTO mdm_version_log (entity_type,entity_id,operation,operated_by_person_id,metadata_json) VALUES ('publication',?,'publish',?,?)", [created.id, identityParam(actorId),audit]);
         await db.commit();
         const [published] = await db.execute(`SELECT ${metadataColumns} FROM mdm_publications WHERE id=?`, [created.id]);
         return publicRow(published[0]);
       } catch (error) {
         await db.rollback();
-        if (error.code === 'ER_DUP_ENTRY' || error.code === 'ER_LOCK_DEADLOCK') throw conflict('其他人员已更新相同数据，请刷新后重新核对');
+        if (error.code === 'ER_DUP_ENTRY' || error.code === 'ER_LOCK_DEADLOCK' || (authorizeDirectory && error.code === 'ER_LOCK_WAIT_TIMEOUT')) throw conflict('其他人员已更新相同数据，请刷新后重新核对');
         throw error;
       } finally { db.release(); }
     }

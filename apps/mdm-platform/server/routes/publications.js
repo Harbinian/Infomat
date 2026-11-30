@@ -6,8 +6,9 @@ const crypto = require('node:crypto');
 const { requireAuth, getUserEffectivePermissionsAsync, getUserRoleCodesAsync } = require('../auth');
 const { mysqlConfigFromEnv } = require('../mysqlConfig');
 const { makePublicationRepository } = require('../publicationRepository');
-const { FIELDS, MAX_ROWS, MAX_COLUMNS, failure, parseSpreadsheet, suggestedMapping, normalizePublication, exportSpreadsheet } = require('../publicationSpreadsheet');
+const { FIELDS, MAX_ROWS, MAX_COLUMNS, failure, parseSpreadsheet, suggestedMapping, normalizePublication, exportSpreadsheet, spreadsheetOriginalName } = require('../publicationSpreadsheet');
 const { createRegisteredPool } = require('../mysqlPoolRegistry');
+const { directorySplitEnabled } = require('../directoryAuthorityLock');
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 12, fieldSize: 32768 } });
 let repository;
@@ -63,6 +64,11 @@ function kind(value) {
 }
 
 function assertKindWriteAccess(actor, selectedKind, publish = false) {
+  if (selectedKind !== 'master_data' && directorySplitEnabled()) {
+    const error = failure('请在组织人员服务维护目录', 'DIRECTORY_MAINTENANCE_MOVED');
+    error.statusCode = 409;
+    throw error;
+  }
   const allowed = selectedKind === 'master_data'
     ? actor[publish ? 'canPublishMasterData' : 'canPrepareMasterData']
     : actor.canMaintainDirectory;
@@ -86,22 +92,15 @@ function jsonField(value, fallback) {
   try { return JSON.parse(value); } catch (_) { throw failure('导入核对信息无法读取，请重新选择文件'); }
 }
 
-function originalFileName(file) {
-  const name=file.originalname;
-  if ([...name].every(character=>character.charCodeAt(0)<=255)) {
-    try { return new TextDecoder('utf-8',{fatal:true}).decode(Buffer.from(name,'latin1')); } catch (_) { /* Already decoded legacy filename. */ }
-  }
-  return name;
-}
-
 async function contentFromFile(req) {
   const parsed = await parseSpreadsheet(req.file.buffer, req.file.originalname, req.body.sheetName);
-  return normalizePublication({ ...parsed, kind: kind(req.body.kind), title: req.body.title, sourceFileName: originalFileName(req.file), mapping: jsonField(req.body.mapping, {}), keyHeader: req.body.keyHeader });
+  return normalizePublication({ ...parsed, kind: kind(req.body.kind), title: req.body.title, sourceFileName: spreadsheetOriginalName(req.file.originalname), mapping: jsonField(req.body.mapping, {}), keyHeader: req.body.keyHeader });
 }
 
 router.get('/status', requireAuth, requirePublicationAccess('canRead'), (req, res) => run(res, async () => {
   const selectedKind = kind(req.query.kind || 'master_data'), actor = req.publicationActor;
-  res.json({ ...await repo().status(), canPrepare:selectedKind === 'master_data' ? actor.canPrepareMasterData : actor.canMaintainDirectory, canPublish:selectedKind === 'master_data' ? actor.canPublishMasterData : actor.canMaintainDirectory, canMaintainDirectory:actor.canMaintainDirectory, canReadDirectoryHistory:actor.canMaintainDirectory, canPublishMasterData:actor.canPublishMasterData, canPrepareMasterData:actor.canPrepareMasterData, maxRows: MAX_ROWS, maxColumns: MAX_COLUMNS });
+  const canMaintainDirectory = actor.canMaintainDirectory && !directorySplitEnabled();
+  res.json({ ...await repo().status(), canPrepare:selectedKind === 'master_data' ? actor.canPrepareMasterData : canMaintainDirectory, canPublish:selectedKind === 'master_data' ? actor.canPublishMasterData : canMaintainDirectory, canMaintainDirectory, canReadDirectoryHistory:actor.canMaintainDirectory, canPublishMasterData:actor.canPublishMasterData, canPrepareMasterData:actor.canPrepareMasterData, maxRows: MAX_ROWS, maxColumns: MAX_COLUMNS });
 }));
 
 router.get('/', requireAuth, requirePublicationAccess('canRead'), (req, res) => run(res, async () => {

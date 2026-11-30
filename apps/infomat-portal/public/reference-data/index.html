@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="查阅已配置快照的字段说明、最早关联日期和各时段的字段有值比例。">
+  <title>字段有值分析 | Infomat 工作门户</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+  <header class="page-header">
+    <a class="brand" href="/"><img src="/favicon.svg" width="30" height="30" alt=""><strong>Infomat</strong><span>工作门户</span></a>
+    <nav aria-label="当前位置"><a href="/">工作门户</a><span>/</span><a href="/#data">数据架构与数据质量</a><span>/</span><strong>字段有值分析</strong></nav>
+    <a class="back-link" href="/#data">返回数据架构与数据质量 →</a>
+  </header>
+  <main id="reference-data" data-reference-data>
+    <div class="title-row"><div><p class="eyebrow">数据剖析</p><h1>字段有值分析</h1><p class="intro">逐字段查阅中文说明、原字段名、最早关联日期和各时段的字段有值比例。</p></div><div class="snapshot-label"><span>数据快照</span><strong id="snapshot-date">—</strong><span id="scope-count"></span></div></div>
+    <p class="scope-note">最早关联日期是当前有值记录对应的最早日期，不代表字段首次填写、启用或实物配送时间。</p>
+    <div id="load-error" class="error" role="alert" hidden></div>
+    <section id="reference-content" hidden>
+      <div class="controls"><label>采集对象<select id="object-control"></select></label><label>日期字段<select id="anchor-control"></select></label><label>字段页<select id="page-control"></select></label></div>
+      <p id="object-context" class="context" aria-live="polite"></p>
+      <section class="chart-section" aria-labelledby="distribution-title">
+        <div class="section-heading"><h2 id="distribution-title">最早关联日期与有值比例分布</h2><span id="distribution-caption"></span></div>
+        <div id="distribution-chart"></div><p id="empty-state" class="empty-state" hidden></p>
+        <p id="conditional-note" class="footnote" hidden>† 含 SQL 条件占位。占位记录包含在采集记录分母中，不能据此判为业务漏填。</p>
+        <div id="selection-detail" class="selection-detail" aria-live="polite">选择时间格可查看该字段的精确计数。</div>
+      </section>
+      <section class="chart-section scope-section" aria-labelledby="funnel-title"><div class="section-heading"><h2 id="funnel-title">字段范围漏斗</h2><span>单位：字段 · 同一采集对象内逐层取子集</span></div><div id="scope-stages" class="scope-stages"></div><div id="scope-funnel"></div></section>
+      <details id="counts-disclosure"><summary>当前字段页的精确计数</summary><div id="exact-counts"></div></details>
+      <details>
+        <summary>统计口径与来源</summary>
+        <div class="methodology">
+          <p id="source-note"></p><p id="exclusion-note"></p><p id="date-counts"></p><p id="date-warning" hidden></p><p id="map-notes" hidden></p>
+          <p>字段有值比例为所选时段的字段有值记录数除以该时段采集记录数。无采集记录的时段留空。0 和 false 计为有值，NULL、空串、纯空白和缺字段计为无值。必填完整率、业务合规率和有效引用率各有独立的判定口径。</p>
+          <p>各日期字段分别统计，以原字段实际记录的日期为依据。1899／1900、1901 年前、快照之后及其他未纳入日期单独计数，记录是否有误需按实际业务核对。月份用于统计分组。</p>
+          <p>中文说明用于辅助识别采集字段。自定义项和自由项按适用账套、表单或物料定义。“待确认”的含义、数量口径及枚举保持待确认。原字段名完整保留。</p>
+          <p>本页统计范围为本批次 9998 采集数据，包含关联字段、业务定义与引用数据及历史副本等。计数按采集对象和采集记录汇总，未按独立表单和单据去重。页面数据以所示快照日期为准。</p>
+        </div>
+      </details>
+    </section>
+    <footer>Infomat · 数据架构与数据质量 <span>静态数据快照</span></footer>
+  </main>
+</body>
+</html>

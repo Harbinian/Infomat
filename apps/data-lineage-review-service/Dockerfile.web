@@ -1,7 +1,10 @@
 FROM node:24-bookworm-slim
 
 WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY web.mjs http-interface.mjs ./
+COPY architecture-catalog.mjs ./
 COPY public ./public
 
 USER node

@@ -144,3 +144,12 @@ yarn-error.log*
 /.cache/
 /.codex-remote-attachments/
 /.claude/settings.local.json
+
+# Local business snapshots and case-specific preparation inputs
+/apps/infomat-portal/public/reference-data/snapshot.json
+/apps/infomat-portal/scripts/import-reference-data.mjs
+/apps/data-lineage-review-service/build-order-case-view.mjs
+/apps/data-lineage-review-service/order-case-inputs.mjs
+/apps/data-lineage-review-service/read-order-case-workbook.py
+/apps/data-lineage-review-service/joint-review-preparation-batch.json
+/apps/research-attendance-tool/checks/

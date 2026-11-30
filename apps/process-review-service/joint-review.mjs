@@ -84,7 +84,7 @@ function addIssue(item, actor, p, state) {
   const issue = stamp(actor, { title: text(p.title, '问题标题'), description: text(p.description, '问题及依据'), location: text(p.location, '问题位置'), kind: p.kind,
     responderIds: ids(p.responderIds, '回应主体', 1), decisionMakerId: p.decisionMakerId || '', authorityBasis: p.authorityBasis || '',
     scopePaths: paths(p.scopePaths), sourcePreparationRecordId: p.sourcePreparationRecordId || '', classificationRequired: Boolean(p.classificationRequired), sourceOpinionIds: ids(p.sourceOpinionIds || [], '原意见引用'), sourceLegacyIssueIds: ids(p.sourceLegacyIssueIds || [], '原问题引用'), versionId: item.currentVersionId, sessionId: item.currentSessionId, statements: [], decisions: [], syncs: [], confirmations: [], resolutions: [], activeDecisionId: '', activeSyncId: '', activeResolutionId: '' });
-  issue.sourceOpinionIds.forEach(id => { const source = get(state.opinions, id); need(source.status === 'submitted' && item.materialIds.includes(source.materialId), '原意见须已提交且属于本事项明确材料'); });
+  issue.sourceOpinionIds.forEach(id => { const source = get(state.opinions, id); need(source.status === 'submitted' && !source.removal?.deleted && item.materialIds.includes(source.materialId), '原意见须已提交、尚未删除且属于本事项明确材料'); });
   issue.sourceLegacyIssueIds.forEach(id => { const source = get(state.issues, id); need(source.materialIds.some(id => item.materialIds.includes(id)), '原问题须引用本事项材料；其异步状态不代替当前评审闭合'); });
   need(['definition', 'crud', 'raci', 'responsibility', 'origin'].includes(issue.kind), '问题类别无效');
   need(issue.responderIds.every(id => item.plan.requiredIds.includes(id)), '回应主体须在明确参评范围内');

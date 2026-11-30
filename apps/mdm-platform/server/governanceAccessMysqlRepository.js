@@ -4,6 +4,7 @@ const {
 } = require('./roleDefinitions');
 const { identityInteger, sameIdentityInteger } = require('./sessionSubject');
 const { lockAndAssertMaintenanceAuthority } = require('./accountMaintenanceAuthority');
+const { directorySplitEnabled, lockDirectoryAuthority, personAuthorityReadLock } = require('./directoryAuthorityLock');
 const { prepareDepartmentHeadAppointment, registerDepartmentHead } = require('./departmentHeadAppointment');
 const { timestampColumns, timeRow } = require('./governanceTimeProjection');
 
@@ -244,6 +245,7 @@ async function withTransaction(pool, work) {
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
+    if (directorySplitEnabled()) await lockDirectoryAuthority(connection);
     const result = await work(connection);
     await connection.commit();
     return result;
@@ -371,11 +373,12 @@ async function countActiveAdmins(executor, excludedPersonId = null, exactIdentit
 }
 
 async function assertAccountCanActivate(executor, personId) {
-  const account = await getAccountRecord(executor, personId, true);
+  const split = directorySplitEnabled();
+  const account = await getAccountRecord(executor, personId, true, split);
   if (!account || !account.account_id) {
     throw domainError(404, 'ACCOUNT_NOT_FOUND', '账号不存在');
   }
-  if (account.person_status !== 'active') {
+  if (account.person_status !== 'active' || (split && account.employment_status !== 'active')) {
     throw domainError(422, 'PERSON_INACTIVE', '人员状态不是在职，不能启用账号');
   }
   if (!account.current_department_id || account.department_status !== 'active') {
@@ -533,7 +536,7 @@ function makeGovernanceAccessMysqlRepository(pool, maintenanceContext = null) {
         const department = await getActiveDepartment(executor, departmentId, true);
         if (!department) throw domainError(422, 'ACTIVE_DEPARTMENT_REQUIRED', '所选部门不存在或未启用');
 
-        const person = await first(executor, 'SELECT *, CAST(person_id AS CHAR) AS person_id, CAST(current_department_id AS CHAR) AS current_department_id FROM person WHERE employee_no=? FOR UPDATE', [employeeNo]);
+        const person = await first(executor, `SELECT *, CAST(person_id AS CHAR) AS person_id, CAST(current_department_id AS CHAR) AS current_department_id FROM person WHERE employee_no=? ${personAuthorityReadLock()}`, [employeeNo]);
         if (!person) {
           throw domainError(409, 'PERSON_DIRECTORY_RECORD_REQUIRED', '该工号尚无员工记录，请由行政人事在组织与员工目录维护后再赋予账号');
         }
@@ -607,7 +610,7 @@ function makeGovernanceAccessMysqlRepository(pool, maintenanceContext = null) {
         const record = await first(executor, `
           SELECT ${identityReadColumn('person_id')}, employee_no, person_name,
                  ${identityReadColumn('current_department_id')}, employment_status, status
-          FROM person WHERE person_id=CAST(? AS SIGNED) FOR UPDATE
+          FROM person WHERE person_id=CAST(? AS SIGNED) ${personAuthorityReadLock()}
         `, [identityReadParam(personId)]);
         if (!record) throw domainError(404, 'PERSON_NOT_FOUND', '人员不存在，请刷新人员列表');
         const person = normalizeIdentityRead(record, ['person_id', 'current_department_id']);
@@ -666,8 +669,13 @@ function makeGovernanceAccessMysqlRepository(pool, maintenanceContext = null) {
       const actorPersonId = maintenanceActorId(payload.actorPersonId);
       return await withTransaction(pool, async executor => {
         await lockAndAssertMaintenanceAuthority(executor, maintenanceContext, 'grantRole', actorPersonId);
-        const account = await getAccountRecord(executor, personId, true);
+        const split = directorySplitEnabled();
+        const account = await getAccountRecord(executor, personId, true, split);
         if (!account) throw domainError(404, 'ACCOUNT_NOT_FOUND', '账号不存在');
+        if (split && !account.account_id) throw domainError(404, 'ACCOUNT_NOT_FOUND', '请先为员工开户');
+        if (split && (account.person_status !== 'active' || account.employment_status !== 'active')) {
+          throw domainError(422, 'PERSON_INACTIVE', '人员不是有效在职状态，不能新增授权');
+        }
         const assignment = validateRoleAssignmentInput(payload, account.current_department_id, true);
         const granted = await grantRoleAssignment(executor, personId, assignment, actorPersonId, true);
         await executor.execute(
