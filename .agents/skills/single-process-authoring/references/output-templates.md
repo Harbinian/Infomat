@@ -24,6 +24,7 @@
 
 - `behavior_description` 先写主体依据什么、对什么对象做什么，再写版本选择与复用规则，最后分句写异常和本节点特有的约束。`completion_standard` 写可核对的完成条件、应留存的结果及例外状态。触发、时限和岗位规则继续使用 `trigger`、`timing` 和 `actor_position_rule` 等对应字段。
 - 同一节点内避免跨字段机械复述通用权限说明。用直接的业务句写清前提与结论，例如 `登记问题明细后，方可记录解决结论`。
+- 跨节点通用的刚性红线（如 PMO 职责边界、不按职务推定授权、不设代理、未反馈/沉默不视为同意、版本增量复用等），统一抽离至 `process.scope` 及制度正文第 2 章/第 5 章总则中写明。单步节点的 `behavior_description` 和 `actor_position_rule` 只写本步特有的动作、条件、结果与授权依据，禁止跨节点机械粘贴全局禁令。
 - 制度正文第 5 章的环节标题沿用简明业务名称。条款先写主干办理，再分句写完成与交接、复用和异常规则。需要分别执行或核对的判据、状态与留证要求，用短段或分项写清。
 
 ### 数据对象与字段定义
@@ -235,7 +236,7 @@ node .agents/skills/single-process-authoring/scripts/validate-process-v8.mjs <�
 | 行为触发条件 | `trigger` | 只在第 5 章出现，未回填 |
 | 流转判据与例外 | `flow_relations.condition` 写分支结果，对应节点的 `behavior_description` 或 `completion_standard` 写完整判据 | 缩短连线后漏掉时限、判据、状态处理或留证要求 |
 | 完成标准 | `completion_standard` | 制度写了多档结论，JSON 只有一句 |
-| 退回、并行、会签 | `loop`／`parallel` 关系、`countersign_*` | 制度写了会签而 JSON 无会签设置 |
+| 退回、并行、会签 | `loop`／`parallel` 关系、`countersign_*` | 制度写了会签而 JSON 无会签设置。核查所有 `loop` 及条件退回路径是否具备明确的熔断/升级/改期出口，避免强管控条件无法满足时流程卡死。 |
 | 阈值、分档、授权层级 | 在对应节点的 `behavior_description`、`completion_standard` 或 `actor_position_rule` 中按字段用途写明 | 只留简短分支结果，遗漏数值、适用条件或授权层级 |
 | 记录控制与保管期限 | 无对应字段 | 在制度正文保留，并在待确认清单说明未编码内容 |
 
