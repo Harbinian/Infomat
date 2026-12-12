@@ -5,8 +5,4 @@ description: Compatibility alias for legacy Infomat BBM/A1 mapping requests; rou
 
 # Business Behavior Mapping
 
-本技能只保留旧名称兼容入口，不提供独立执行流程。
-
-调用后读取并遵守 [process-evidence-mapping](../process-evidence-mapping/SKILL.md)。
-源文件、证据、草稿、待确认问题及人工发布边界均以该主技能为准。
-本入口不授权写回流程输入基线、更新正式桑基图或 H5、写数据库或触发发布。
+旧名仅转接至 [process-evidence-mapping](../process-evidence-mapping/SKILL.md)，按主技能执行。转接不授予写回、数据库写入或发布权限。

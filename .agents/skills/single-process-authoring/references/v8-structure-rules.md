@@ -2,7 +2,7 @@
 
 仅适用于V8文件的兼容参考，不作V9候选模板。当前目标、摘要和切版边界见[结构版本与兼容](structure-versioning.md)。
 
-本文件约束生成文件的结构与语义，不赋予技能业务决策权。结构以 `docs/contracts/process-governance-v8.schema.json` 为准，语义以 `scripts/process-governance/v7-validator.js` 为准；两者也是 3001 和 MDM平台 共用的同一份规则。
+V8 的技术结构见 `docs/contracts/process-governance-v8.schema.json`，语义见 `scripts/process-governance/v7-validator.js`。3001 和旧 MDM 流程功能曾共用这些规则。指定旧版本的接收或出图能力须单独核对，当前职责见[职责分工](../../../../apps/README.md#职责分工)。
 
 ## 1 顶层结构与身份
 
@@ -55,7 +55,7 @@
 
 区域 `area_type` 使用“基本信息”或“明细清单”；多张明细分区保留，不混成一个表。对象字段先定义，表单字段用 `business_data_ref` 和 `data_field_ref` 引用。引用必须属于同一对象；`item_type` 与被引用的对象字段类型一致。表单显示名称可以不同，但不复制一套字段业务定义。
 
-表单字段同时要有 `item_ref/item_name/item_type/required/instructions/value_usage_mode/value_origin_mode/source_links`。其中 `required` 是布尔值，没有“未知”枚举：必填性由编制方按办理逻辑判定并写实，不填 `false` 占位、也不为它制定待确认项；阶段草稿注明尚未编码的字段。
+表单字段同时要有 `item_ref/item_name/item_type/required/instructions/value_usage_mode/value_origin_mode/source_links`。`required` 是布尔值，编制方按已有办理逻辑判定必填性。尚未确认的设计标为建议，不单独编号。无法确定时不填 `false` 占位，在阶段草稿注明尚未编码的字段。
 
 取值使用方式为 `authoritative_input/reuse_existing/calculated/external_source/pending_confirmation`；取值方式为 `direct_current_process/depends_on_data/pending_confirmation`。这里的输入方式不是正式主数据权威认定。不按引用顺序默认第一个为权威输入，也不以同名字段自动推断沿用关系。
 

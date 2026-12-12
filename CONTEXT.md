@@ -24,5 +24,4 @@
 
 ## 当前主线
 
-当前工作方向由根 [AGENTS.md](AGENTS.md) 维护，应用间消费关系见 [MAINLINE_MAP.md](MAINLINE_MAP.md)。本文件只定义稳定术语，不另存编制路径、开发阶段、服务部署或业务验收状态。
-
+全仓约束与任务路由见 [AGENTS.md](AGENTS.md)，业务确认和交接查[职责分工](apps/README.md#职责分工)，应用间消费关系见 [MAINLINE_MAP.md](MAINLINE_MAP.md)。本文件只定义稳定术语，不另存编制路径、开发阶段、服务部署或业务验收状态。

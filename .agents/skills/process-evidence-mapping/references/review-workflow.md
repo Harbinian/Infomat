@@ -35,7 +35,7 @@ node .agents/skills/process-evidence-mapping/scripts/run-process-input-baseline-
 
 ## 可选语义检索
 
-需要扩大召回时，使用配置中的 `qwen3-embedding:latest`、1024 维本地向量，检索流程边界、对象、角色、审批、交接、表单字段、归档和完成标准。模型不可用时降级为关键词或规则抽取，记录 `embedding_manifest.status=skipped`。
+需要扩大召回时，按[本地向量配置](ollama-embedding-config.json)指定的模型与维数检索流程边界、对象、角色、审批、交接、表单字段、归档和完成标准。模型不可用时降级为关键词或规则抽取，记录 `embedding_manifest.status=skipped`。
 
 相关产物为 `embedding_manifest.json`、`vectors.jsonl`、`review_evidence.jsonl`。召回只排序待审证据，不确认 L3、A1、对象同一性、审批、跨部门承接、正式工作角色或系统落位。
 
@@ -73,6 +73,8 @@ node .agents/skills/process-evidence-mapping/scripts/run-process-input-baseline-
 
 ## 人工确认与后续发布
 
-业务人员依据原始证据和已确认的评审安排核对字段。跨部门承接需确认交付物、接收部门、交接动作、承接标准和目标流程/行为；正式工作角色需行政人事目录与流程责任部门共同确认；正式证据需来源、位置、摘录、确认人和时间。
+业务人员依据原始证据和已确认的评审安排核对字段。跨部门承接需确认交付物、接收部门、交接动作、承接标准和目标流程或行为。正式证据需记录来源、位置、摘录、确认人和时间。
+
+正式工作角色须由有权主体人工确认。行政人事目录用于核对角色信息。是否需与流程责任部门共同确认，以当前适用且已确认的安排为准。主体或要求不明时保留待确认，不从目录或技术说明推定审批权。
 
 所有发布必填项及逐对象证据经人工确认后，才能进入独立受控发布流程。技能本身不写数据库、流程输入基线，不代替接收部门确认或触发正式发布。

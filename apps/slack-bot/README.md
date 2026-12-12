@@ -151,9 +151,13 @@ SLACK_BOT_SYNC_INTERVAL=60 docker compose up -d repo-sync
 
 ### 验证只读确实生效
 
+先核对 `compose.yaml` 和目标容器的挂载。只输出挂载目标、类型和读写标记，避免输出容器环境变量。
+
 ```bash
-docker exec infomat-slack-bot touch /repo/__probe   # 应报 Read-only file system
+docker inspect --format '{{range .Mounts}}{{println .Destination .Type .RW}}{{end}}' infomat-slack-bot
 ```
+
+核对只读档的 `/repo` 为预期镜像卷且 `RW` 为 `false`。写入档另核对 `/repo-write` 的授权和实际来源。配置不符时停止验证并报告差异。若需验证写入被拒绝，只在获准的隔离副本执行，不向在用卷或宿主仓库写探针。
 
 ## 4. 配置项（`.env`）
 
@@ -214,7 +218,7 @@ BOT_WRITE_TOOLS=Read,Grep,Glob,Edit,Write,Bash
 
 1. **CLI 自带的命令过滤不是安全边界。** 实测同一条 `rm -rf <路径>`：带 `&&` 链式写法被拒，去掉 `&&` 就放行。它是模式匹配，换个写法即可绕过。
 2. **机器人能删你的文件。** 容器里没有 `curl` / `wget`，外发数据不容易；但改坏、删掉工作区文件是完全够用的。
-3. **这个仓库随时可能有上千处未提交改动。** 一次误操作的代价是几天的活白做。**开启前先 `git stash` 或 `git commit` 存档。**
+3. **这个仓库随时可能有上千处未提交改动。** 一次误操作的代价是几天的活白做。**开启前核实写入授权，并确认用户已用 `git stash` 或 `git commit` 存档且可以恢复。** 机器人不得代为存档。
 4. 系统提示里已要求它停在只读命令（`git status`/`diff`/`log`），丢弃类操作（`commit`/`reset`/`clean`/`checkout --`/`stash`/`push`/`rm`）必须先经你同意。但这是提示词层面的约束，**不是技术强制**。
 
 容器内可用的命令：`bash`、`git`、`node`、`npm`、`grep`、`sed`、`awk`、`find`、`sort`、`xargs`、`tar`、`gzip`、`diff`。不可用：`curl`、`wget`、`make`、`python3`、`jq`。

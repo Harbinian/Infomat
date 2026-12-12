@@ -33,6 +33,23 @@
 
 生成脚本按实际核验到的列另记“实时已核验”证据，保留结构证据原有状态。`read_only_verification: "verified"` 仅表示核验文件及其列摘要通过检查，同时输出 `read_only_verification_scope: "sampled_columns_only"` 和 `verified_columns`。审批写入时点、工作流配置和退回条件仍保留专项核验问题。旧核验文件缺少快照摘要、时间或结果时拒绝使用，应在授权范围内重新导出；原文件不修改。
 
+## 生成命令
+
+从仓库根目录运行，使用本次指定的新批次。
+
+```powershell
+node .agents/skills/database-to-process-json/scripts/run-database-to-process-json.mjs `
+  --snapshot <结构快照.json> `
+  --root-table <主表名> `
+  --output artifacts/database-process-json/<run-id>
+```
+
+按需在同一次调用中补充参数。
+
+- 多工作流经人工选定后加 `--workflow <workflow-id>`。
+- 有旧稿时可加 `--base-json <旧稿.json>`。V1 至 V6 先按现有迁移入口转成 V7，结构合规的 V7 直接复用。无旧稿时从快照新建 V7。
+- 有核验记录时加 `--read-only-verification <核验文件.json>`。文件须匹配当前快照 SHA-256、主表和工作流，并符合[实时只读门](#实时只读门)的核验要求。
+
 ## 输出状态
 
 `evidence-map.jsonl` 的 `status` 只允许：
@@ -47,6 +64,11 @@
 
 生成脚本只写用户指定的新批次目录。目录已存在且非空时拒绝运行，不覆盖旧批次。数据库导出脚本只写指定的本地 JSON 文件，不修改数据库。
 
-使用旧草稿时，先检查迁移后的结构及引用，再合并快照中新增的数据对象、字段和表单区域。人工术语、填写说明、来源关系、生命周期和迁移待定信息保留。旧行为或流程关系无法匹配、数据操作或字段来源相互冲突时，在写入输出目录前停止并指出冲突。字段证据通过稳定标识或对象内唯一的业务名称对应回快照物理列名；无法匹配的人工字段仍保留，并标记待业务确认。
+使用旧稿时先检查结构与引用。仅对标识匹配的节点类型、节点名称和流程关系按快照修正，合并新增对象、字段及表单区域。保留人工对象、字段、术语、说明、来源关系、生命周期和迁移待定信息。字段依据稳定标识或对象内唯一的业务名称对应到物理列，未匹配的人工对象和字段保留并登记待确认。旧行为或流程关系无法匹配、数据操作或字段来源冲突时，在写入前停止并指出冲突。
 
-主交付 JSON 按 `未审核-<归口部门或待确认部门>-<流程名称>-最终待核对-<YYYYMMDD>.json` 命名。归口部门为空时固定写“待确认部门”，不得把 `process-governance-v7` 等结构版本名称当成交付文件名。
+本批文件包括以下内容。
+
+- 主交付 `未审核-<归口部门或待确认部门>-<流程名称>-最终待核对-<YYYYMMDD>.json`。归口部门为空时写“待确认部门”，不得用结构版本命名。
+- 来源与证据文件 `source-manifest.json`、`schema-snapshot.json` 和 `evidence-map.jsonl`。业务对象、字段的物理名称仅用于技术取证，遵守[业务文案排除项](cxsysys-mapping-rules.md#业务文案排除项)。
+- 问题与汇总文件 `pending-issues.md` 和 `generation-summary.json`。
+- 提供有效核验记录时另有 `read-only-verification.json`。

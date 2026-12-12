@@ -56,14 +56,8 @@ issues; old invocations without visual records remain supported.
 
 ## Default Ollama Embedding Config
 
-The optional local embedding provider is defined in
-`ollama-embedding-config.json`:
-
-- provider: `ollama`
-- base URL: `http://127.0.0.1:11434`
-- endpoint: `/api/embed`
-- model: `qwen3-embedding:latest`
-- dimensions: `1024`
+Read the optional local provider, endpoint, model and dimensions from
+[the embedding configuration](ollama-embedding-config.json).
 
 The model, dimensions, chunking rule and source hash must be recorded in the
 embedding manifest. Rebuild embeddings when any of them changes.

@@ -12,20 +12,20 @@ description: 从用户指定的制度、表单和流程资料生成 Infomat docu
 
 ## 必要边界
 
-- 先直接读取文字、表格或节点；图片、扫描件可用当前可用的视觉能力或已有 OCR 记录形成带原文件摘要、页码和块定位的待复核转录。自动文本抽取失败仍保留 `blocked_unreadable` 或 `failed`，不猜测画面、不静默跳过。可用部分继续生成；缺口阻断其依赖的结论和完整成果声明，没有可用内容时停止生成。
+- 仅按本次范围读取用户指定的外部原件、实际业务说明及明确确认。证据须能定位原文。`docs/` 中的历史材料不作业务依据，技术合同只约束兼容结构。
+- 直接提取文字、表格和节点。图片、扫描件可用视觉能力或已有 OCR 记录转录，保留原文件摘要、页码和块定位。自动抽取失败仍标记 `blocked_unreadable` 或 `failed`。只生成可读部分，无可用内容时停止。缺口阻断相关结论和完整成果声明。
 - 抽取结果保持 `evidence_status=pending_review`、`verification_status=unverified`、`allowed_downstream_use=review_only`。不得自动生成 `verified` 证据或 `confirmed` 工作角色。
-- 不写数据库，不写回 `docs/norms/`，不分配正式角色编码，不生成正式 `structure_block_projection`，不自动发布 DCM/BBM。发布由独立受控流程执行。
-- 不用相似度、标题、部门名称或交接动词确认流程、对象同一性、责任、跨部门承接或系统选型。未知必填事实在草稿及 `pending_issues[]` 中明确待确认。
-- 业务依据为用户指定的外部原始材料、实际业务说明和明确确认；`docs/` 历史材料不是治理真源，技术合同仅决定兼容结构。只读取本次范围及必要来源，不固定通读根目录或人员资料。
+- 不凭相似度、标题、部门名称或交接动词确认流程、对象同一性、责任、跨部门承接或系统选型。未知必填事实在草稿及 `pending_issues[]` 中标明待确认。
+- 不写数据库、流程输入基线或 `docs/norms/`，不分配正式角色编码，不生成正式 `structure_block_projection`。DCM/BBM 发布由独立受控流程执行。
 
 ## 按任务读取
 
-- 生成、核对或修复草稿：读取 [草稿工作流与证据合同](references/review-workflow.md)，使用现有编排器完成可读性检查、抽取、编译、实例校验和派生视图。
-- 修改技能规则、抽取器或评测机制：读取 [技能维护与验证](references/maintenance.md)，按改动范围选择回归。纯说明、描述或路由整理不要求先生成演进提案。
-- 确需语义召回时：再读取 [向量证据规则](references/vector-evidence-rules.md)；语义检索为可选能力。
-
-已有授权包含本地草稿生成、实例检查及相关失败修复，不需要在每个中间文件生成后请求确认。只暂停依赖来源或业务事实缺口的部分，不以技术测试代替业务确认。转录导入复用现有 `scripts/ocr-source.mjs` 的记录格式，不自动安装识别工具或向外部服务发送资料。
+- 生成、核对或修复草稿按[草稿工作流与证据合同](references/review-workflow.md)运行编排器。转录复用已有记录格式，不自动安装工具或向外部服务发送资料。
+- 修改技能规则、抽取器或评测机制按[技能维护与验证](references/maintenance.md)选择回归。
+- 仅在需要语义召回时查[向量证据规则](references/vector-evidence-rules.md)。
 
 ## 交付
 
-报告草稿、问题视图和 `source_coverage.json` 路径、待确认数量及实际发生的阻断、降级或未覆盖风险。`partial` 或生成命令退出码为 0 都不表示来源齐全或完整成果通过，来源缺口保留在草稿及 `pending_issues[]`。实例须通过 `validate-document-structured-output-v2.mjs --input <v2-json>`，派生视图与实例保持一致；未修改生成逻辑时不重复运行技能开发测试套件。
+本地草稿生成、校验及相关修复可连续完成。核对编排器的实例校验结果及派生视图。仅在单独修复实例后[补验并重建受影响的视图](references/review-workflow.md#派生视图与验证)。
+
+报告草稿、问题视图和 `source_coverage.json` 的路径、待确认数量及阻断、降级和未覆盖范围。来源缺口须进入草稿及 `pending_issues[]`。`partial` 或命令退出码为 0 均不能证明来源齐全。

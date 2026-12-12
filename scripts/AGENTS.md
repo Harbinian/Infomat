@@ -1,6 +1,6 @@
 # AGENTS.md - 仓库级脚本
 
-本文件约束 `scripts/` 下的仓库级自动化。根目录 `AGENTS.md`、`CODEX.md`、`REPOSITORY_BOUNDARY.md` 和 `DIRECTORY_OWNERSHIP.md` 仍然优先适用。
+本目录维护仓库级自动化。涉及业务确认、治理或应用交接时查[职责分工](../apps/README.md#职责分工)，再核对输入资格和消费者。
 
 ## 适用边界
 
@@ -20,12 +20,12 @@
 
 - 在脚本头部或 `scripts/README.md` 写清命令、输入、输出/副作用、是否写文件、是否写数据库和验证命令。
 - 修改解析器或生成器前，先确认当前依据、所选输入的资格、派生文件和下游消费者；不能把技术合同或历史副本升为业务真源。
-- 本机密码只放 `scripts/infomat-services.local.env`；固定非敏感配置放 `scripts/infomat-services.config.json`。
+- 固定服务启动工具的本机密码仅存于 `scripts/infomat-services.local.env`，只核对路径、忽略状态和使用入口。非敏感配置在 `scripts/infomat-services.config.json`。
 - 命令、输出文件或运行前置条件变化时，同步承载该信息的 `scripts/README.md` 或目录说明；目录职责、硬规则改变时才同步入口。
 
 ## 验证口径
 
-按变化选择检查，默认从仓库根执行。测试工具不随 Git 分发，先核对本机 `.local-tests/commands.json`、脚本和依赖；缺失时按 `CODEX.md` 核对受影响合同并记录未执行项。已通过且未受新改动影响的检查不重复。
+默认从仓库根执行，按 [CODEX.md 的验证选择](../CODEX.md#验证选择)核对实有脚本和本机专项。下表区分只读检查与有写入的生成或启动操作。
 
 | 变化 | 检查与边界 |
 |---|---|

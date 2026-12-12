@@ -7,7 +7,6 @@
 本目录保存流程地图驾驶舱静态页面。驾驶舱是展示副本。
 
 页面内嵌数据来自保留的历史消费链。当前流程、组织和职责依据用户指定外部材料及明确业务确认；`docs/norms/`和`docs/organization/`仅保留旧消费资产。
-修改页面前先读 `AGENTS.md`。
 
 ## 当前文件
 
@@ -16,16 +15,21 @@
 | `dashboard.html` | 流程地图驾驶舱，内嵌 `#sankey-data` 和 `#cross-dept-data` |
 | `AGENTS.md` | 本目录维护规则和页面结构说明 |
 
+## 查看驾驶舱
+
+可直接打开 [dashboard.html](dashboard.html)。需要 HTTP 时，在已获准使用的 PMO 服务上访问 `/procedure-management/dashboard.html`。同源的 `/echarts.min.js` 由 [Vite 静态路由](../gantt-react/vite.config.js)提供。仅对驾驶舱子目录提供 HTTP 服务无法加载仓库根目录的 ECharts。
+
 ## 数据更新
 
-仅在明确授权维护旧展示消费链时，核对输入及生成影响后从仓库根目录运行；这些命令不代表业务确认：
+仅在明确授权维护旧展示链时，核对历史域映射、输入材料和两个输出文件的写入范围。页面中的无参数旧提示不适用。在仓库根目录执行以下 PowerShell 命令，生成成功后核对输出。检查结果仅说明展示数据的一致性。
 
 ```powershell
-node scripts/parse-sankey-data.mjs --legacy-display --domain-map <historical-domain-map.json> --out docs/company-sankey-data.json --dashboard pmo/procedure-management/dashboard.html
-node scripts/check-dashboard-data.mjs
+$domainMap = Read-Host '输入已核准的历史域映射 JSON 文件路径'
+node scripts/parse-sankey-data.mjs --legacy-display --domain-map "$domainMap" --out docs/company-sankey-data.json --dashboard pmo/procedure-management/dashboard.html
+if ($LASTEXITCODE -eq 0) { node scripts/check-dashboard-data.mjs }
 ```
 
-不要手工编辑 `dashboard.html` 内的 JSON 数据块来替代 parser。
+不要手工编辑 `dashboard.html` 内的 JSON 数据块来替代解析器。
 
 ## 使用边界
 

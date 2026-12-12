@@ -21,7 +21,7 @@ npm run preview
 
 ## 本机 Docker 部署（5173）
 
-当前5173使用`infomat-pmo:contribution-20261127-r2`，在既有PMO镜像之上接入已验收贡献积分算法，保留工作空间样式及原PMO功能。默认启动使用`up -d --no-build`；后续源码更新应使用新的`PMO_IMAGE_TAG`，保留现有镜像供回退。
+[compose.yaml](compose.yaml) 定义默认镜像和挂载项。启动已有镜像使用 `up -d --no-build`。实际运行版本须核对目标容器。
 
 顶部「里程碑考核（演练）」及`/project-rewards/`打开合成数据工具，支持独立成果、计划分工、截止时点评分、实际贡献及验收、批准的事件及资格、异议、演练审批和版本化结算。奖金按已验收贡献分配，不采用均分或承接系数；调出积分保留分母，PMO取全部有效非PMO角色平均分再扣本人责任，每角色向下取整到分。健康元数据为`/project-rewards/api/deployment`，返回计算版本和规则确认状态，`formalSettlementEnabled`固定为`false`。独立演练库挂载在`artifacts/pmo/project-rewards-demo/`，不连接正式数据库或写入员工目录；演练审批不构成正式审批和真实支付。
 
@@ -29,9 +29,7 @@ npm run preview
 
 容器保留 Vite 服务及交付物插件，因此读取、上传、状态写回和行动项发布仍可使用。它是原有内部开发服务的容器化运行方式，不是带登录鉴权的生产发布服务。只在受信任的内网使用，不对公网开放。
 
-`src/` 与 `plugins/` 是**构建进镜像**的（见 `Dockerfile` 的 `COPY`），不随宿主机改动自动更新。修改前端或插件后必须重新执行 `build` 并重建容器，否则容器仍运行旧版本 —— 表现为页面上缺少新功能入口。只有 `pmo/deliverables/`、`pmo/weekly-issues/`、`artifacts/pmo/deliverables/`、`public/`、名册、流程地图和 ECharts 是挂载的。
-
-在仓库根目录执行以下 PowerShell 命令：
+`src/` 和 `plugins/` 由 `Dockerfile` 复制进镜像，修改宿主机源码不会自动更新容器。仅在获准更新 5173 且已核对影响和回退方式后，设置新的 `$env:PMO_IMAGE_TAG`，保留原镜像和数据目录，再从仓库根目录构建镜像并重建容器。
 
 ```powershell
 docker compose -f pmo/gantt-react/compose.yaml build
@@ -94,14 +92,7 @@ docker compose -f pmo/gantt-react/compose.yaml up -d --no-build
 
 ### 替换新任务数据
 
-1. 修改 `pmo/信息化项目_计划管控真源.md`。
-2. 如调整 WBS 编号/层级，同步修改 `pmo/信息化项目_WBS结构真源.md`。
-3. 如调整人员或推进机制，同步修改 `pmo/信息化项目_工作平衡.md`、`pmo/信息化项目_工作开展原则.md`。
-4. 在 `pmo/` 下运行 `python build_pmo_task_data.py`。
-5. 脚本同时写入根目录和React public内的`tasks.json`、`pmo-source-manifest.json`及`task-amendments.json`，不手工修改生成文件。
-6. 刷新浏览器。
-
-运行完成后应看到 `Wrote 516 tasks from 信息化项目_计划管控真源.md`。如任务数发生变化，先确认 MD 真源是否确实增删任务。
+按 [PMO 真源边界](../AGENTS.md#真源边界)确定维护文件，完成[生成与只读校验](../AGENTS.md#数据更新流程)后刷新页面，核对受影响的任务和层级。
 
 ## 交付物文件系统(dev 模式)
 
@@ -174,7 +165,7 @@ action:
 
 ### 测试
 
-任务与来源一致性从仓库根运行 `node scripts/check-pmo-task-data.mjs`；页面交互及交付物专项按 `.local-tests/commands.json` 选择本机脚本，并核对输入及副作用。
+任务与来源一致性从仓库根运行 `node scripts/check-pmo-task-data.mjs`；页面交互专项查 `.local-tests/commands.json`。交付物专项按[验证口径](../deliverables/AGENTS.md#验证口径)核对写入及清理路径，使用隔离副本。
 
 ## Console 口径
 
