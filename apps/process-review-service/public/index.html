@@ -23,8 +23,9 @@
     </aside>
     <div class="workspace">
       <header class="topbar">
-        <div><span class="environment-pill" id="review-network">本机访问</span><span class="environment-note">员工身份未核验</span></div>
-        <div class="topbar-actions"><span id="sync-status" role="status"></span><button id="frontend-update" class="button subtle" type="button" hidden>切换到新版</button><button id="export-button" class="button subtle">导出评审包</button><label class="identity-label">本地身份<select id="identity-select" aria-label="选择本地身份"></select></label></div>
+        <div><span class="environment-pill" id="review-network">本机访问</span><span class="environment-note">员工身份未核验</span>
+          <span role="status"><button type="button" id="version-task-alert" data-action="open-version-queue" class="button small" hidden></button></span></div>
+        <div class="topbar-actions"><span id="sync-status" role="status"></span><button id="frontend-update" class="button subtle" type="button" hidden>切换到新版</button><button id="archive-button" class="button primary" type="button" disabled>固化通过流程</button><button id="export-button" class="button subtle">导出评审包</button><label class="identity-label">本地身份<select id="identity-select" aria-label="选择本地身份"></select></label></div>
       </header>
       <div id="notice" class="notice" hidden role="status"></div>
       <main id="main" tabindex="-1"><div class="loading">正在连接本地评审服务…</div></main>

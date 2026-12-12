@@ -1,0 +1,76 @@
+#mes-page {height:calc(100vh - var(--map-topbar-height));padding:16px 22px 20px;display:flex;flex-direction:column;gap:12px;font-size:14px}
+#mes-page, #mes-page * {box-sizing:border-box}
+.mes-heading {display:flex;justify-content:space-between;align-items:center;gap:20px}
+.mes-heading h1 {margin:0;color:#213a2d;font-size:27px;font-weight:650;letter-spacing:-.015em}
+.mes-heading p {color:#53695a;font-size:13px;margin:6px 0 0}
+#mes-page button, #mes-page summary {font:inherit;cursor:pointer}
+#mes-page button {border:1px solid #cbd9ce;background:#fff;color:#284636;padding:7px 11px;border-radius:6px}
+#mes-page button:hover {background:#edf5eb}
+#mes-page button:disabled {cursor:default;opacity:.52}
+#mes-page button[aria-pressed=true] {background:#e1f0de;border-color:#91ad96}
+#mes-page .mes-handoff {background:#f9efd9;color:#725319;border-color:#e1cca0;font-weight:600}
+#mes-message {margin:0;padding:8px 12px;background:#fff3d6;color:#674b1c;border-left:3px solid #ba8b40}
+#mes-message a {color:inherit;font-weight:650}
+#mes-grid {display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:13px;flex:1;min-height:0}
+.mes-board,#mes-detail {min-height:0;min-width:0;background:#fff;border:1px solid #d5e0d5;border-radius:9px}
+.mes-board {position:relative;display:flex;flex-direction:column;overflow:hidden}
+.mes-toolbar {display:flex;gap:14px;align-items:center;justify-content:space-between;padding:10px 13px;background:#f8faf6}
+.mes-toolbar label {display:flex;gap:7px;align-items:center;cursor:pointer}
+.mes-toolbar input {accent-color:#3d7456}
+.mes-camera {display:flex;gap:6px}
+#mes-page .mes-camera button {padding:5px 9px;min-width:36px}
+.mes-world {isolation:isolate;position:relative;flex:1;min-height:220px;overflow:hidden;touch-action:none;cursor:grab;background:radial-gradient(ellipse at 43% 42%, #263b32, #172922 72%)}
+.mes-world:active {cursor:grabbing}
+#mes-renderer,#mes-labels {position:absolute;inset:0}
+#mes-renderer canvas {display:block;width:100%;height:100%}
+#mes-labels {pointer-events:none}
+#mes-page .mes-map-label {position:absolute;inset:0 auto auto 0;display:block;margin:0;white-space:nowrap;pointer-events:auto;padding:4px 7px;color:#ebf6eb;background:#1a352c;border:1px solid #547665;border-radius:5px;font-size:13px;line-height:17px;box-shadow:0 2px 8px #0b271a70}
+#mes-page .mes-map-label:hover,#mes-page .mes-map-label[aria-pressed=true] {background:#e0efd9;color:#18382a;border-color:#aec6a6}
+#mes-page .mes-map-label.object {color:#eff7fb;background:#1d3943;border-color:#738f9c}
+#mes-page .mes-map-label.object[aria-pressed=true] {color:#173946;background:#d6edf5}
+#mes-page .mes-map-label.pending {border-style:dashed;border-color:#d0ae6b}
+#mes-page .mes-map-label.dimmed {opacity:.48}
+.mes-stage-label {position:absolute;inset:0 auto auto 0;white-space:nowrap;color:#c7ddca;font-size:14px;font-weight:650}
+#mes-page .mes-map-edge {background:#263a31;border-color:#78998a;color:#e3eee4;font-size:12px;padding:2px 6px}
+#mes-page .mes-map-edge.pending {border-style:dashed;border-color:#c7a66d;color:#ffdfa7}
+#mes-webgl {position:absolute;inset:32px auto auto 24px;color:#e6f1e8;margin:0}
+.mes-legend {display:flex;align-items:center;gap:15px;min-height:42px;padding:0 13px;color:#4f6658;font-size:12px;border-top:1px solid #e1e8df}
+.mes-legend span {display:flex;align-items:center;gap:6px;white-space:nowrap}
+.mes-legend i {display:inline-block;width:17px}
+.mes-line {border-top:2px solid #4c7c64}
+.mes-line.pending {border-top:2px dashed #947543}
+.mes-object-key {height:9px;border-radius:2px;background:#72a5b4}
+.mes-legend small {margin-left:auto;color:#627369;font-size:12px;white-space:nowrap}
+#mes-index {position:absolute;left:13px;bottom:54px;z-index:2;width:min(335px,calc(100% - 26px));color:#294738;pointer-events:none}
+#mes-index summary {display:list-item;width:max-content;max-width:100%;padding:7px 11px;border:1px solid #bcd2c4;border-radius:6px;background:#f6faf4;pointer-events:auto;box-shadow:0 2px 9px #0926173d}
+#mes-index[open] {padding:9px;border-radius:7px;background:#f6faf4;box-shadow:0 2px 18px #0926175d;pointer-events:auto}
+#mes-index[open] summary {box-shadow:none}
+#mes-step-list {max-height:38vh;overflow:auto;margin-top:6px;display:grid;gap:4px}
+#mes-step-list button {text-align:left}
+#mes-detail {overflow:auto;padding:17px 16px;overscroll-behavior:contain}
+#mes-detail h2 {margin:0 0 8px;font-size:20px;line-height:1.35;color:#234535}
+#mes-detail h3 {margin:15px 0 7px;font-size:14px;color:#315442}
+#mes-detail p {margin:6px 0;color:#536b5e;line-height:1.55;overflow-wrap:anywhere}
+#mes-detail .mes-status {border-left:3px solid #b28845;padding:6px 8px;background:#f9f1dd;color:#604a26;font-size:13px}
+#mes-detail dl {display:grid;grid-template-columns:77px 1fr;gap:7px;margin:10px 0}
+#mes-detail dt {color:#597364;line-height:1.47}
+#mes-detail dd {margin:0;line-height:1.47;overflow-wrap:anywhere}
+#mes-detail section + section {border-top:1px solid #e2ebe0;margin-top:14px}
+#mes-detail ul {padding:0;margin:0;list-style:none;display:grid;gap:6px}
+#mes-detail li {line-height:1.45;overflow-wrap:anywhere}
+#mes-detail li small {display:block;margin:2px 0 0;color:#62786a}
+#mes-detail li button {text-align:left}
+#mes-detail a {color:#2d674e;text-underline-offset:2px}
+.mes-object-row {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 0}
+.mes-object-row span {color:#516b60;font-size:12px}
+.mes-data-box {padding:11px;border:1px solid #cbdfe3;border-radius:6px;background:#f2f8f9}
+#mes-detail .mes-data-box h3 {margin-top:3px}
+#mes-detail details {margin:11px 0}
+#mes-detail summary {color:#2e624a;font-weight:650}
+#mes-detail details ul {margin-top:8px}
+.mes-related {margin:8px 0;padding:9px 10px;border:1px solid #c9dfcf;background:#f2f8f2;border-radius:6px;color:#284938}
+.mes-related h2 {margin:0 0 5px;font-size:15px}
+.mes-related ul {display:flex;gap:8px 18px;flex-wrap:wrap;list-style:none;padding:0;margin:0}
+.mes-related a {color:#265941;text-underline-offset:2px}
+.mes-related > a {display:inline-block;margin-top:5px}
+.mes-related [role=status] {font-size:13px;color:#76531e;margin:3px 0}

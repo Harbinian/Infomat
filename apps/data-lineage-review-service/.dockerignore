@@ -16,6 +16,7 @@
 !lineage-review.mjs
 !architecture-catalog.mjs
 !architecture-review.mjs
+!responsibility-routes.mjs
 !web.mjs
 !http-interface.mjs
 !public/

@@ -214,7 +214,7 @@ async function applyDirectory(db, kind, changes, actorId) {
   }
 }
 
-function makePublicationRepository(pool, { authorizeDirectory, personnelDetails = false, transferBatch } = {}) {
+function makePublicationRepository(pool, { authorizeDirectory, personnelDetails = false, transferBatch, captureEmployeeChanges } = {}) {
   const personnelOptions = {personnelDetails};
   async function latest(db, kind, key, lock = false) {
     const lockClause = lock ? (authorizeDirectory ? ' FOR SHARE' : ' FOR UPDATE') : '';
@@ -320,8 +320,11 @@ function makePublicationRepository(pool, { authorizeDirectory, personnelDetails 
         const expectedMatches=prepared.previous?sameIdentityInteger(prepared.previous.id,input.expectedLatestId):Number(input.expectedLatestId)===0;
         if (!expectedMatches || (prepared.sourceHash || prepared.baseHash) !== input.baseHash) throw conflict('核对后目录或发布版本已变化，请重新核对');
         if (prepared.errors.length) throw failure('导入内容仍有待处理问题', 'PUBLICATION_REVIEW_REQUIRED', { issues: prepared.errors });
+        const feed = captureEmployeeChanges ? {employee_changes:[]} : {};
         if (normalized.content.kind !== 'master_data' && normalized.content.transfer_mode!=='transfer_history') {
-          await applyDirectory(db, normalized.content.kind, prepared.changes, actorId);
+          const apply = () => applyDirectory(db, normalized.content.kind, prepared.changes, actorId);
+          if (captureEmployeeChanges) feed.employee_changes = await captureEmployeeChanges(db,normalized.content.kind,prepared.changes,apply);
+          else await apply();
         }
         const ref = crypto.randomUUID();
         await db.execute('INSERT INTO mdm_publications (publication_ref,request_id,kind,dataset_key,title,version_no,previous_publication_id,source_file_name,content_hash,payload_json,row_count,published_by_person_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [ref, input.requestId, normalized.content.kind, key, normalized.content.title, Number(prepared.previous?.version_no || 0) + 1, prepared.previous?.id || null, normalized.content.sourceFileName, normalized.contentHash, JSON.stringify(normalized.content), normalized.content.rows.length, identityParam(actorId)]);
@@ -337,7 +340,7 @@ function makePublicationRepository(pool, { authorizeDirectory, personnelDetails 
             records:prepared.changes.map(change=>({before:change.existing || null,after:change.desired}))
           })
         };
-        const audit = JSON.stringify({kind:normalized.content.kind,publicationRef:ref,contentHash:normalized.contentHash,rowCount:normalized.content.rows.length,...directoryAudit});
+        const audit = JSON.stringify({kind:normalized.content.kind,publicationRef:ref,contentHash:normalized.contentHash,rowCount:normalized.content.rows.length,...directoryAudit,...feed});
         if (Buffer.byteLength(audit)>16777215) throw failure('本批变更记录超出保存容量，请分批导入');
         await db.execute("INSERT INTO mdm_version_log (entity_type,entity_id,operation,operated_by_person_id,metadata_json) VALUES ('publication',?,'publish',?,?)", [created.id, identityParam(actorId),audit]);
         await db.commit();

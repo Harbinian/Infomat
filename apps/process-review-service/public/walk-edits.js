@@ -11,10 +11,16 @@ export const assignmentModes = [
   { value: 'dynamic_from_data', label: '依据业务数据确定' }
 ];
 
+export const controlLaneLabel = '流程控制（无需办理人）';
+
 export const walkEditFields = {
   step: [
     { name: 'behavior_name', label: '步骤名称', required: true, max: 300, singleLine: true },
     { name: 'node_type', label: '节点类型', choices: stepTypes },
+    { name: 'walkthrough_actor_kind', label: '走查办理方式', choices: [
+      { value: 'process_control', label: controlLaneLabel },
+      { value: 'documented_role', label: '按材料记载的办理角色' }
+    ] },
     { name: 'actor_assignment_mode', label: '部门分配方式', choices: assignmentModes },
     { name: 'current_actor_role', label: '办理角色', max: 1000 },
     { name: 'actor_position_rule', label: '部门分配规则' },

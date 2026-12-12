@@ -10,6 +10,7 @@ import { executeCommand, getPublicState, importMaterials, ReviewError } from './
 import { loadReviewContext } from './review-context.mjs';
 import { loadReviewRound, withReviewRound } from './review-round.mjs';
 import { frontendAssets } from './frontend-release.mjs';
+import { openRehearsalArchive, prepareArchive } from './pmo-archive.mjs';
 
 const appDir = fileURLToPath(new URL('.', import.meta.url));
 const loopbackHosts = ['127.0.0.1', 'localhost'];
@@ -60,7 +61,7 @@ async function readJson(request) {
 }
 
 export function createApp({ dataDir, store = new Store({ dataDir }), publicDir = path.join(appDir, 'public'),
-  frontendRoot = process.env.REVIEW_FRONTEND_ROOT,
+  frontendRoot = process.env.REVIEW_FRONTEND_ROOT, archive = null,
   allowedHosts = loopbackHosts, network = 'loopback', reviewContext = loadReviewContext(process.env.REVIEW_CONTEXT_PATH), reviewRound = loadReviewRound(process.env.REVIEW_ROUND_PATH) } = {}) {
   const startupState = store.read();
   const ready = startupState instanceof Promise ? startupState.then(state => withReviewRound(state, reviewRound))
@@ -77,7 +78,7 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
   };
   const sessionResult = async (session, state) => {
     state ??= await store.read();
-    return { users: state.users, currentUser: session ? state.users.find(user => user.id === session.userId) || null : null, csrfToken: session?.csrfToken || '', mode: 'local-isolated', network, frontendVersion: (await frontend.active())?.version ?? null };
+    return { users: state.users, currentUser: session ? state.users.find(user => user.id === session.userId) || null : null, csrfToken: session?.csrfToken || '', mode: 'local-isolated', network, archiveMode:archive?'rehearsal':'disabled', frontendVersion: (await frontend.active())?.version ?? null };
   };
 
   async function staticFile(pathname, response) {
@@ -176,6 +177,21 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
         const state = await importMaterials(store, { files: body.files, expectedRevision: body.expectedRevision, actorId: session.userId });
         json(response, 200, { state: withReviewRound(getPublicState(state, session.userId,{includeIssueLedger:true}),reviewRound) }); return;
       }
+      if (pathname === '/api/approved-archive') {
+        const state=await publicState(session.userId);
+        if (!state.currentUser.roles.includes('pmo')) deny('仅 PMO 可办理成果固化。');
+        if (!archive) deny('当前服务尚未开启成果库写入。','ARCHIVE_DISABLED',403);
+        if (request.method==='GET') {
+          const id=new URL(request.url,origin).searchParams.get('batch');
+          const receipt=await archive.lookup(id);
+          if (!receipt) deny('演练成果库中没有这个固化批次。','ARCHIVE_NOT_FOUND',404);
+          json(response,200,receipt);
+        } else {
+          const batch=await prepareArchive(state,store,session.userId,await readJson(request));
+          json(response,200,await archive.save(batch));
+        }
+        return;
+      }
       if (pathname === '/api/export' && request.method === 'GET') {
         const state = await publicState(session.userId);
         const materials = [];
@@ -205,15 +221,17 @@ export async function startServer({ port = Number(process.env.REVIEW_PORT || 309
     throw new ReviewError('MySQL候选仅供回环隔离验证，请核对存储选择和监听地址', 'INVALID_STORAGE_MODE');
   }
   const store = options.store ?? (storage === 'mysql' ? await createMysqlReviewStore() : undefined);
-  let app, server;
+  let app, server, archive;
   try {
-    app = createApp({ dataDir, ...options, store, allowedHosts, network });
+    archive = await openRehearsalArchive(host,port);
+    app = createApp({ dataDir, ...options, store, allowedHosts, network, archive });
     await app.ready;
     server = http.createServer(app.handler);
     server.requestTimeout = 30000;
     server.headersTimeout = 15000;
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   } catch (error) {
+    await archive?.close();
     if (app) await app.close();
     else await store?.close();
     if (storage === 'mysql' && !(error instanceof ReviewError) && error.code !== 'EADDRINUSE') {
@@ -221,7 +239,7 @@ export async function startServer({ port = Number(process.env.REVIEW_PORT || 309
     }
     throw error;
   }
-  return { server, store: app.store, port: server.address().port, close: async () => { server.closeIdleConnections(); await new Promise(resolve => server.close(resolve)); await app.close(); } };
+  return { server, store: app.store, port: server.address().port, close: async () => { server.closeIdleConnections(); await new Promise(resolve => server.close(resolve)); await app.close(); await archive?.close(); } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

@@ -1,0 +1,35 @@
+name: infomat-data-map-governance
+services:
+  map:
+    image: ${DATA_MAP_IMAGE:?Set the verified production image}
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 100
+    mem_limit: 1536m
+    cpus: 2.0
+    environment:
+      DATA_MAP_NETWORK: lan
+      DATA_MAP_PUBLIC_IPS: ${DATA_MAP_PUBLIC_IPS:?Provide the actual host IPv4 addresses}
+      DATA_MAP_PORT: "${DATA_MAP_PORT:-9997}"
+      DATA_MAP_MATRIX_PORT: "${DATA_MAP_MATRIX_PORT:-9992}"
+      DATA_MAP_DATA_DIR: /data
+    ports:
+      - "${DATA_MAP_BIND:-0.0.0.0}:${DATA_MAP_PORT:-9997}:${DATA_MAP_PORT:-9997}"
+    volumes:
+      - governance:/data
+    healthcheck:
+      test: ["CMD","node","apps/data-map-service/healthcheck.mjs"]
+      interval: 15s
+      timeout: 8s
+      start_period: 45s
+      retries: 4
+    stop_grace_period: 30s
+volumes:
+  governance:
+    name: ${DATA_MAP_VOLUME:-infomat-data-map-governance-data}
+    external: true

@@ -1,218 +1,25 @@
 // Shared request and page contracts for Express and the current Vite frontend.
 (function(root,factory){ const value=factory(); root.MdmProtocol=value; if(typeof module==='object'&&module.exports)module.exports=value; })(typeof globalThis!=='undefined'?globalThis:this,function(){
-  // Two-level navigation: each navigable page declares its parent group; groups
-  // and pages are ordered along the actual governance business flow, so the
-  // retained `navigation` sequence already carries the flattened display order.
-  const navigationGroups=Object.freeze([
-    { "code": "myWork", "title": "我的工作" },
-    { "code": "processGovernance", "title": "流程治理" },
-    { "code": "dataGovernance", "title": "数据治理" },
-    { "code": "outcomes", "title": "成果查阅" },
-    { "code": "management", "title": "管理与辅助" }
+  const navigationGroups = Object.freeze([
+    {code: 'registry', title: '企业主数据管理'},
+    {code: 'distribution', title: '数据生成与发放'},
+    {code: 'administration', title: '账号与权限'}
   ].map(Object.freeze));
-  const pages=Object.freeze([
-  {
-    "href": "/app/workbench",
-    "title": "我的工作台",
-    "serverPath": "/workbench",
-    "navigation": 0,
-    "group": "myWork"
-  },
-  {
-    "href": "/app/todos",
-    "title": "收到的待办",
-    "serverPath": "/todos",
-    "navigation": 1,
-    "group": "myWork"
-  },
-  {
-    "href": "/app/offices",
-    "title": "办公室工作台",
-    "serverPath": "/offices",
-    "navigation": 2,
-    "group": "myWork"
-  },
-  {
-    "href": "/app/identity",
-    "title": "当前身份",
-    "serverPath": "/identity",
-    "navigation": 3,
-    "group": "myWork"
-  },
-  {
-    "href": "/app/process-authoring",
-    "title": "流程编制与草稿",
-    "serverPath": "/process-authoring",
-    "navigation": 4,
-    "group": "processGovernance"
-  },
-  {
-    "href": "/app/process-preview",
-    "title": "流程预览与核对",
-    "serverPath": "/process-preview",
-    "navigation": 5,
-    "group": "processGovernance"
-  },
-  {
-    "href": "/app/process-formal",
-    "title": "流程正式流转",
-    "serverPath": "/process-formal",
-    "navigation": 6,
-    "group": "processGovernance"
-  },
-  {
-    "href": "/app/v7-mappings",
-    "title": "固定来源映射",
-    "serverPath": "/v7-mappings",
-    "navigation": 7,
-    "group": "processGovernance"
-  },
-  {
-    "href": "/app/design-handoffs",
-    "title": "设计交接",
-    "serverPath": "/design-handoffs",
-    "navigation": 8,
-    "group": "processGovernance"
-  },
-  {
-    "href": "/app/analysis",
-    "title": "分析检查台",
-    "serverPath": "/analysis",
-    "navigation": 9,
-    "group": "processGovernance"
-  },
-  {
-    "href": "/app/data-governance",
-    "title": "正式数据治理工作包",
-    "serverPath": "/data-governance",
-    "navigation": 10,
-    "group": "dataGovernance"
-  },
-  {
-    "href": "/app/data-map-handoffs",
-    "title": "数据地图承接工作区",
-    "serverPath": "/data-map-handoffs",
-    "navigation": 11,
-    "group": "dataGovernance"
-  },
-  {
-    "href": "/app/data-map",
-    "title": "数据地图台账",
-    "serverPath": "/data-map",
-    "navigation": 12,
-    "group": "outcomes"
-  },
-  {
-    "href": "/app/publications",
-    "title": "主数据发布",
-    "serverPath": "/publications",
-    "navigation": 13,
-    "group": "outcomes"
-  },
-  {
-    "href": "/app/organization",
-    "title": "组织架构",
-    "serverPath": "/organization",
-    "navigation": 14,
-    "group": "management"
-  },
-  {
-    "href": "/app/roster",
-    "title": "花名册",
-    "serverPath": "/roster",
-    "navigation": 15,
-    "group": "management"
-  },
-  {
-    "href": "/app/roles",
-    "title": "角色与权限查阅",
-    "serverPath": "/roles",
-    "navigation": 16,
-    "group": "management"
-  },
-  {
-    "href": "/app/role-guide",
-    "title": "角色与责任",
-    "serverPath": "/role-guide",
-    "navigation": 17,
-    "group": "management"
-  },
-  {
-    "href": "/app/terms",
-    "title": "业务术语词典",
-    "serverPath": "/terms",
-    "navigation": 18,
-    "group": "management"
-  },
-  {
-    "href": "/app/conflicts",
-    "title": "冲突管理",
-    "serverPath": "/conflicts",
-    "navigation": 19,
-    "group": "management"
-  },
-  {
-    "href": "/app/quality",
-    "title": "数据质量",
-    "serverPath": "/quality",
-    "navigation": 20,
-    "group": "management"
-  },
-  {
-    "href": "/app/accounts",
-    "title": "账号与授权办理",
-    "serverPath": "/accounts",
-    "navigation": 21,
-    "group": "management"
-  },
-  {
-    "href": "/app/access-audit",
-    "title": "访问审计",
-    "serverPath": "/access-audit",
-    "navigation": 22,
-    "group": "management"
-  },
-  {
-    "href": "/app/dashboard",
-    "title": "统计看板",
-    "serverPath": "/dashboard",
-    "navigation": 23,
-    "group": "management"
-  },
-  {
-    "href": "/app/template-import",
-    "title": "模板导入",
-    "serverPath": "/template-import",
-    "navigation": 24,
-    "group": "management"
-  },
-  {
-    "href": "/app/objects",
-    "title": "对象与字段",
-    "serverPath": "/objects",
-    "navigation": 25,
-    "group": "management"
-  },
-  {
-    "href": "/app/fact-checks",
-    "title": "事实核对",
-    "serverPath": "/fact-checks",
-    "navigation": 26,
-    "group": "management"
-  },
-  {
-    "href": "/app/password",
-    "title": "修改本人密码",
-    "serverPath": "/password",
-    "navigation": null
-  },
-  {
-    "href": "/app/",
-    "title": "我的工作台",
-    "serverPath": "/",
-    "navigation": null
-  }
-].map(Object.freeze));
+  const pages = Object.freeze([
+    ['/', '工作台', null],
+    ['/workbench', '工作台', null],
+    ['/catalog', '主数据目录', 'registry'],
+    ['/standards', '标准版本', 'registry'],
+    ['/quality', '质量台账', 'registry'],
+    ['/inventory', '存货维护', 'distribution'],
+    ['/editions', '版本领取', 'distribution'],
+    ['/accounts', '账号与领取授权', 'administration'],
+    ['/directory-access', '组织与员工目录授权', 'administration'],
+    ['/permissions', '职责与权限', 'administration'],
+    ['/password', '修改本人密码', null]
+  ].map(([serverPath, title, group], index) => Object.freeze({
+    href: '/app' + serverPath, serverPath, title, group, navigation: group ? index : null
+  })));
   function aborted() { return new DOMException('Request replaced', 'AbortError'); }
   function waitFor(promise, signal) {
     if (!signal) return promise;
@@ -417,26 +224,7 @@
   function isApiWrite(url,method){return typeof url==='string'&&url.startsWith('/api/')&&url!=='/api/org/login'&&!['GET','HEAD','OPTIONS'].includes(String(method||'GET').toUpperCase());}
 function targetHref(target) {
   if (typeof target !== 'string' || /[\\\s]/.test(target)) return null;
-  const aliases = { roleWorkbench:'workbench', todos:'todos', officeWorkbench:'offices',
-    dataMap:'data-map', quality:'quality', publications:'publications', orgUnits:'organization',
-    persons:'roster', rbac:'accounts', roleGuide:'role-guide', dashboard:'dashboard',
-    terms:'terms', conflicts:'conflicts', templateImport:'template-import',
-    objectManagement:'objects', factChecks:'fact-checks', v7Mappings:'v7-mappings',
-    designHandoffs:'design-handoffs', analysis:'analysis', processFormal:'process-formal' };
-  if (!target.startsWith('/app/')) {
-    // Historical stored API targets remain readable, but always resolve to current pages.
-    const match = target.match(/^(?:#\/)?([A-Za-z][A-Za-z0-9]*)(?:\?([^#]*))?$/);
-    if (!match) return null;
-    const query = new URLSearchParams(match[2] || '');
-    let route = aliases[match[1]];
-    if (match[1] === 'processGovernance') {
-      const workspace = query.get('workspace'); query.delete('workspace');
-      route = workspace === 'dataGovernance' ? 'data-governance' : workspace === 'v7Preview' ? 'process-preview' : null;
-      if (query.has('v7Case')) { query.set('case', query.get('v7Case')); query.delete('v7Case'); }
-    }
-    if (!route) return null;
-    target = '/app/' + route + (query.size ? '?' + query.toString() : '');
-  }
+  if (!target.startsWith('/app/')) return null;
   try {
     const url = new URL(target, 'http://mdm.invalid');
     if (url.origin !== 'http://mdm.invalid' || !pages.some(page => page.href === url.pathname)) return null;

@@ -7,14 +7,20 @@ const text=(value,name,max=2000,required=false)=>{
   if(typeof value!=='string'||value.length>max||required&&!value.trim())throw new ReviewError(400,name+'未填写或格式无效。');
   return value.trim();
 };
+const directKinds = new Set(['json_form_reference','derived_template_correspondence','view_projection']);
 const recordFields=['reviewer','evidence','reason','method','joinKey','timing','changeRule'];
 
 /** Relation confirmation is independent from field completion and stays bound to exact evidence and endpoints. */
 export class LineageReview {
-  constructor(graph,store){this.graph=graph;this.store=store;store.registerCatalog({digest:relationRegistryDigest,catalog:registry});}
+  constructor(graph,store,{directEvidence=false}={}){this.directEvidence=directEvidence;this.graph=graph;this.store=store;store.registerCatalog({digest:relationRegistryDigest,catalog:registry});}
   records(){return this.store.current(relationRegistryDigest);}
   edges(includeExcluded=false){
-    const edges=new Map([...this.graph.edges].map(([id,edge])=>[id,{...edge,status:'candidate',version:0}]));
+    const edges=new Map();
+    for (const [id, edge] of this.graph.edges) {
+      const direct = this.directEvidence && directKinds.has(edge.kind);
+      edges.set(id,{...edge,status:direct?'confirmed':'candidate',version:0,
+        ...(this.directEvidence ? {confirmationBasis:direct?'direct_evidence':'unresolved'} : {})});
+    }
     for(const record of this.records()){
       let edge=edges.get(record.itemId);
       if(!edge&&record.edgeDefinition?.kind==='manual_candidate'){
@@ -25,6 +31,7 @@ export class LineageReview {
       }
       if(!edge||edge.fingerprint!==record.edgeFingerprint)continue;
       edges.set(record.itemId,{...edge,status:record.status,version:record.version,
+        ...(this.directEvidence ? {confirmationBasis:'review_record'} : {}),
         nature:record.nature==='unspecified'?edge.nature:record.nature,direction:record.direction==='unspecified'?edge.direction:record.direction,
         review:record});
     }
@@ -33,6 +40,7 @@ export class LineageReview {
     return edges;
   }
   summary(){const edges=[...this.edges().values()];return {basisDigest:this.graph.digest,relations:edges.length,historicalRelations:this.edges(true).size-edges.length,confirmed:edges.filter(e=>e.status==='confirmed').length,
+     ...(this.directEvidence ? {directEvidence:edges.filter(e=>e.confirmationBasis==='direct_evidence').length,reviewedConfirmed:edges.filter(e=>e.confirmationBasis==='review_record' && e.status==='confirmed').length} : {}),
     candidate:edges.filter(e=>e.status==='candidate').length,manual:edges.filter(e=>e.kind==='manual_candidate').length,
     fieldsWithRelations:new Set(edges.flatMap(e=>[e.source,e.target])).size,gaps:[...this.graph.gaps.values()].reduce((n,a)=>n+a.length,0),
     mappingCoverage:this.graph.mappingCoverage,

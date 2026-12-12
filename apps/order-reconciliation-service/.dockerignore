@@ -22,3 +22,4 @@ tests
 !scripts/processing-checks.py
 !scripts/supply-trace.py
 !scripts/run-supply-trace.mjs
+!scripts/batch-maintenance.mjs

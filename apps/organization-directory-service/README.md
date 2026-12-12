@@ -1,10 +1,14 @@
 # 组织与员工目录
 
-组织与员工目录是组织架构和人员资料的唯一维护入口。可从 Infomat 工作门户的「业务流程与数据治理」进入，也可使用 `http://<宿主机局域网 IPv4>:3130/`。门户链接沿用当前网卡地址。MDM 继续办理开户、启停和角色授权。经核对的目录变更保存即生效，在同一事务写入变更原因、操作人、时间及前后内容。
+组织与员工目录是组织架构和人员资料的唯一维护入口。可从 Infomat 工作门户的「业务流程与数据治理」进入，也可使用 `http://<宿主机局域网 IPv4>:3130/`。门户链接沿用当前网卡地址。员工账号由 MDM 办理。经核对的目录变更保存即生效，在同一事务写入变更原因、操作人、时间及前后内容。
 
 ## 页面与权限
 
-使用六位 MDM 工号和密码登录。首次改密在 MDM 办理。服务通过回环访问配对 MDM 验证账号，浏览器使用独立会话。每次请求重新核对 MDM 会话，维护及审计读取在目录事务内检查当前权限。
+使用六位 MDM 工号和密码登录。账号首次激活或密码重置后，员工先在 MDM 完成改密。3130 通过回环访问配对的 MDM 验证账号，浏览器使用独立会话。每次读取受保护数据时，3130 重新核对 MDM 会话。目录维护和审计读取还在目录事务内检查当前权限。MDM 停用账号后，原会话的下一次业务请求即被拒绝，重新启用后须重新登录。
+
+在重构版 3000 中，行政人事部指定账号从「组织与员工目录授权」选定员工，授予目录只读、目录维护或撤销权限。3130 在后续请求核对最新决定，目录写入还在事务内复核，已撤销的账号不能凭原有角色恢复访问。数字工程室主管另行办理 3000 的主数据领取权。详见[共用 MDM 账号的应用](../mdm-platform/README.md#共用-mdm-账号的应用)。
+
+2026-12-09 切换时保留了下列原有资格。行政人事部首次调整某个账号前，3130 继续按原名单和有效角色核验该账号。
 
 - 列入本机维护名单的人员具有当前有效的 `directory:maintain` 权限时，可维护部门、办公室、人员及成员关系，读取员工联系方式，办理批量导入并查看目录变更记录。
 - 列入本机只读名单的人员持有当前有效的 MDM 工作组组长或治理经办人角色时，可查询组织架构、办公室成员和员工基础信息。联系方式、目录修改、批量导入和变更审计仅向具备维护资格的账号开放。
@@ -17,13 +21,19 @@
 
 登录后从导航进入「研发工时统计」。页面通过本服务读取部门、办公室及匹配所需的员工归属，沿用目录读取权限。考勤文件和工时仅在浏览器处理，可按部门或办公室筛选后下载。导入格式、计时规则和匹配依据见[研发工时统计说明](../research-attendance-tool/README.md)。
 
+该入口已于 2026-11-24 在 3130 启用。发布仅切换组织人员容器，原容器 `infomat-organization-directory-3130-before-attendance-20261124` 停止保留，可使用当前数据库恢复原入口。[正式发布复核](../../artifacts/research-attendance-3130-release-20261124/live-verification.json)
+
 ## 人员调岗记录
 
 在「员工」详情选择「登记调岗」。目录维护人员可修改调入部门、调岗后职务或两者，填写调岗原因并核对后保存。保存即生效，沿用目录的部门职责和授权校验。
 
 同一员工的「调岗记录」按办理时间从新到旧显示调岗前后的部门和职务、原因及操作人。记录按人员标识关联，保存当时的部门名称和编码。人员资料和调岗记录随同一条变更审计保存。普通维护及批量导入的变动可在「变更记录」查阅。调岗登记和记录查询均使用目录维护权限。
 
+调岗功能已于 2026-11-20 在正式入口启用。上线前完成两个正式库的独立恢复及调岗回退演练。回退使用原组织人员容器 `infomat-organization-directory-3130-before-transfer-20261120` 和当前数据库，可保留调岗资料及审计。[正式发布复核](../../artifacts/organization-directory-transfer-release-20261120/live-verification.json) · [独立恢复回执](../../artifacts/organization-directory-transfer-release-20261120/restore-receipt.json) · [回退演练](../../artifacts/organization-directory-transfer-release-20261120/rollback-rehearsal.json)。
+
 「批量办理调岗」和「历史调岗补录」各有独立入口和 Excel 模板，均接收 Excel 和 UTF-8 CSV。批量办理核对保存后更新当前部门或职务。历史补录保存原生效日期、原调岗内容和本次登记信息。单条、批量及补录的记录可按员工或全量导出 Excel。[调岗导入与导出数据契约](TRANSFER_DATA.md)
+
+调岗导入与导出已于 2026-11-20 发布。回退使用发布前的组织人员容器 `infomat-organization-directory-3130-before-transfer-batch-20261120` 和当前数据库。恢复副本已验证两种导入、导出再导入查重和旧版回读审计。[正式发布复核](../../artifacts/organization-directory-transfer-batch-release-20261120/live-verification.json) · [独立恢复回执](../../artifacts/organization-directory-transfer-batch-release-20261120/restore-receipt.json) · [回退演练](../../artifacts/organization-directory-transfer-batch-release-20261120/rollback-rehearsal.json)
 
 ## Excel 和 CSV 批量导入
 
@@ -39,15 +49,21 @@
 
 目录写入与 MDM 账号、授权变更先锁定同一个事务控制行，再读取当前人员和资格。调部时复核部门授权及责任关系。离职时复核有效账号和责任关系。开户、启用账号和新增角色时复核当前在职状态及适用的部门范围。新账号与已存在账号的状态转换沿用原业务条件。候选的事务锁串行处理资格变更。合成压测中，300 行保存竞争下开户和授权均成功，5,000 行保存竞争下两类 MDM 请求均触发操作时限。运行规模、锁等待与大批次回滚证据见[本地压测报告](../../artifacts/organization-directory-batch-load-20261118/README.md)。
 
-正式容器通过 `DIRECTORY_MAINTAINER_EMPLOYEE_NOS` 和 `DIRECTORY_READER_EMPLOYEE_NOS` 指定维护和只读工号，均使用逗号分隔。两份名单中的工号须唯一。只读入口复用 MDM 的 `mdm_lead` 和 `mdm_steward` 角色校验，授权范围限本服务。
+正式切换使用控制行核对配对部署编号和 MySQL 实例 UUID。切换前停写 MDM，完成该实例的备份和独立恢复，再建立目录库和兼容视图。切换及恢复凭证见[部署回执](../../artifacts/organization-directory-cutover-20261118-2c28b889-4044-4f05-a17c-8a729aa569b6/cutover-receipt.json)和[备份恢复回执](../../artifacts/organization-directory-cutover-20261118-2c28b889-4044-4f05-a17c-8a729aa569b6/restore-receipt.json)。
+
+正式容器通过 `DIRECTORY_MAINTAINER_EMPLOYEE_NOS` 和 `DIRECTORY_READER_EMPLOYEE_NOS` 指定维护和只读工号，均使用逗号分隔。两份名单中的工号须唯一。只读入口复用 MDM 的 `mdm_lead` 和 `mdm_steward` 角色校验，授权范围限本服务。当前配置及验证见[只读权限部署回执](../../artifacts/organization-directory-readers-20261118/verification.json)。
+
+人员资料扩展已于 2026-11-20 在正式入口启用。发布时备份 MDM 库和目录库，在独立 MySQL 实例恢复并比对表数据、视图和跨库引用。目录 `person` 表新增六个可空列，目录服务账号获得六列的新增和更新权限。原有人员字段、标识和 MDM 兼容视图在切换前后核对一致。[备份回执](../../artifacts/organization-directory-personnel-release-20261120/backup.json)、[恢复回执](../../artifacts/organization-directory-personnel-release-20261120/restore-receipt.json)、[正式发布复核](../../artifacts/organization-directory-personnel-release-20261120/live-verification.json)。
+
+该版本可通过组织人员容器回退。原容器 `infomat-organization-directory-3130-before-personnel-20261120` 保持停止。在需要回退时，停止新组织人员容器，恢复原容器名和原重启策略，使用当前目录数据库启动原容器，复核门户入口及目录读取。数据库保留新增列、变更记录及上线后增量。独立恢复环境已验证新版保存和审计，以及原容器版本重新启动后保留新增资料和审计。[回退演练回执](../../artifacts/organization-directory-personnel-release-20261120/rollback-rehearsal.json)。
 
 ## 系统间只读接口
 
-3130 提供 `GET /api/integration/v1/directory`，通过目录服务当前使用的 MySQL 连接读取部门、办公室、人员及成员关系，响应字段见[目录接口契约](../mdm-platform/DIRECTORY_API.md#系统间只读接口-v1)。系统凭证的授权范围为该读取路径。
+3130 提供 `GET /api/integration/v1/directory`，读取部门、办公室、人员及成员关系。供 3000 使用的 `GET /api/integration/v1/directory/employees` 另需在该系统客户端配置中设置 `employee_changes: true`。首次请求返回四项员工信息及同步位置，后续请求携带位置，按保存顺序返回受影响员工。单条维护及批量导入在同一保存事务内记录发放字段的变化。见[目录接口契约](../mdm-platform/DIRECTORY_API.md#系统间只读接口-v1)。
 
 接口默认关闭。部署人员应在 3130 目录进程设置 `DIRECTORY_INTEGRATION_ENABLED=1` 和 `DIRECTORY_API_CLIENTS_JSON`，每个接入系统使用单独的凭证摘要。明文凭证经受保护的渠道交给接入方。会议室系统同机部署时通过 `http://127.0.0.1:3130` 访问，跨机部署使用受保护的 HTTPS 地址。退出接入时停用该接入方凭证。关闭整个接口时撤下启用开关。
 
-本地实现可通过 `node .local-tests/organization-directory-service-isolated.cjs` 复验系统凭证、只读边界和返回字段。正式服务启用及实际接入验收待执行。
+正式 3130 为会议室系统保留原有目录只读凭证。3000 通过单独的员工读取凭证取得四项名录字段和生效变更，凭证有效至北京时间 2027-12-09 16:00。续期时核对对应客户端的到期时间及 3000 挂载的凭据。两个服务须成组回退。[本次切换与恢复方式](../mdm-platform/DOCKER.md#正式环境的-3000-和-3130) · [会议室系统首次接入记录](../../artifacts/directory-meeting-release-20261130/source-deployment.json)
 
 ## 本地运行
 

@@ -11,7 +11,7 @@
 | 主数据管理平台（3000）、组织与员工目录（3130） | 3000 办理主数据盘点、目录认定、标准、质量记录、使用登记和按类别发放。行政人事在 3130 维护员工，3000 按授权发放生效名录。制度明确前，主数据治理仅设台账。[平台说明](apps/mdm-platform/README.md) · [目录说明](apps/organization-directory-service/README.md) |
 | 单流程编制（3001）、流程联合评审（3090） | 3001 在当前页面编制单个流程，用户主动下载文件。3090 提供独立的流程联合评审入口，办理及演练条件见[评审服务说明](apps/process-review-service/README.md)。3000 已退出原流程评审和发布链。[编制工具说明](apps/structured-output-service/README.md) |
 | PMO 项目看板（5173）、部门职能参考（9999） | 看板展示计划、任务和交付安排。部门职能入口提供职能参考。计划范围、历史任务和开发状态分别核对。[PMO 说明](pmo/README.md) |
-| 数据地图（9997）、字段元数据评审（9992）、字段有值分析 | 地图和评审分别维护，字段有值分析使用门户同源的 `/reference-data/` 静态快照。[评审](apps/data-lineage-review-service/README.md) · [门户](apps/infomat-portal/README.md) |
+| 数据地图（9997）、字段元数据评审（9992）、字段有值分析 | 地图和评审分别维护，字段有值分析使用门户同源的 `/reference-data/` 静态快照。[地图](apps/data-map-service/README.md) · [评审](apps/data-lineage-review-service/README.md) · [门户](apps/infomat-portal/README.md) |
 | 订单数据核对、齐套性检查（9998）、出入库订单归属查询（3088） | 9998 提供核对页面和齐套性检查。3088 的 U8 查询服务单独维护，其源码仅保存在本机。[9998 说明](apps/order-reconciliation-service/README.md) |
 | Infomat 代码地图（18080） | 从门户进入静态代码地图，按快照日期解读。 |
 

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MES 业务流 · Infomat</title>
+  <link rel="stylesheet" href="/mes-process.css">
+  <script type="module" src="/mes-process.js"></script>
+</head>
+<body data-map-view="mes-process">
+  <main id="mes-page">
+    <header class="mes-heading">
+      <div>
+        <h1>生产任务到完工交接</h1>
+        <p id="mes-version">正在读取候选模型</p>
+      </div>
+      <button type="button" id="mes-handoff" class="mes-handoff" disabled>交接待核验 · 查看证据</button>
+    </header>
+    <p id="mes-message" role="status" hidden></p>
+    <div id="mes-grid">
+      <section class="mes-board" aria-label="三维制造执行流程">
+        <div class="mes-toolbar" aria-label="图面操作">
+          <label><input type="checkbox" id="mes-branches" disabled> 展开关键分支</label>
+          <div class="mes-camera">
+            <button type="button" id="mes-zoom-out" aria-label="缩小" disabled>−</button>
+            <button type="button" id="mes-zoom-in" aria-label="放大" disabled>＋</button>
+            <button type="button" id="mes-focus" disabled>聚焦</button>
+            <button type="button" id="mes-reset" disabled>复位视角</button>
+          </div>
+        </div>
+        <div class="mes-world" id="mes-world" tabindex="0" aria-label="三维流程图，拖动旋转，滚轮缩放">
+          <div id="mes-renderer"></div>
+          <div id="mes-labels"></div>
+          <p id="mes-webgl" role="status" hidden>三维场景未开启，可通过行为列表查看流程和数据。</p>
+        </div>
+        <div class="mes-legend" aria-label="图例">
+          <span><i class="mes-line"></i> 流程方向</span>
+          <span><i class="mes-line pending"></i> 待核对的关系</span>
+          <span><i class="mes-object-key"></i> 下层数据对象</span>
+          <small>拖动旋转 · Shift 拖动平移 · 滚轮缩放</small>
+        </div>
+        <details id="mes-index">
+          <summary>行为列表</summary>
+          <div id="mes-step-list"></div>
+        </details>
+      </section>
+      <aside id="mes-detail" aria-label="业务行为与数据详情" aria-live="polite">
+        <h2>选择一个业务行为</h2>
+        <p>在图中点选行为，查看它使用的数据、适用条件和证据。</p>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

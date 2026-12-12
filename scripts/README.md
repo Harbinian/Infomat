@@ -142,3 +142,27 @@ npm run build:work-role-data -- --legacy-display `
 - 修改 `parse-sankey-data.mjs` 后，至少运行 `node scripts/check-dashboard-data.mjs` 及本机 `scripts/test-parse-sankey-structure-block.mjs` 的纯解析合同。
 - 调整导入脚本时，按实际消费方验证。3000 检查企业主数据、账号授权或分类发放接口；3001 检查受影响的文件格式；旧快照导入仅运行该格式的兼容专项。
 - 不在本目录新增一次性输出、截图、数据库、日志或缓存；这些应放入本地临时目录或按边界文件先写迁移提案。
+## 跨流程离线校验
+
+从仓库根目录运行。输入为[全局字典](process-governance/chain/master_registry.json)、[采购链绑定](process-governance/chain/chain_manifest.json)及绑定文件相对路径下的两份原生流程快照。使用 Node.js 及 3001 已安装的 Ajv 依赖。[CLI](process-governance/validate-chain.mjs) 直接调用共享校验函数，按各文件原生 V8/V9 校验，无需启动服务。所有输入只读，数据库和网络不参与。
+
+```powershell
+node scripts/process-governance/validate-chain.mjs --registry scripts/process-governance/chain/master_registry.json --manifest scripts/process-governance/chain/chain_manifest.json --out artifacts/process-chain-validation/20261207-purchase/chain_conflict_report.json
+```
+
+省略 `--out` 时向标准输出写完整 JSON。指定输出时，CLI 仅新建报告或原子替换同链报告。退出码 `0` 表示本次所有检查项通过，`1` 表示存在冲突，`2` 表示输入、原生校验或输出失败，`3` 表示无已证实冲突但有证据缺口。输入失败信息写入标准错误，调用方应先读取本次退出码，再消费报告。可用 `python .local-tests/test-process-chain.py` 在临时目录运行本机合成回归。
+
+**文件合同。** `registry` 定义对象、字段语义类型及兼容的本地类型名、角色别名、系统、状态机和职责分离政策。企业组织与人员仍以 MDM 目录为准。试点文件中的别名、类型及对象映射均为候选。已有经确认的治理记录可在 `basis.source` 或具体规则的 `source` 引用。外部业务政策的确认由有权主体提供。校验器只消费声明，不验证签批人身份。
+
+`manifest` 固定 registry 的 ID、修订和文件 SHA-256，并固定每份流程的路径、原生版本、`process_ref` 与文件 SHA-256。修订输入后需重新核对绑定及摘要。对象、字段和节点按稳定标识绑定，同名文本只作提示。`bindings.*.complete` 表示对本次全局字段集合是否已完整盘点该局部对象。`role_catalog_complete` 表示岗位别名表是否封闭。候选字典或候选 manifest 下，依赖业务解释的结果进入 `insufficient`，同时保留可算出的 `candidate_result`。原始标识失效、原生枚举非法、重复绑定等输入错误直接拒绝本次校验。
+
+| 规则 | 判定依据 |
+|---|---|
+| IF-01、IF-02 | 按交接对逐字段检查两端映射、全局类型与局部类型。`same_object` 对应同一全局对象和字段，`reference` 可表达采购订单号进入验收单订单引用。映射未盘全时，缺项列为待补。 |
+| IF-03、IF-04 | `fields[].required` 声明该交接必需的字段。结合上游 `create/update`、具体更新字段、下游办理和存在条件核对。`guaranteed_fields:null` 表示未知，数组表示该交接完整的保证交付字段集。V8 缺少存在条件，字段保证需显式提供。V9 条件操作需有适用的交接 `condition` 才纳入覆盖。两端明确绑定不同系统时，核对 `transfer_method`。 |
+| ST-01、ST-02 | `objects.*.state_field` 指定状态字段。`transitions[]` 绑定对象、节点、起止状态及依据，核对实际字段更新或显式映射的 `lifecycle_event_ref`，并检查 `state_machines[object].allowed`。生命周期保管状态或流程图连线本身均不足以确定单据状态。 |
+| ST-03、ST-04 | 仅对 `complete_state_graphs` 中已声明完整且有证据的状态图检查从起点可达和能抵达终态。并发检查使用 `parallel_writes[]` 中有来源的并发场景。两端分别引用转换 ID 或 `{binding,node,state}`，结合 `same_instance` 和两端实际更新字段判断重叠。相同岗位、相似流程或两个静态更新节点本身不足以证明并发。 |
+| RL-01、RL-04 | 按原始角色文本精确匹配岗位别名，输出未知项和多义别名。已确认的封闭目录可判定命名冲突。 |
+| RL-02、RL-03 | 用 `sod_rules` 的互斥操作和 `sod_checks` 的两个作用端点核对角色级互斥，绑定须命中实际数据操作。人员级互斥需要同一办件的办理人，当前离线文件仅报证据不足。固定和动态执行主体分别检查，后者需按办件解析。 |
+
+**报告证据。** `inputs` 给出原生版本、稳定标识、摘要与单流程校验结果。`handoffs` 展示节点系统声明、原生操作、字段取值来源及跨流程来源文字，V8 缺少的属性显示为 `null`。`findings[].evidence` 以 `manifest#`、`registry#` 或 `process_ref#` 加 JSON Pointer 定位。规则覆盖范围是 manifest 已声明的交接、并发场景与政策，报告不是实际交易审计。试点输入位于本地 `artifacts/`，独立检出需提供同摘要快照。

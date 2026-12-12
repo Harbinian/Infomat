@@ -23,7 +23,7 @@ function argumentsFor(args,env){
     ||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(values['--deployment-id']||''))throw Error('GOVERNANCE_MIGRATION_TARGET_REQUIRED');
   const options={database:env.MYSQL_DATABASE,serverUuid:values['--server-uuid'],deploymentId:values['--deployment-id'],mode:modes[0]};
   if(values['--component']!==undefined){
-    if(!['quality-audit','organization-directory'].includes(values['--component']))throw Error('GOVERNANCE_MIGRATION_COMPONENT_INVALID');
+    if(!['quality-audit','organization-directory','enterprise-master-data'].includes(values['--component']))throw Error('GOVERNANCE_MIGRATION_COMPONENT_INVALID');
     options.component=values['--component'];
   }
   const directoryDatabase=values['--directory-database'];
@@ -48,15 +48,20 @@ function argumentsFor(args,env){
   }else if([...Object.keys(values)].some(key=>!['--inspect','--component','--target','--server-uuid','--deployment-id','--maintainer-employee-nos','--directory-database'].includes(key)))throw Error('GOVERNANCE_MIGRATION_ARGUMENT_INVALID');
   return options;
 }
-async function main(args=process.argv.slice(2),env=process.env){
-  const options=argumentsFor(args,env),pool=lazyMysqlPool({...env,MYSQL_CONNECTION_LIMIT:'2'},2,5000,{operationTimeoutMs:120000});
-  try{
+async function runDeployment(pool,options){
     let result;
-    if(options.mode==='inspect') result=await migration.inspectGovernanceDeployment(pool,options);
+    if(options.component==='enterprise-master-data') result=await require('../server/enterpriseDeployment').prepare(pool,options);
+    else if(options.mode==='inspect') result=await migration.inspectGovernanceDeployment(pool,options);
     else if(options.component==='organization-directory'){
       const directory=require('../../organization-directory-service/formal-layout.cjs');
       result=await (options.mode==='apply'?directory.prepareFormalDirectoryLayout:directory.revertFormalDirectoryLayout)(pool,options);
     }else result=await migration.applyGovernanceDeployment(pool,options);
+    return result;
+}
+async function main(args=process.argv.slice(2),env=process.env){
+  const options=argumentsFor(args,env),pool=lazyMysqlPool({...env,MYSQL_CONNECTION_LIMIT:'2'},2,5000,{operationTimeoutMs:120000});
+  try{
+    const result=await runDeployment(pool,options);
     console.log(JSON.stringify(result));
     if(result.applicable===false)process.exitCode=1;
     return result;
@@ -67,4 +72,4 @@ if(require.main===module)main().catch(error=>{
   console.error(/^GOVERNANCE_MIGRATION_|^QUALITY_AUDIT_|^TERM_MIGRATION_|^HANDOFF_|^MIGRATION_SOURCE_|^PROCESS_DATA_GOVERNANCE_/.test(error.code||error.message)?error.code||error.message:'GOVERNANCE_MIGRATION_FAILED');
   process.exitCode=1;
 });
-module.exports={argumentsFor,main};
+module.exports={argumentsFor,runDeployment,main};

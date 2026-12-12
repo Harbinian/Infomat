@@ -120,7 +120,7 @@
             <h2 id="json-input-title"><label for="json-input">粘贴 JSON</label></h2>
             <div class="head-actions"><button id="json-example" type="button">填入示例</button><button id="json-clear" type="button" disabled>清空</button></div>
           </div>
-          <textarea id="json-input" spellcheck="false" placeholder='[{"工号":"DEMO-001"},{"工号":"DEMO-002"}]' aria-describedby="json-input-help"></textarea>
+          <textarea id="json-input" spellcheck="false" placeholder='[{"工号":"000123"},{"工号":"000456"}]' aria-describedby="json-input-help"></textarea>
           <div class="panel-foot" id="json-input-help">支持每行只有一个字段的对象数组，也支持直接由值组成的数组。</div>
         </section>
         <section class="panel" aria-labelledby="json-output-title">
@@ -128,7 +128,7 @@
             <h2 id="json-output-title"><label for="json-output">Excel 单列</label></h2>
             <div class="head-actions"><button id="json-copy" type="button" class="primary" disabled>复制 Excel 列</button></div>
           </div>
-          <textarea id="json-output" readonly spellcheck="false" placeholder="DEMO-001&#10;DEMO-002" aria-describedby="json-output-help"></textarea>
+          <textarea id="json-output" readonly spellcheck="false" placeholder="000123&#10;000456" aria-describedby="json-output-help"></textarea>
           <div class="panel-foot" id="json-output-help">编号、长数字和日期文本建议先将 Excel 目标列设置为“文本”格式，再粘贴。</div>
         </section>
       </div>
@@ -399,7 +399,7 @@
     jsonInput.addEventListener('compositionstart', () => { jsonComposing = true; renderJson(); });
     jsonInput.addEventListener('compositionend', () => { jsonComposing = false; renderJson(); });
     jsonExample.addEventListener('click', () => {
-      jsonInput.value = '[\n  {"工号":"DEMO-001"},\n  {"工号":"DEMO-002"},\n  {"工号":null},\n  {"工号":"DEMO-002"}\n]';
+      jsonInput.value = '[\n  {"工号":"000123"},\n  {"工号":"000456"},\n  {"工号":null},\n  {"工号":"000456"}\n]';
       renderJson();
       jsonInput.focus();
     });

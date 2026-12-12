@@ -756,10 +756,10 @@ function currentUserPayloadFromSqlite(req) {
   };
 }
 
-async function currentUserPayload(req) {
+async function currentUserPayload(req, options) {
   if (!useMysqlIdentityReadModel()) return currentUserPayloadFromSqlite(req);
   const repo = await identityRepository();
-  const payload = await repo.getCurrentUserPayload(req.session);
+  const payload = await repo.getCurrentUserPayload(req.session, options);
   if (!payload) {
     const error = new Error('用户不存在');
     error.statusCode = 401;
@@ -775,7 +775,7 @@ router.get('/session', (req, res, next) => {
   return requireAuth(req, res, next);
 }, (req, res) => {
   return runAsyncAction(res, async () => {
-    return res.json({ authenticated: true, user: await currentUserPayload(req) });
+    return res.json({ authenticated: true, user: await currentUserPayload(req,{includeDirectoryAccess:true}) });
   }, useMysqlIdentityReadModel() ? '身份 MySQL 读取模型不可用' : null);
 });
 

@@ -1140,7 +1140,7 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
       });
     },
 
-    async getCurrentUserPayload(session = {}) {
+    async getCurrentUserPayload(session = {}, {includeDirectoryAccess = false} = {}) {
       if (session.identityKind === 'system_admin') return systemAdmin.currentPayload(pool, session);
       const personId = sessionPersonId(session);
       if (!personId) return null;
@@ -1152,10 +1152,17 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
       const { permSet } = await getUserEffectivePermissions(user.personId);
       const permissions = Array.from(permSet);
       const { positions, positionInfo } = await readPersonPositionInfo(user.personId);
+      let directoryAccess;
+      if (includeDirectoryAccess) {
+        const [[decision]] = await pool.execute(`SELECT access_level FROM enterprise_directory_decisions
+          WHERE target_account_id=? ORDER BY decision_id DESC LIMIT 1`,[user.accountId]);
+        directoryAccess = decision?.access_level ?? null;
+      }
 
       return {
         id: user.personId,
         personId: user.personId,
+        ...(includeDirectoryAccess ? {directoryAccess} : {}),
         accountId: user.accountId || session.accountId || null,
         employeeNo: user.employeeNo,
         personName: user.personName || session.userName || '',

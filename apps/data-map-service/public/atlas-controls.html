@@ -1,0 +1,29 @@
+<div class="atlas-command" aria-label="查询与治理">
+  <button type="button" id="atlas-search-open">查询地图</button>
+  <span id="atlas-current" aria-live="polite"></span>
+  <button type="button" id="atlas-neighbours" disabled>查直接关系</button>
+  <a id="atlas-more" hidden></a>
+  <button type="button" id="atlas-review-open" disabled>治理记录</button>
+</div>
+<dialog id="atlas-search-dialog" class="atlas-dialog" aria-labelledby="atlas-search-title">
+  <header><h2 id="atlas-search-title">查询地图</h2><button type="button" class="atlas-close" aria-label="关闭查询">关闭</button></header>
+  <div class="atlas-search-inputs"><label>关键词<input type="search" id="atlas-query" placeholder="对象、字段、连线编号、单据号或生命周期环节" autocomplete="off"></label>
+  <label>范围<select id="atlas-kind"><option value="">全部</option><option>对象</option><option>字段条目</option><option>对象关系</option><option>生命周期环节</option><option>生命周期关系</option></select></label></div>
+  <p id="atlas-count" role="status"></p><div id="atlas-results"></div>
+  <footer><button type="button" id="atlas-prev">上一页</button><button type="button" id="atlas-next">下一页</button></footer>
+</dialog>
+<dialog id="atlas-near-dialog" class="atlas-dialog" aria-labelledby="atlas-near-title">
+  <header><h2 id="atlas-near-title">直接关系</h2><button type="button" class="atlas-close" aria-label="关闭关系查询">关闭</button></header>
+  <label>方向<select id="atlas-direction"><option value="both">上游和下游</option><option value="upstream">上游</option><option value="downstream">下游</option></select></label>
+  <p id="atlas-near-hint" role="status"></p><div id="atlas-near-results"></div>
+</dialog>
+<dialog id="atlas-review-dialog" class="atlas-dialog" aria-labelledby="atlas-review-title">
+  <header><div><span id="atlas-review-context"></span><h2 id="atlas-review-title">治理记录</h2></div><button type="button" class="atlas-close" aria-label="关闭治理记录">关闭</button></header>
+  <form id="atlas-review-form"><div class="atlas-form-row">
+    <label>治理动作<select id="atlas-action"><option value="question">登记待核问题</option><option value="evidence">补充依据</option><option value="decision">记录核对结论</option></select></label>
+    <label>记录人<input id="atlas-reviewer" required maxlength="100" autocomplete="off"></label>
+  </div><label>具体内容<textarea id="atlas-note" required maxlength="3000" rows="2"></textarea></label>
+  <label>材料或记录位置<textarea id="atlas-evidence" maxlength="3000" rows="2" placeholder="材料名和位置、单据号或字段依据"></textarea></label>
+  <div class="atlas-save-row"><span id="atlas-feedback" role="status"></span><button id="atlas-reconcile" type="button" hidden>核对最新版本</button><button id="atlas-save" type="submit" disabled>保存记录</button></div></form>
+  <div class="atlas-history-heading"><h3>历次记录</h3><a href="/api/atlas/export" download>导出本图治理记录</a></div><div id="atlas-history"></div>
+</dialog>

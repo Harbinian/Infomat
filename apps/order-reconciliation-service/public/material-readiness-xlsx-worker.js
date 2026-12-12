@@ -4,6 +4,11 @@ function cellValue(value, kind) {
   if (value == null) return null;
   if (kind === 'datetime' || (kind === 'count' && Number.isSafeInteger(value))) return value;
   const text = String(value);
+  if (kind === 'source-datetime') {
+    // SQL Server supplies a local clock value. Excel serials have no timezone.
+    const date = new Date(text.replace(' ', 'T') + 'Z');
+    return date.getTime() >= Date.UTC(1900, 2, 1) ? date : text;
+  }
   // Preserve an exact decimal as text when Excel would discard significant digits.
   if (kind === 'quantity' && /^-?\d+(?:\.\d+)?$/.test(text) &&
       text.replace(/[.-]/g, '').replace(/^0+/, '').length <= 15) return Number(text);
@@ -11,14 +16,15 @@ function cellValue(value, kind) {
   return text;
 }
 
-self.addEventListener('message', async ({data: {columns, rows}}) => {
+self.addEventListener('message', async ({data: {columns, rows, sheetName = '物料明细'}}) => {
   try {
     const workbook = new self.ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet('物料明细', {
+    const sheet = workbook.addWorksheet(sheetName, {
       views: [{state: 'frozen', xSplit: 2, ySplit: 1, showGridLines: false}]
     });
     const numberFormats = {quantity: '0.##########', count: '#,##0', datetime: 'yyyy-mm-dd hh:mm:ss'};
     const quantityColumns = columns.flatMap(([, , kind], index) => kind === 'quantity' ? [index + 1] : []);
+    const sourceDateColumns = columns.flatMap(([, , kind], index) => kind === 'source-datetime' ? [index + 1] : []);
     sheet.columns = columns.map(([header, width, kind]) => ({
       header, width, style: {numFmt: numberFormats[kind] || '@'}
     }));
@@ -34,6 +40,15 @@ self.addEventListener('message', async ({data: {columns, rows}}) => {
         const cell = dataRow.getCell(index);
         if (Number.isInteger(cell.value)) cell.numFmt = '0';
         else if (typeof cell.value === 'string') cell.numFmt = '@';
+      }
+      for (const index of sourceDateColumns) {
+        const cell = dataRow.getCell(index);
+        const value = cell.value;
+        if (!(value instanceof Date)) continue;
+        const milliseconds = value.getUTCMilliseconds();
+        if (milliseconds) cell.numFmt = 'yyyy-mm-dd hh:mm:ss.000';
+        else if (value.getTime() % 86400000) cell.numFmt = numberFormats.datetime;
+        else cell.numFmt = 'yyyy-mm-dd';
       }
     }
     const bytes = await workbook.xlsx.writeBuffer({

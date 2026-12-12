@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>质量编号调整 · 数据中台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/session-ui.js" defer></script>
+  <script src="/kfu-check.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>数据中台</div>
+      <div class="environment"><a href="/transfer.html" id="transfer-link" hidden>转入订单改号</a><button type="button" id="toggle-operations" aria-controls="operation-history" aria-expanded="false" hidden>调整记录</button><a href="/platform.html" id="platform-link" hidden>数据目录与预览记录</a><span id="mode">正在读取环境</span><span id="write-state"></span><span class="session-panel" id="session-panel" hidden><span id="session-user"></span><button type="button" id="logout">退出登录</button><span id="session-message" role="status"></span></span></div>
+    </div>
+  </header>
+  <main>
+    <div class="intro"><h1>质量编号调整</h1><p>按勤哲零件编号核对生产批次，预览并调整关联记录的质量编号。</p></div>
+    <div class="columns">
+      <div class="workspace">
+        <section class="panel query-panel" aria-labelledby="query-heading">
+          <h2 id="query-heading">查询生产批次</h2>
+          <form id="lookup-form">
+            <label for="part">勤哲零件编号</label>
+            <div class="input-row"><input id="part" type="text" placeholder="输入 SC 开头的完整编号" autocomplete="off" spellcheck="false" required><button type="submit" id="lookup-button" class="primary">查询批次</button><button type="button" id="trace-button" class="secondary" aria-controls="trace-section" hidden>提取追溯页字段</button></div>
+            <small id="sample-hint" hidden>已填入隔离演示批次，可直接查询。</small>
+          </form>
+        </section>
+        <section id="write-access" class="panel" aria-label="正式写入权限" hidden></section>
+        <div id="feedback" class="feedback" role="status" aria-live="polite" hidden></div>
+        <section id="trace-section" class="panel" aria-labelledby="trace-title" hidden>
+          <div class="panel-heading"><div><h2 id="trace-title">产品制造大纲流转卡 · 追溯标识页</h2><p id="trace-summary" role="status"></p></div><button type="button" id="close-trace" class="text-button">收起追溯页</button></div>
+          <div id="trace-cards"></div>
+        </section>
+        <section class="panel results-panel" id="results" aria-labelledby="results-heading">
+          <div class="panel-heading"><div><h2 id="results-heading">关联记录</h2><p id="results-context"></p></div><div class="result-tools"><time id="query-time" hidden></time><button type="button" id="save-preview" class="secondary" hidden>保存本次预览</button><button type="button" id="stage-write" class="primary" hidden>办理改号</button><button type="button" id="show-current" class="text-button" hidden>返回查询结果</button><span id="result-badge" class="badge" hidden></span></div></div>
+          <div id="domains"><div class="empty">查询批次后，可在这里核对各系统的原值。</div></div>
+          <form id="preview-form" class="action-bar" hidden>
+            <label for="target">新质量编号</label>
+            <div class="input-row"><input id="target" type="text" placeholder="填写本批次的新质量编号" autocomplete="off" spellcheck="false" required><button type="submit" id="preview-button" class="primary">预览调整</button></div>
+          </form>
+          <div class="action-bar" id="operation-actions" hidden>
+            <p id="operation-summary"></p>
+            <div class="buttons"><button type="button" id="execute-button" class="primary" hidden>确认执行</button><button type="button" id="refresh-operation" class="secondary">刷新单据</button><button type="button" id="requery" class="secondary">重新查询批次</button></div>
+          </div>
+          <form id="export-form" class="action-bar export-form" aria-labelledby="export-heading" hidden>
+            <h3 id="export-heading">人工核验合格证</h3>
+            <p class="domain-note">从勤哲在办原表导出改号后的双码图片。可先核对单证，登记时会重新扫码并留存。</p>
+            <div class="export-fields">
+              <div><label for="export-instance">合格证表单标识</label><select id="export-instance" required></select></div>
+              <div><label for="export-directory">本机导出目录</label><input type="text" id="export-directory" placeholder="输入本机导出文件夹的完整路径" autocomplete="off" spellcheck="false" required></div>
+              <button type="submit" id="check-export" class="secondary">核对本次导出</button>
+              <button type="button" id="record-export" class="secondary">登记这张合格证</button>
+            </div>
+            <div id="export-result" aria-live="polite" hidden></div>
+            <div id="manual-progress"></div>
+            <label class="fresh-confirm"><input type="checkbox" id="confirm-fresh">我确认已在改号后从在办原表重新导出全部合格证</label>
+            <button type="button" id="manual-complete" class="primary">人工核验办结</button>
+            <span class="manual-hint">办结时逐证重新扫码并回读用友 U8、KFU 和勤哲。</span>
+            <div id="manual-feedback" class="feedback" role="status" hidden></div>
+          </form>
+        </section>
+      </div>
+      <aside class="panel history-panel" id="operation-history" aria-labelledby="history-heading" hidden>
+        <div class="panel-heading"><h2 id="history-heading">本工作台调整记录</h2><button type="button" id="refresh-history" class="text-button">刷新记录</button></div>
+        <div id="history" aria-live="polite"><div class="empty">正在读取调整记录…</div></div>
+      </aside>
+    </div>
+  </main>
+  <dialog id="write-dialog" aria-labelledby="write-heading" aria-describedby="write-description">
+    <form id="confirm-write-form">
+      <h2 id="write-heading">确认正式改号</h2>
+      <p id="write-description"></p>
+      <p id="write-counts"></p>
+      <div class="buttons"><button id="cancel-write" type="button" class="secondary">取消</button><button id="confirm-write" type="submit" class="primary" disabled>确认写入三套系统</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

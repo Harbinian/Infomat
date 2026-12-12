@@ -7,7 +7,7 @@ import { createFieldPicker } from './field-picker.mjs';
 import { createGovernance } from './governance.mjs';
 
 const $ = id => document.getElementById(id);
-const openGovernance=createGovernance($('model-review'));
+const openGovernance=createGovernance($('model-review'),notify);
 let reviewBasis=null;
 const inputInspector=createInputInspector($('input-inspector'),example=>{
   const url=new URL(location.href);
@@ -41,6 +41,35 @@ let pickedFields=new Set();
 const openFieldPicker=createFieldPicker($('field-picker'),applyFieldPicks);
 let model, scene, selected, isRelation = false, expanded = new Set(), appendFile = false, loadTicket = 0, origin = '';
 let noticeTimer;
+let workspaceHidden=Boolean(window.frameElement?.hidden), localModelPending=false, loadingFile=0;
+let rendererUnavailable=false;
+function resumeScene() {
+  try {
+    scene.resume();
+    if (rendererUnavailable) {
+      $('scene-message').hidden=true;
+      for (const id of ['fit','zoom-in','zoom-out']) $(id).disabled=false;
+      $('focus').disabled=!selected;
+    }
+    rendererUnavailable=false;
+  } catch {
+    rendererUnavailable=true;
+    $('scene-message').hidden=false;
+    $('scene-message').textContent='三维场景需要 WebGL 2。目录和关系清单仍可使用。';
+    for (const id of ['fit','focus','zoom-in','zoom-out']) $(id).disabled=true;
+  }
+}
+window.addEventListener('map-workspace:hide',()=>{
+  workspaceHidden=true;
+  scene?.pause();
+});
+window.addEventListener('map-workspace:show',()=>{
+  workspaceHidden=false;
+  if (scene) resumeScene();
+});
+window.addEventListener('map-workspace:dirty',event=>{
+  if (loadingFile || localModelPending) event.preventDefault();
+});
 function el(tag, content, className) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -74,7 +103,7 @@ function choose(id, relation=false, remember=true) {
   selected=id; isRelation=relation;
   if (!relation) expanded.add(view.elements.get(id).systemId);
   scene?.select(id,relation);
-  $('focus').disabled=!scene;
+  $('focus').disabled=!scene || rendererUnavailable;
   renderTree(); renderDetail();
   if (!$('relations-pane').hidden) renderRelations();
 }
@@ -670,6 +699,7 @@ function applyDefaultView(data) {
 }
 function showModel(next,source,pick,partial=false,previousSelection=null,append=false) {
   if (fullModel!==next) {
+    localModelPending=false;
     exclusions=excludedBusinessFields(next);
     if (!append) {
       picksByScope.clear(); $('technical-fields').checked=false;
@@ -756,7 +786,7 @@ function showModel(next,source,pick,partial=false,previousSelection=null,append=
       inventory.rows.some(r=>r.system+' / '+r.table===requestedInputs || r.contextTables?.includes(requestedInputs))) inputInspector.open(requestedInputs,params.get('inputCode') || '');
   }
   if (relationId && !previousSelection && next.relations.has(relationId)) scene?.focus();
-  if (scene) {
+  if (scene && !rendererUnavailable) {
     $('scene-message').hidden=next.systems.size>0;
     $('scene-message').textContent='当前数据集为空，可通过“载入数据”追加系统与元素。';
   }
@@ -820,12 +850,13 @@ $('zoom-in').onclick=()=>scene?.zoom(.8); $('zoom-out').onclick=()=>scene?.zoom(
 $('import').onclick=()=>{setFileMessage('载入内容仅在本页保留。需要留存时，可下载当前数据。'); $('loader').showModal();};
 function pickFile(append) { appendFile=append; $('file').value=''; $('file').click(); }
 $('open-file').onclick=()=>pickFile(false); $('append-file').onclick=()=>pickFile(true);
-$('save-dataset').onclick=()=>download(fullModel.data,'architecture.json');
+$('save-dataset').onclick=()=>{ download(fullModel.data,'architecture.json'); localModelPending=false; };
 $('blank').onclick=()=>download({schemaVersion:1,datasetId:'my-architecture',name:'我的数据架构',departments:[],systems:[],elements:[],relations:[]},'architecture-template.json');
 $('show-example').onclick=()=>loadExample().then(clearTraceLocation).catch(error=>setFileMessage(error.message,true));
 $('file').addEventListener('change',async()=>{
   const file=$('file').files[0]; if (!file) return;
   const ticket=++loadTicket, append=appendFile;
+  loadingFile=ticket;
   try {
     const data=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
     if (ticket!==loadTicket) return;
@@ -839,17 +870,16 @@ $('file').addEventListener('change',async()=>{
       } else applyDefaultView(next.data);
     }
     showModel(next,source,undefined,false,append ? anchor : null,append);
+    localModelPending=true;
     clearTraceLocation(); $('loader').close(); notify(append?'数据已追加':'已打开 '+file.name);
   } catch (error) { if(ticket===loadTicket)setFileMessage('未载入文件。'+(error instanceof SyntaxError?'JSON 格式有误。':error.message),true); }
+  finally { if (loadingFile===ticket) loadingFile=0; }
 });
 
 async function start() {
   $('append-file').disabled=true; $('save-dataset').disabled=true; $('focus').disabled=true;
-  try { scene=new ArchitectureScene($('viewport'),$('labels'),choose); }
-  catch {
-    $('scene-message').hidden=false; $('scene-message').textContent='三维场景需要 WebGL 2。请在 Edge 中启用图形加速并重新打开。目录及关系清单仍可使用。';
-    for (const id of ['fit','focus','zoom-in','zoom-out']) $(id).disabled=true;
-  }
+  scene=new ArchitectureScene($('viewport'),$('labels'),choose);
+  if (!workspaceHidden && !window.frameElement?.hidden) resumeScene();
   const field=new URLSearchParams(location.search).get('field');
   try {
     if (field===null) {

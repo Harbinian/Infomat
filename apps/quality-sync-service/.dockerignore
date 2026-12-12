@@ -1,0 +1,15 @@
+**
+!*.mjs
+!package.json
+!package-lock.json
+!scripts/
+!scripts/docker-platform.mjs
+!scripts/platform-source-login.mjs
+!scripts/platform-export.mjs
+!scripts/platform-health.mjs
+!scripts/check-current-certificate-export.mjs
+!scripts/check-certificate-export.mjs
+!scripts/check-certificate.mjs
+!scripts/certificate-export-locator.sql
+!public/
+!public/**

@@ -1,0 +1,31 @@
+.platform-page .environment a { color: #fff; text-underline-offset: 4px; }
+.platform-page .intro { margin-bottom: 10px; }
+.view-nav { display: flex; gap: 24px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+.view-nav a { padding: 9px 1px; text-decoration: none; color: var(--muted); border-bottom: 3px solid transparent; }
+.view-nav a[aria-current="page"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.platform-page a:focus-visible { outline: 3px solid #18886e; outline-offset: 3px; }
+.platform-page #history { max-height: none; }
+#history-filter { margin-left: auto; }
+#history-filter label { margin: 0; }
+#history-filter input { width: 240px; }
+.platform-page .catalog-layout, .history-layout { display: grid; grid-template-columns: 260px minmax(0,1fr); }
+.source-picker, #saved-records { border-right: 1px solid var(--line); }
+.source-picker button { padding-block: 16px; }
+.source-picker small { margin-top: 5px; }
+.catalog-data { min-width: 0; padding: 18px 24px 24px; }
+.platform-page .catalog-data h3 { margin-bottom: 10px; }
+.platform-page .catalog-data ul { margin: 0 0 20px; padding-left: 21px; color: var(--muted); line-height: 1.7; font-size: 14px; }
+.platform-page .catalog-data thead th:first-child { width: 25%; }
+.platform-page .catalog-data thead th:nth-child(2) { width: 17%; }
+.platform-page .catalog-data thead th:nth-child(3) { width: 25%; }
+.platform-page .catalog-data table, .platform-page .quality-value { white-space: pre-wrap; }
+.platform-page .saved-heading { padding: 16px 24px; border-bottom: 1px solid var(--line); }
+.platform-page .saved-heading h3, .platform-page .history-item { overflow-wrap: anywhere; }
+.platform-page .history-item strong { display: block; margin-bottom: 4px; }
+.platform-page #saved-records { max-height: 64vh; overflow-y: auto; }
+.platform-page #saved-detail { min-width: 0; }
+.platform-page .feedback { margin: 14px; }
+.platform-page .record-origin { margin: 0; }
+.platform-page .snapshot-table th:first-child { width: 25%; }
+.platform-page .snapshot-table th:nth-child(2) { width: 29%; }
+.platform-page .snapshot-table th:last-child { width: 12%; }

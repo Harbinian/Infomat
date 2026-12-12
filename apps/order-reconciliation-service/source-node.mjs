@@ -193,6 +193,35 @@ export async function readNodeDataset({key,source,queryFile,outputFile,expectedH
   }
 }
 
+async function queryRows(request, statement, signal) {
+  signal.throwIfAborted();
+  const cancel = () => request.cancel();
+  signal.addEventListener('abort', cancel, {once: true});
+  try {
+    const {recordset} = await request.query(`SET LOCK_TIMEOUT 5000;\n${statement}`);
+    return recordset;
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
+export async function readMesWorkInProgress({offset, pageSize, signal, requestTimeout = 15000}) {
+  const statement = await readFile(new URL('./sql/mes-work-in-progress.sql', import.meta.url), 'utf8');
+  const sql = (await import('mssql')).default;
+  const pool = new sql.ConnectionPool({...await configuration('mes'), requestTimeout});
+  pool.on('error', () => {});
+  try {
+    signal.throwIfAborted();
+    await pool.connect();
+    const request = pool.request().input('offset', sql.Int, offset).input('pageSize', sql.Int, pageSize);
+    const records = await queryRows(request, statement, signal);
+    const total = records[0]?.total ?? 0;
+    return {total, rows: records.map(({total: _total, ...row}) => row)};
+  } finally {
+    await pool.close().catch(() => {});
+  }
+}
+
 // The interactive lookup uses the same fixed U8 account as the batch collector.
 // Only parameter names and lookup ordinals are generated. Pasted values stay in TDS parameters.
 export async function readU8MaterialReadiness({mode, codes, rowLimit, signal}) {
@@ -203,17 +232,6 @@ export async function readU8MaterialReadiness({mode, codes, rowLimit, signal}) {
   const sql = (await import('mssql')).default;
   const pool = new sql.ConnectionPool({...await configuration('u8'), requestTimeout: 15000});
   pool.on('error', () => {});
-  async function queryRows(request, statement) {
-    signal.throwIfAborted();
-    const cancel = () => request.cancel();
-    signal.addEventListener('abort', cancel, {once: true});
-    try {
-      const {recordset} = await request.query(`SET LOCK_TIMEOUT 5000;\n${statement}`);
-      return recordset;
-    } finally {
-      signal.removeEventListener('abort', cancel);
-    }
-  }
   try {
     signal.throwIfAborted();
     await pool.connect();
@@ -228,7 +246,7 @@ export async function readU8MaterialReadiness({mode, codes, rowLimit, signal}) {
         return `(${offset + index}, @code${index})`;
       });
       const statement = matchQuery.replace('/* lookup parameters */', parameters.join(','));
-      lookups.push(...await queryRows(request, statement));
+      lookups.push(...await queryRows(request, statement, signal));
       if (lookups.length > rowLimit) return lookups;
     }
     const detailIds = [...new Set(lookups.map(row => row.detailId).filter(id => id !== null))];
@@ -242,7 +260,7 @@ export async function readU8MaterialReadiness({mode, codes, rowLimit, signal}) {
         return `(@detail${index})`;
       });
       const statement = evidenceQuery.replace('/* detail parameters */', parameters.join(','));
-      evidence.push(...await queryRows(request, statement));
+      evidence.push(...await queryRows(request, statement, signal));
       if (evidence.length > rowLimit) return evidence;
     }
     const evidenceByDetail = new Map();

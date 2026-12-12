@@ -1,6 +1,6 @@
 import { actions, roles, lineageInputs, recordState, noteComplete, notesComplete, hasMultipleA,
   selectionLabels, createSubmissionId, mergeReview, reviewPayload, matrixMatchesBase,
-  onlyMasterDataChanged, masterDataSavedMessage } from '/review-model.js';
+  onlyMasterDataChanged, masterDataSavedMessage, mapLink } from '/review-model.js';
 import { fieldLabel, tableLabel, fieldLocation, describeLocation, referenceLabel, groupLabel,
   reviewReferencePresentation } from '/field-presentation.js';
 
@@ -162,6 +162,7 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
   }
 
   function renderReferences(entry) {
+    if (getCatalog().responsibilityOnly) return;
     entry.references.replaceChildren();
     const references = referenceData(entry.field);
     if (!references.length) {
@@ -221,6 +222,13 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
     const badge = element('span', 'state-badge', '正在读取');
     const single = button('单字段编辑 ↗', () => openField(field), 'text-button');
     header.append(identity, badge, button('名称依据', () => showNameReference(field), 'text-button'), single);
+    if (getCatalog().responsibilityOnly) {
+      const trace = element('a', 'text-button', '查看字段来源 ↗');
+      trace.href = mapLink(getCatalog(), '/trace', field.id);
+      trace.target = '_blank';
+      trace.rel = 'noopener';
+      header.append(trace);
+    }
     const body = element('div', 'compare-card-body');
     const referenceColumn = element('aside', 'compare-parents');
     referenceColumn.append(element('p', 'eyebrow', '父级参考'));
@@ -294,6 +302,7 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
       remember(entry);
     });
     masterDataLabel.append(masterData, '标记为主数据待认定');
+    masterDataLabel.hidden = getCatalog().responsibilityOnly === true;
     const completeLabel = element('label', 'completion-control');
     const completion = element('input');
     completion.type = 'checkbox';
@@ -498,7 +507,7 @@ export function bindComparison({ request, getCatalog, positions, drafts, pickPos
       document.body.classList.add('comparison-open');
       showGroup(field.name);
       nameSelect.focus();
-      if (!candidateLoading) {
+      if (!catalog.responsibilityOnly && !candidateLoading) {
         candidatesFailed = false;
         candidateLoading = request('/api/lineage-candidates').then(value => {
           candidates = value;

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>治理底册 · Infomat</title><script type="module" src="/catalog.js"></script></head>
+<body data-map-view="catalog">
+  <main id="catalog-workspace">
+    <div class="cat-heading"><h1>治理底册</h1><div class="cat-switch" role="group" aria-label="底册范围"><button type="button" data-kind="key">主键核对</button><button type="button" data-kind="lineage">血缘样例</button><button type="button" data-kind="field">字段治理</button></div></div>
+    <div class="cat-grid">
+      <section class="cat-index"><h2>选择条目</h2><input type="search" id="catalog-search" aria-label="搜索底册" placeholder="搜索系统、表或字段"><div id="catalog-options"></div></section>
+      <section class="cat-record"><h2 id="catalog-title">请选择条目</h2><p id="catalog-context"></p><div id="catalog-evidence"></div><form id="catalog-form" hidden><fieldset id="catalog-inputs"></fieldset><div class="cat-actions"><button type="submit" id="catalog-save">保存记录</button><button type="button" id="catalog-reload">刷新历史</button><button type="button" id="catalog-rebase" hidden>采用最新版本继续编辑</button></div></form><p id="catalog-notice" role="status"></p></section>
+      <aside class="cat-history"><h2>修订历史</h2><div id="catalog-history"></div></aside>
+    </div>
+  </main>
+</body>
+</html>

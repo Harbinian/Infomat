@@ -2,6 +2,11 @@
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>字段元数据评审 | Infomat</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
 <body class="workspace-page">
+<aside id="responsibility-navigation" class="responsibility-sidebar" aria-label="职责评审导航" hidden>
+ <a class="responsibility-brand" href="/matrix"><b>Infomat</b><small>信息化工作空间</small></a>
+ <nav id="responsibility-tools" aria-label="工作台工具"></nav>
+ <div class="responsibility-links"><a id="map-home" target="_blank" rel="noopener">打开数据地图 ↗</a><a href="/api/responsibilities/export">导出职责修订 ↓</a></div>
+</aside>
 <header class="top"><a class="brand" href="/matrix"><span class="brand-icon" aria-hidden="true">▦</span>字段元数据评审<span class="brand-divider"></span><span class="brand-subtitle">收集工作台</span></a><nav aria-label="工作台工具"><button id="toggle-review-list" type="button" aria-expanded="false" aria-controls="review-list-dialog">展开评审清单</button><button id="open-catalog" type="button">从全部表单选择</button><button id="open-candidates" type="button">同名字段候选</button><a href="/trace" target="_blank" rel="noopener">字段血缘追溯 ↗</a><a href="/architecture" target="_blank" rel="noopener">三维架构 ↗</a><button id="open-overview" type="button">收集概览</button><a href="/">CRUD / RACI 说明 ↗</a></nav></header>
 <main class="workspace">
 <aside id="table-field-rail" class="task-rail table-field-rail" aria-labelledby="table-field-heading">

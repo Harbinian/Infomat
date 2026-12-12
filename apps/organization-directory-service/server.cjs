@@ -51,12 +51,16 @@ function directoryRequestOrigin(req, formal) {
 
 function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {} }) {
   const lockAuthority = db => lockDirectoryAuthority(db,formal,formal?.directoryDatabase);
-  const repository = makeDirectoryRepository(pool, { lockAuthority, source, personnelDetails:true });
+  const peerCookies = new WeakMap();
+  const repository = makeDirectoryRepository(pool, { lockAuthority, verifyActor:verifyMaintenance, source, personnelDetails:true });
   const cookieName = formal?.tls ? '__Host-infomat.directory.sid' : 'infomat.directory.sid';
   const cookieOptions = { httpOnly:true, secure:Boolean(formal?.tls), sameSite:'strict', path:'/' };
-  const canMaintain = user => Boolean(user?.personId && user.permissions?.includes('directory:maintain') &&
-    !user.roleCodes?.includes('admin') && (!formal || formal.employeeNos.has(user.employeeNo)));
-  const canRead = user => formal
+  const canMaintain = user => Boolean(user?.personId && (user.directoryAccess != null
+    ? user.directoryAccess === 'maintain'
+    : user.permissions?.includes('directory:maintain') && !user.roleCodes?.includes('admin') && (!formal || formal.employeeNos.has(user.employeeNo))));
+  const canRead = user => user?.directoryAccess != null
+    ? Boolean(user.personId && ['read','maintain'].includes(user.directoryAccess))
+    : formal
     ? canMaintain(user) || Boolean(user?.personId && formal.readerNos.has(user.employeeNo) &&
       user.roleCodes?.some(role => governanceReaderRoles.has(role)))
     : user?.permissions?.some(value => value === 'directory:read' || value === 'identity:read');
@@ -94,6 +98,7 @@ function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {} }) 
   }));
   app.use('/api/integration/v1', createDirectoryIntegrationRouter({
     readSnapshot: () => repository.snapshot({ includeContacts:false }),
+    readEmployees: after => require('../mdm-platform/server/directoryEmployeeFeed').readEmployeeFeed(pool,after),
     env: integrationEnv,
   }));
   app.use('/api', express.json({ limit:'64kb' }));
@@ -110,6 +115,7 @@ function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {} }) 
       await destroy(req);
       throw signedOut();
     }
+    peerCookies.set(user,req.session.mdmCookie);
     return user;
   }
 
@@ -130,7 +136,16 @@ function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {} }) 
 
   async function authorizeDirectory(db,user) {
     await lockAuthority(db);
-    return lockDirectoryActor(db,user);
+    return verifyMaintenance(db,user);
+  }
+
+  async function verifyMaintenance(db,user) {
+    // HR decisions and directory writes share this authority lock. Read the
+    // current decision after acquisition so a queued write sees a prior revocation.
+    const latest = await mdm.current(peerCookies.get(user));
+    if (!canMaintain(latest) || !sameIdentityInteger(latest.accountId,user.accountId) ||
+        !sameIdentityInteger(latest.authVersion,user.authVersion)) throw denied();
+    return lockDirectoryActor(db,latest,latest.directoryAccess ?? null);
   }
 
   app.post('/api/session/login', run(async (req,res) => {

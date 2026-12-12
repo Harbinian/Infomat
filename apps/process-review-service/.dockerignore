@@ -8,6 +8,7 @@
 !server.mjs
 !store.mjs
 !mysql-store.mjs
+!pmo-archive.mjs
 !topics.mjs
 !review-context.mjs
 !review-round.mjs

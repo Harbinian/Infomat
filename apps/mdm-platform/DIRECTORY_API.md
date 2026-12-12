@@ -30,7 +30,7 @@
 
 沿用`person.person_id`、部门ID及办公室ID。普通修改不能改变工号或组织编码，不删除历史记录；新建重复工号/编码明确拒绝。姓名不用于定位修改对象。旧花名册额外列和发布快照继续保留。
 
-以下为重构前的账号兼容合同。旧版管理员曾对现有员工使用 `POST /api/org/accounts/:personId/assign-account`。旧`POST /api/org/accounts`仅兼容为已有员工开户；没有员工记录返回409及`PERSON_DIRECTORY_RECORD_REQUIRED`，资料不一致返回`PERSON_IDENTITY_MISMATCH`。旧`PATCH /api/org/accounts/:personId`提交一致资料时返回原记录且不写入；实际改姓名、工号或部门返回`PERSON_DIRECTORY_MAINTENANCE_REQUIRED`，角色变更须改用授权接口。
+当前 3000 在 `/api/master/accounts` 办理账号。以下为重构前的账号兼容合同。旧版管理员曾对现有员工使用 `POST /api/org/accounts/:personId/assign-account`。旧`POST /api/org/accounts`仅兼容为已有员工开户；没有员工记录返回409及`PERSON_DIRECTORY_RECORD_REQUIRED`，资料不一致返回`PERSON_IDENTITY_MISMATCH`。旧`PATCH /api/org/accounts/:personId`提交一致资料时返回原记录且不写入；实际改姓名、工号或部门返回`PERSON_DIRECTORY_MAINTENANCE_REQUIRED`，角色变更须改用授权接口。
 
 现有账号、角色、办公室负责人及成员约束继续生效。涉及有效账号人员离职、带有效部门角色的人员调部、仍有使用关系的组织停用等情形，先完成明确的关联调整，再重新核对。系统不自动撤销授权、变更负责人或停用账号。有人身关联的管理员员工可由人事更正姓名、手机和邮箱；涉及其部门、在职状态或办公室归属时，先明确调整管理员身份及相关责任，不能通过人事目录变更破坏管理员访问。
 
@@ -57,9 +57,13 @@
 
 ## 系统间只读接口 v1
 
-`GET /api/integration/v1/directory` 为接入系统提供只读目录，使用系统专用凭证。MDM（3000）保留原有入口。组织与员工目录服务（3130）已实现同一路径，正式启用状态以该服务的部署记录为准。
+`GET /api/integration/v1/directory` 由组织与员工目录服务（3130）提供，使用系统专用凭证。正式启用状态以该服务的部署记录为准。
 
-响应包含 `schema_version: organization-person-directory-v1`、`source`、`snapshot_hash`、`departments`、`persons`、`offices`。3000 返回的 `source` 为 `3000`，3130 返回 `organization-directory`。接入方应将 ID、工号和组织编码保留为字符串，以保留标识精度和工号前导零。
+只领取员工发放字段的系统使用单独的客户端，设置 `employee_changes: true` 和 `directory_snapshot: false`。该凭证可以读取员工同步接口，访问部门、人员和办公室的完整组织快照时返回 HTTP 403。原有会议室客户端继续读取组织快照。
+
+3130 为 3000 另提供 `GET /api/integration/v1/directory/employees`。客户端配置中的 `employee_changes` 须为布尔值 `true`。首次读取返回 `mode=baseline`、员工集合和同一事务的 `cursor`。后续以 `after=<cursor>` 读取 `mode=changes`，按来源保存顺序取得变更批次，批内只含相关员工的稳定人员标识和四项发放字段。每批的 `ref` 对应唯一来源记录。`hasMore` 为真时继续读取下一页。没有发放字段变化时也可推进位置。来源身份、原位置或后续历史无法核对时，服务返回错误，消费方保留原位置。3000 的 `GET /api/master/editions/employees/current/download?format=xlsx` 或 `format=json` 由当前账号的员工名录领取权控制。
+
+完整目录接口 `/api/integration/v1/directory` 的响应包含 `schema_version: organization-person-directory-v1`、`source: organization-directory`、`snapshot_hash`、`departments`、`persons`、`offices`。接入方应将 ID、工号和组织编码保留为字符串，以保留标识精度和工号前导零。
 
 | 集合 | 字段 |
 |---|---|

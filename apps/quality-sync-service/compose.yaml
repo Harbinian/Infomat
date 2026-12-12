@@ -1,0 +1,71 @@
+name: infomat-quality-platform
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: quality_sync_platform
+      MYSQL_USER: quality_platform
+      MYSQL_PASSWORD_FILE: /run/secrets/quality_mysql_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/quality_mysql_root
+    secrets: [quality_mysql_password, quality_mysql_root]
+    volumes:
+      - platform_data:/var/lib/mysql
+    networks: [storage]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "--protocol=tcp", "--host=127.0.0.1", "--silent", "ping"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+      start_period: 30s
+  platform:
+    build: .
+    image: infomat-quality-platform:local
+    init: true
+    restart: unless-stopped
+    depends_on:
+      mysql: { condition: service_healthy }
+    ports: ["127.0.0.1:3010:3010"]
+    networks: [storage, sources]
+    environment:
+      QUALITY_PLATFORM_WRITE_ENABLED: "${QUALITY_PLATFORM_WRITE_ENABLED:-false}"
+      QUALITY_PLATFORM_MYSQL_HOST: mysql
+      QUALITY_PLATFORM_MYSQL_DATABASE: quality_sync_platform
+      QUALITY_PLATFORM_MYSQL_USER: quality_platform
+      QUALITY_PLATFORM_MYSQL_PASSWORD_FILE: /run/secrets/quality_mysql_password
+    secrets: [quality_mysql_password, quality_source_settings, quality_gateway_token]
+    volumes:
+      - type: bind
+        source: ${QUALITY_PLATFORM_EXPORT_DIR:?Set certificate export directory}
+        target: /exports
+        read_only: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    healthcheck:
+      test: ["CMD", "node", "scripts/platform-health.mjs"]
+      interval: 15s
+      timeout: 6s
+      retries: 4
+      start_period: 15s
+networks:
+  storage:
+    internal: true
+    ipam:
+      config: [{subnet: 10.253.216.0/28}]
+  sources:
+    # Use a separate bridge that does not overlap the site network.
+    ipam:
+      config: [{subnet: 10.253.216.16/28}]
+volumes:
+  platform_data: {}
+secrets:
+  quality_mysql_root:
+    file: ${QUALITY_PLATFORM_PRIVATE_DIR:?Set private directory}/mysql-root
+  quality_mysql_password:
+    file: ${QUALITY_PLATFORM_PRIVATE_DIR:?Set private directory}/mysql-password
+  quality_gateway_token:
+    file: ${QUALITY_PLATFORM_PRIVATE_DIR:?Set private directory}/gateway-token
+  quality_source_settings:
+    file: ${QUALITY_PLATFORM_PRIVATE_DIR:?Set private directory}/source-settings.json

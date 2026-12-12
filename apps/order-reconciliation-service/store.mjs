@@ -79,8 +79,8 @@ export class Store {
  }
  recoverInterrupted(){this.db.prepare("UPDATE batches SET status='failed',finished_at=?,error='上次执行被中断，没有发布有效业务结果' WHERE status='running'").run(new Date().toISOString());}
  map(row){if(!row)return null;return {id:row.id,status:row.status,startedAt:row.started_at,finishedAt:row.finished_at,ruleVersion:row.rule_version,summary:JSON.parse(row.summary_json),sourceReads:JSON.parse(row.reads_json),coverage:JSON.parse(row.coverage_json),error:row.error,orderCheckStatus:this.db.prepare('SELECT 1 FROM order_check_reviews WHERE batch_id=?').get(row.id)?'available':JSON.parse(row.rules_json).orderChecks?.enabled?'pending':'not-collected',quantityStatus:this.db.prepare('SELECT 1 FROM quantity_reviews WHERE batch_id=?').get(row.id)?'available':JSON.parse(row.rules_json).quantityReview?.enabled?'pending':'not-collected'};}
- list(){return this.db.prepare('SELECT * FROM batches ORDER BY started_at DESC').all().map(x=>this.map(x));}
- get(id){return this.map(this.db.prepare('SELECT * FROM batches WHERE id=?').get(id));}
+ list(){return this.db.prepare("SELECT * FROM batches WHERE status!='deleted' ORDER BY started_at DESC").all().map(x=>this.map(x));}
+ get(id){return this.map(this.db.prepare("SELECT * FROM batches WHERE id=? AND status!='deleted'").get(id));}
  begin(id,rules){this.db.prepare('INSERT INTO batches(id,status,started_at,rule_version,rules_json) VALUES (?,?,?,?,?)').run(id,'running',new Date().toISOString(),rules.version,JSON.stringify(rules));}
  progress(id,reads){this.db.prepare('UPDATE batches SET reads_json=? WHERE id=? AND status=?').run(JSON.stringify(reads),id,'running');}
  fail(id,reason,reads=[]){this.db.prepare("UPDATE batches SET status='failed',finished_at=?,error=?,reads_json=? WHERE id=? AND status='running'").run(new Date().toISOString(),reason,JSON.stringify(reads),id);}

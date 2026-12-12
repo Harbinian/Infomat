@@ -1,0 +1,25 @@
+{
+  "name": "quality-sync-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=24.21.0"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0",
+    "mssql": "12.7.6",
+    "mysql2": "3.22.5",
+    "pngjs": "7.0.0"
+  },
+  "overrides": {
+    "@azure/identity": "4.14.1"
+  },
+  "optionalDependencies": {
+    "msnodesqlv8": "6.3.0"
+  }
+}

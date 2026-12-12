@@ -1,4 +1,5 @@
 // Routes are display geometry only. Source process facts and relation IDs stay unchanged.
+import {findCrossings} from './line-crossings.js';
 const EPSILON = .01;
 const same = (a,b) => Math.abs(a-b)<EPSILON;
 const length = (a,b) => Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
@@ -113,20 +114,18 @@ function buildRoutes(nodes,edges,settings={}){
   return edges.map(edge=>results.get(edge.id));
 }
 function routeScore(routes){
-  let crossings=0,overlapLength=0,overlapPairs=0;
+  const crossings=findCrossings(routes).length;
+  let overlapLength=0,overlapPairs=0;
   for(let i=0;i<routes.length;i++)for(let j=i+1;j<routes.length;j++){
     const a=routes[i],b=routes[j],common=[a.source,a.target].some(id=>[b.source,b.target].includes(id));
-    const hits=new Set();let shared=0;
+    let shared=0;
     for(let u=1;u<a.points.length;u++)for(let v=1;v<b.points.length;v++){
       const p=a.points[u-1],q=a.points[u],r=b.points[v-1],s=b.points[v],horizontal=same(p.y,q.y),otherHorizontal=same(r.y,s.y);
-      if(horizontal!==otherHorizontal){
-        const h=horizontal?[p,q]:[r,s],t=horizontal?[r,s]:[p,q],x=t[0].x,y=h[0].y;
-        if(x>Math.min(h[0].x,h[1].x)+.1&&x<Math.max(h[0].x,h[1].x)-.1&&y>Math.min(t[0].y,t[1].y)+.1&&y<Math.max(t[0].y,t[1].y)-.1)hits.add(`${x.toFixed(2)},${y.toFixed(2)}`);
-      }else if(same(horizontal?p.y:p.x,horizontal?r.y:r.x)){
+      if(horizontal===otherHorizontal&&same(horizontal?p.y:p.x,horizontal?r.y:r.x)){
         const key=horizontal?'x':'y';shared+=Math.max(0,Math.min(Math.max(p[key],q[key]),Math.max(r[key],s[key]))-Math.max(Math.min(p[key],q[key]),Math.min(r[key],s[key])));
       }
     }
-    crossings+=hits.size;if(shared>.1)overlapPairs++;if(!common)overlapLength+=shared;
+    if(shared>.1)overlapPairs++;if(!common)overlapLength+=shared;
   }
   return crossings*250+overlapLength*.5+overlapPairs*12+routes.filter(route=>route.error).length*1e9;
 }

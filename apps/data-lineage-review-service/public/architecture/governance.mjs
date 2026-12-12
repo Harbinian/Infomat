@@ -12,12 +12,12 @@ function submissionId() {
   return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }
 
-export function createGovernance(dialog) {
+export function createGovernance(dialog, notify) {
   const form = dialog.querySelector('form'), history = dialog.querySelector('[data-history]');
   const notice = dialog.querySelector('[role=status]'), save = form.querySelector('[type=submit]');
   const rebase = dialog.querySelector('[data-rebase]'), matrix = dialog.querySelector('[data-matrix]');
   const drafts = new Map(), names = ['reviewer','evidence','question','decision'];
-  let current, ticket=0, saving=false;
+  let current, lastRead, ticket=0, restoreCheck=0, saving=false;
   function capture() {
     if (!current || !current.ready) return;
     const values=Object.fromEntries(names.map(key=>[key,form.elements[key].value]));
@@ -38,22 +38,61 @@ export function createGovernance(dialog) {
       }
     }
   }
-  async function read() {
+  async function read(restoring=false) {
     const serial=++ticket, subject=current;
+    const priorVersion=subject.ready ? subject.version : null;
     try {
       const res=await fetch(subject.url), data=await res.json();
       if (serial!==ticket || current!==subject) return;
-      if (!res.ok) throw Error(data.message||'无法读取评审历史。');
+      if (!res.ok) {
+        if (res.status===409) { save.disabled=true; rebase.hidden=true; }
+        throw Error(data.message||'无法读取评审历史。');
+      }
       subject.version=data.history[0]?.version||0;
+      lastRead={url:subject.url,version:subject.version};
       const draft=drafts.get(subject.url), conflict=draft && draft.expectedVersion!==subject.version;
       showHistory(data.history); subject.ready=true;
       matrix.hidden=!data.matrixField;
       if(data.matrixField)matrix.href='/matrix?field='+encodeURIComponent(data.matrixField);
-      for(const k of names)form.elements[k].value=draft?.[k]||'';
+      if (!restoring || priorVersion===null) {
+        for(const k of names)form.elements[k].value=draft?.[k]||'';
+      }
       form.querySelector('fieldset').disabled=false; save.disabled=Boolean(conflict);
-      rebase.hidden=!conflict; notice.textContent=conflict?'有更新的版本。请核对历史，再采用最新版本继续填写。':draft?'已恢复此对象未保存的填写。':'';
+      rebase.hidden=!conflict; notice.textContent=conflict?'有更新的版本。请核对历史，再采用最新版本继续填写。':
+        restoring && priorVersion!==null && priorVersion!==subject.version?'离开期间有新修订，历史已更新至版本 '+subject.version+'。':
+        draft?'已恢复此对象未保存的填写。':'';
     } catch(e) { if(serial===ticket)notice.textContent=e.message; }
   }
+  window.addEventListener('map-workspace:dirty',event=>{
+    capture();
+    if (drafts.size || saving) event.preventDefault();
+  });
+  window.addEventListener('map-workspace:hide',()=>{ capture(); restoreCheck++; });
+  window.addEventListener('map-workspace:show',async event=>{
+    if (!event.detail?.restored || saving) return;
+    const check=++restoreCheck;
+    if (current && dialog.open) void read(true);
+    const watched=new Map();
+    if (lastRead) watched.set(lastRead.url,lastRead.version);
+    for (const [url,draft] of drafts) watched.set(url,draft.expectedVersion);
+    if (current) watched.delete(current.url);
+    for (const [url,version] of watched) {
+      if (check!==restoreCheck) return;
+      try {
+        const response=await fetch(url);
+        const data=await response.json();
+        if (check!==restoreCheck || current?.url===url) continue;
+        if (!response.ok) { notify(data.message || '暂时无法核对评审历史。'); return; }
+        if ((data.history[0]?.version||0)!==version) {
+          notify(data.title+' 有新修订。打开「核对与评审记录」可查看最新历史。');
+          return;
+        }
+      } catch {
+        if (check===restoreCheck) notify('暂时无法核对评审历史，本页填写已保留。');
+        return;
+      }
+    }
+  });
   dialog.querySelector('[data-close]').onclick=()=>{if(!saving)dialog.close()};
   dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault()});
   dialog.addEventListener('close',()=>{capture();ticket++;current=null});
@@ -71,7 +110,7 @@ export function createGovernance(dialog) {
     if(!(draft.evidence.trim()||draft.question.trim()||draft.decision.trim()) || (draft.decision.trim()&&!draft.evidence.trim())){
       notice.textContent='请填写依据、待核问题或结论。记录结论时须同时填写依据。';return;
     }
-    saving=true;dialog.querySelector('[data-close]').disabled=true;form.querySelector('fieldset').disabled=true;save.disabled=true;
+    ticket++;saving=true;dialog.querySelector('[data-close]').disabled=true;form.querySelector('fieldset').disabled=true;save.disabled=true;
     try{
       const res=await fetch(current.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(draft)});
       const result=await res.json();

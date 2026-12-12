@@ -19,6 +19,20 @@ function csvCell(value) {
   return '"' + literal.replaceAll('"', '""') + '"';
 }
 
+export function responsibilityReportCsv(batch, tasks, exportedAt) {
+  const names = new Map(batch.groups?.flatMap(group => group.fieldIds.map(id => [id, group.name])));
+  const headers = ['批次编号', '批次名称', '导出时间', '字段标识', '系统', batch.groups ? '数据对象' : '表名', '字段',
+    '职责评审状态', '职责修订版本', '最近保存时间', '原联合评审版本',
+    ...Object.values(actions).flatMap(action => roles.map(role => action + ' ' + role))];
+  const rows = tasks.map(({ field, review }) => {
+    const { status } = batchTaskProgress(review, []);
+    return [batch.id, batch.name, exportedAt, field.id, field.system, names.get(field.id) ?? field.table,
+      field.name, statusLabels[status], review?.version || '', review?.savedAt, review?.legacyVersion,
+      ...Object.keys(actions).flatMap(action => roles.map(role => review?.matrix?.[action]?.[role]))];
+  });
+  return '\uFEFF' + [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
 export function batchReportCsv(batch, tasks, exportedAt) {
   const objectNames = new Map(batch.groups?.flatMap(group => group.fieldIds.map(id => [id, group.name])));
   const headers = [

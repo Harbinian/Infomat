@@ -1,0 +1,37 @@
+{
+  "format": "chain-registry-v1",
+  "id": "purchase-pilot",
+  "revision": "1",
+  "basis": {
+    "status": "candidate",
+    "source": "第19周两份采购流程快照的局部术语整理，仅供试跑；未取得企业标准、岗位任命或控制政策的确认。"
+  },
+  "types": {
+    "text": ["文本"],
+    "quantity": ["数字", "数值"]
+  },
+  "objects": {
+    "purchase_order": {
+      "name": "采购订单", "state_field": "execution_status",
+      "fields": {"number": "text", "line_number": "text", "quantity": "quantity", "execution_status": "text"}
+    },
+    "receipt": {
+      "name": "采购到货验收单",
+      "fields": {"order_number": "text"}
+    },
+    "receipt_line": {
+      "name": "采购到货验收明细",
+      "fields": {"order_line_number": "text", "order_quantity": "quantity"}
+    }
+  },
+  "role_catalog_complete": false,
+  "roles": {
+    "buyer": ["经营发展部采购员", "经营发展部 / 采购员"],
+    "quality_technician": ["质量管理部 / 质量技术员"],
+    "engineering_technician": ["工程技术部 / 技术员"],
+    "warehouse_keeper": ["物资保障部 / 保管工"]
+  },
+  "systems": {"yonyou": ["用友系统"]},
+  "state_machines": {},
+  "sod_rules": {}
+}

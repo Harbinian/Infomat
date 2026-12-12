@@ -51,6 +51,9 @@ function requireDirectoryClient(req, res, next, env = process.env) {
     return res.status(401).json({ code: 'DIRECTORY_CLIENT_UNAUTHORIZED', error: '系统访问凭证无效或已到期' });
   }
   req.directoryClientId = clientId;
+  const client = clients.find(item => item.client_id === clientId);
+  req.canReadEmployeeFeed = client.employee_changes === true;
+  req.canReadDirectorySnapshot = client.directory_snapshot !== false;
   next();
 }
 

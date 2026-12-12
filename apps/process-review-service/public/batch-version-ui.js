@@ -1,5 +1,5 @@
 import {button as b,dateTime,empty,escape as e,heading,openDialog,short,tag} from './ui.js';
-import {activeBatchVersion,batchVersions} from './batch-versions.js';
+import {activeBaselines,activeBatchVersion,batchVersions,isPendingBatchVersion} from './batch-versions.js';
 import {canHandleFeedback,feedbackOwnerDepartments,listFeedback} from './feedback-tasks.js';
 
 const label = material => `第 ${material.batchVersion?.number || 1} 版`;
@@ -22,20 +22,22 @@ export function renderBatchVersions(c) {
     const current = materials.get(currentId);
     if (!baseline || !current) return empty('无法读取版本');
     const owner = owners.get(currentId);
-    const actions = canHandleFeedback(c.user,owner) ? b('提交新版','submit-batch-version',baselineId,{primary:true,small:true}) : '';
+    const removed = batch.reviewRemovals?.[baselineId];
+    const actions = removed ? '' : c.role('pmo') ? b('从当前评审移除','remove-from-review',baselineId,{small:true})
+      : canHandleFeedback(c.user,owner) ? b('提交新版','submit-batch-version',baselineId,{primary:true,small:true}) : '';
     const versions = batchVersions(c.state,batch,baselineId).sort((a,b)=>b.batchVersion.number-a.batchVersion.number);
     const frozenId = batch.status === 'frozen' ? (batch.frozenMaterialIds || batch.materialIds).find(id=>id===baselineId || materials.get(id)?.batchVersion?.baselineId===baselineId) : '';
     const rows = [...versions,baseline].map(material=>{
       const revision = material.batchVersion;
-      const pending = revision&&!revision.selectedAt&&material.predecessorId===currentId;
-      const status = material.id===currentId?tag('reviewed','当前评审版'):pending?tag('pending','待 PMO 确认')
+      const pending = isPendingBatchVersion(batch,material);
+      const status = removed?tag('','已移入历史'):material.id===currentId?tag('reviewed','当前评审版'):pending?tag('pending','待 PMO 确认')
         :tag('',revision&&!revision.selectedAt?'基于历史版':'历史评审版');
       return `<tr><td><strong>${label(material)}</strong> ${status}${material.id===frozenId?' <span class="tag">冻结基线</span>':''}
         <div class="subtle-text">${e(revision?.fileName||baseline.name)}</div></td>
         <td>${revision?`<div class="text-preserve">${e(material.changeNote)}</div><div class="subtle-text">${e(c.userName(revision.submittedBy))} · ${dateTime(revision.submittedAt)}</div>
           ${revision.feedbackReferences?.length?`<details class="disclosure"><summary>关联反馈（${revision.feedbackReferences.length}）</summary>${revision.feedbackReferences.map(item=>`<p class="text-preserve">${e(item.proposerDepartment || '提出部门未记录')} · ${e(item.text)}</p>`).join('')}</details>`:''}
           ${revision.selectedAt?`<div class="subtle-text">PMO 确认 · ${e(c.userName(revision.selectedBy))} · ${dateTime(revision.selectedAt)}</div><div class="text-preserve">${e(revision.selectionNote)}</div>`:''}`:'批次选入的原始材料'}</td>
-        <td><div class="table-actions">${b(revision?'对照前版 JSON':'查看 JSON','inspect-batch-version',material.id,{small:true})}${b('下载 JSON','download-batch-version',material.id,{small:true})}
+        <td><div class="table-actions">${removed?b('原意见与回复','archived-review-discussion',material.id,{small:true}):''}${b(revision?'对照前版 JSON':'查看 JSON','inspect-batch-version',material.id,{small:true})}${b('下载 JSON','download-batch-version',material.id,{small:true})}
           ${pending&&c.role('pmo')?b('确认并切换','select-batch-version',material.id,{small:true,primary:true}):''}</div></td></tr>`;
     }).join('');
     return `<section class="panel"><header class="panel-header"><div><h2>${e(current.name)}</h2><span class="subtle-text">归口部门 · ${e(owner||'待明确')}</span></div>${actions}</header>
@@ -44,13 +46,29 @@ export function renderBatchVersions(c) {
 }
 
 export async function runBatchVersionAction(action,id,c) {
-  if (!['submit-batch-version','select-batch-version','inspect-batch-version','download-batch-version'].includes(action)) return false;
+  if (!['remove-from-review','submit-batch-version','select-batch-version','inspect-batch-version','download-batch-version'].includes(action)) return false;
   const batch = c.state.batches.find(item=>item.id===c.view.versionBatchId);
   const material = c.state.materials.find(item=>item.id===id);
   if (!batch || !material || !batch.materialIds.includes(material.batchVersion?.baselineId || id) ||
     (material.batchVersion && material.batchVersion.batchId!==batch.id)) return true;
   const open = config=>openDialog({...config,userId:c.user.id,baseRevision:c.state.revision,getRevision:()=>c.state.revision});
-  if (action==='submit-batch-version') {
+  if (action==='remove-from-review') {
+    if (!c.role('pmo') || !activeBaselines(batch).includes(id)) return true;
+    const sourceMaterialId=activeBatchVersion(batch,id);
+    const choices=c.state.batches.filter(other=>other.id!==batch.id).flatMap(other=>activeBaselines(other).map(base=>{
+      const versionId=activeBatchVersion(other,base);
+      const version=c.state.materials.find(item=>item.id===versionId);
+      return {value:JSON.stringify([other.id,versionId]),label:`${other.title} · 《${version.name}》第 ${version.batchVersion?.number||1} 版`};
+    }));
+    open({key:`remove-from-review:${batch.id}:${id}`,title:'从当前评审移除',
+      description:`《${c.materialName(sourceMaterialId)}》将退出当前计划和待办。原 JSON、意见和回复可在历史快照中查阅。`,
+      fields:[{name:'destination',label:'并入批次、流程与版本',type:'select',choices,required:true,full:true,blank:'请选择承接流程及版本'}],
+      submit:'确认移除并保留历史',onSubmit:async({destination},revision)=>{
+        const [targetBatchId,targetMaterialId]=JSON.parse(destination);
+        await c.command('batch.review.remove',{batchId:batch.id,baselineId:id,sourceMaterialId,targetBatchId,targetMaterialId},revision);
+        c.toast('已从当前评审移除，原记录可在历史快照中查阅。');
+      }});
+  } else if (action==='submit-batch-version') {
     const currentId = activeBatchVersion(batch,id);
     if (!canHandleFeedback(c.user,feedbackOwnerDepartments(c.state).get(currentId))) return true;
     const versions = batchVersions(c.state,batch,id);
@@ -73,9 +91,8 @@ export async function runBatchVersionAction(action,id,c) {
       }
     });
   } else if (action==='select-batch-version') {
-    if(!c.role('pmo')||!material.batchVersion)return true;
+    if(!c.role('pmo')||!isPendingBatchVersion(batch,material))return true;
     const previousId = activeBatchVersion(batch,material.batchVersion.baselineId);
-    if (material.predecessorId!==previousId || material.batchVersion.selectedAt) return true;
     open({key:`select-batch-version:${id}`,title:'确认并切换评审版',
       description:`将《${material.name}》${label(material)}设为批次当前评审版。原版本和原反馈继续可查，新版从待走查开始。`,
       fields:[{name:'note',label:'确认说明',type:'textarea',required:true,full:true,rows:4}],

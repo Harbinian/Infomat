@@ -122,9 +122,7 @@ export class ArchitectureScene {
   constructor(viewport, labelLayer, onSelect) {
     this.viewport = viewport;
     this.labelLayer = labelLayer;
-    this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-    viewport.append(this.renderer.domElement);
+    this.renderer = null;
     this.scene = new T.Scene();
     this.camera = new T.OrthographicCamera(-10,10,8,-8,.05,2000);
     this.scene.add(new T.HemisphereLight(0xe1f4ff, 0x718491, 2));
@@ -140,18 +138,43 @@ export class ArchitectureScene {
     this.target = v(0,0,0); this.yaw = initialYaw; this.pitch = initialPitch; this.extent = 15;
     this.raycaster = new T.Raycaster();
     this.onSelect=onSelect;
-    this.bindControls(onSelect);
     this.observer = new ResizeObserver(() => this.draw());
-    this.observer.observe(viewport);
+    this.bindControls(onSelect);
   }
-  clear() {
+  pause() {
+    if (!this.renderer) return;
+    this.observer.disconnect();
+    this.endDrag?.();
+    // Disposing the GPU copies leaves geometry, camera and selections available for the next renderer.
+    this.disposeResources(this.scene);
+    const renderer = this.renderer;
+    this.renderer = null;
+    renderer.dispose();
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
+  }
+  resume() {
+    if (this.renderer) return;
+    const renderer = new T.WebGLRenderer({ antialias:true, alpha:true, powerPreference:'low-power' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    this.renderer = renderer;
+    this.viewport.append(renderer.domElement);
+    this.observer.observe(this.viewport);
+    if (this.fitWhenVisible) this.reset();
+    else this.draw();
+  }
+  disposeResources(group) {
     const geometries = new Set(), materials = new Set();
-    this.content.traverse(item => {
+    group.traverse(item => {
       if (item.geometry) geometries.add(item.geometry);
-      if (item.material) materials.add(item.material);
+      if (Array.isArray(item.material)) item.material.forEach(material => materials.add(material));
+      else if (item.material) materials.add(item.material);
     });
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
+  }
+  clear() {
+    this.disposeResources(this.content);
     this.content.clear(); this.labelLayer.replaceChildren(); this.objects.clear();
     this.connectionPaths=new Map();
     this.labels = []; this.hits = []; this.arrowPositions = []; this.selection = null; this.relationSelection = null;
@@ -310,6 +333,7 @@ export class ArchitectureScene {
   }
   reset() {
     this.yaw = initialYaw; this.pitch = initialPitch;
+    this.fitWhenVisible = !this.renderer || !this.viewport.clientHeight || !this.viewport.clientWidth;
     const bounds = new T.Box3().setFromObject(this.content);
     if (bounds.isEmpty()) { this.extent = 12; this.target.set(0,0,0); this.draw(); return; }
     bounds.getCenter(this.target); this.aim();
@@ -342,8 +366,10 @@ export class ArchitectureScene {
     }
   }
   draw() {
+    if (!this.renderer) return;
     const width = this.viewport.clientWidth, height = this.viewport.clientHeight;
     if (!width || !height) return;
+    if (this.fitWhenVisible) { this.reset(); return; }
     this.renderer.setSize(width,height,false);
     this.aim();
     const h = this.extent/2, w = h*width/height;
@@ -398,6 +424,10 @@ export class ArchitectureScene {
   bindControls(onSelect) {
     const el = this.viewport;
     let drag;
+    this.endDrag = () => {
+      if (drag && el.hasPointerCapture(drag.id)) el.releasePointerCapture(drag.id);
+      drag = null;
+    };
     el.addEventListener('contextmenu',event => event.preventDefault());
     el.addEventListener('pointerdown',event => {
       if (drag) return;

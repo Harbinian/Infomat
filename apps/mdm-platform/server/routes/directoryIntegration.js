@@ -17,10 +17,23 @@ function repo() {
   return repository;
 }
 
-function createDirectoryIntegrationRouter({ readSnapshot, env = process.env }) {
+function createDirectoryIntegrationRouter({ readSnapshot, readEmployees, env = process.env }) {
   const router = express.Router();
   const authorize = (req, res, next) => requireDirectoryClient(req, res, next, env);
+  if (readEmployees) {
+    router.get('/directory/employees', authorize, async (req,res) => {
+      if (!req.canReadEmployeeFeed) return res.sendStatus(403);
+      try {
+        res.json(await readEmployees(req.query.after));
+      } catch (error) {
+        logRequestFailure(req,error,{status:503});
+        res.status(503).json({code:'EMPLOYEE_FEED_UNAVAILABLE',error:'员工变更记录暂时无法读取，请核对同步位置及来源'});
+      }
+    });
+    router.all('/directory/employees', (_req,res) => res.set('Allow','GET').sendStatus(405));
+  }
   router.get('/directory', authorize, async (req, res) => {
+    if (!req.canReadDirectorySnapshot) return res.sendStatus(403);
     try {
       const { schema_version, source, snapshot_hash, departments, persons, offices } = await readSnapshot();
       res.json({ schema_version, source, snapshot_hash, departments:basicRows(departments,'departments'), persons:basicRows(persons,'persons'), offices:basicRows(offices,'offices') });

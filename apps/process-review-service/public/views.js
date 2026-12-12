@@ -1,6 +1,7 @@
 import {escape as e,array,short,tag,button as b,empty,heading,options,choices,field,dateTime,statusNames} from './ui.js';
-import {classifyHandoffs,describeActor,actorLane} from './handoffs.js';
-import {countersignHandoffReasons} from './walkthrough-findings.js';
+import {classifyHandoffs,describeActor,actorLane,actorDisplayName} from './handoffs.js';
+import {inventoryExecutionSummary} from './inventory-actors.js';
+import {confirmedHandoffReason,countersignHandoffReasons} from './walkthrough-findings.js';
 import {wheelZoomSpeeds} from './graph.js';
 import {walkEditFields, walkElementIndex} from './walk-edits.js';
 import {batchFreezeBlockers, walkCoverageReadiness} from './review-status.js';
@@ -11,11 +12,13 @@ import {renderEntryEditor, opinionEntryLabel, opinionProposerLabel, hasOpinionHi
 import {archivedOpinionVersions,isRoutineOpinion,opinionSourceVersion} from './opinion-handling.js';
 import {canHandleFeedback,canReadAllLedgerReplies,createFeedbackReplyLookup,listFeedback,opinionFeedbackKey} from './feedback-tasks.js';
 import {renderBatchVersions} from './batch-version-ui.js';
-import {activeBatchMaterialIds, isBatchReviewMaterial, walkBatchChoices} from './batch-versions.js';
+import {hasCurrentPlan, removalFor, activeBatchMaterialIds, isBatchReviewMaterial, pendingBatchVersions, walkBatchChoices} from './batch-versions.js';
+import {stepQuestionResponses} from './step-questions.js';
+import {planProcessNames,planReviewTopic,renderPlanDepartments} from './plan-departments.js';
 
 const materialOptions = c => c.state.materials.map(item=>({value:item.id,label:`${item.sourceDepartment||'待认领'} · ${short(item.name,52)} · ${materialSource(item).split(/[\\/]/).slice(-3).join('/')}`}));
 const jsonMatrixLink=(materialId,pointer)=>`http://${globalThis.location?.hostname||'127.0.0.1'}:9992/matrix?material=${encodeURIComponent(materialId)}&pointer=${encodeURIComponent(pointer)}`;
-const auditLabels={'review.scope_retain_only':'调整联合评审对象范围','walk.create':'新增走查元素','walk.remove':'移除走查元素','walk.edit':'保存走查修订','material.confirm':'确认材料版本','material.link_version':'关联后续版本','batch.create':'创建评审批次','batch.update':'调整批次计划','batch.freeze':'冻结批次','batch.version.submit':'提交批次新版','batch.version.select':'切换批次评审版','batch.feedback':'记录部门反馈','batch.coverage':'更新走查覆盖','batch.present':'更新投屏位置','opinion.save':'保存或提交意见','opinion.delete':'删除意见','opinion.restore':'恢复意见','opinion.handle':'标记意见已处理','feedback.comment':'添加 PMO 评论','issue.create':'形成评审问题','issue.assign':'分派跟进与复核','issue.respond':'提交跟进及证据','issue.review':'记录复核决定','issue.authority':'记录有权主体依据','issue.reopen':'重新打开问题','observation.save':'保存系统性观察','materials.import':'导入材料','import':'导入材料'};
+const auditLabels={'walk.questions.register':'登记步骤核对事项','walk.question.respond':'记录办理部门答复','review.scope_retain_only':'调整联合评审对象范围','walk.create':'新增走查元素','walk.remove':'移除走查元素','walk.edit':'保存走查修订','material.confirm':'确认材料版本','material.link_version':'关联后续版本','batch.create':'创建评审批次','batch.update':'调整批次计划','batch.freeze':'冻结批次','batch.version.submit':'提交批次新版','batch.version.select':'切换批次评审版','batch.feedback':'记录部门反馈','batch.coverage':'更新走查覆盖','batch.present':'更新投屏位置','opinion.save':'保存或提交意见','opinion.delete':'删除意见','opinion.restore':'恢复意见','opinion.handle':'标记意见已处理','feedback.comment':'添加 PMO 评论','issue.create':'形成评审问题','issue.assign':'分派跟进与复核','issue.respond':'提交跟进及证据','issue.review':'记录复核决定','issue.authority':'记录有权主体依据','issue.reopen':'重新打开问题','observation.save':'保存系统性观察','materials.import':'导入材料','import':'导入材料'};
 export function renderPage(c){
   if(c.view.route==='overview')return overview(c)+departmentCoverage({...c,state:{...c.state,materials:scopedMaterials(c.state)}});
   return ({feedback:feedbackPage,joint:renderJointReviews,materials:materials,history:materials,batches:batches,'batch-versions':renderBatchVersions,walk:walk,lineage:renderContextPage,opinions:myOpinions,issues:issues,observations:observations}[c.view.route]||overview)(c);
@@ -64,20 +67,35 @@ function feedbackCard(c,entry,ownerView,allowComment=false){
   </article>`;
 }
 
+function versionTaskCard(c,material,batch){
+  const version=material.batchVersion;
+  return `<article class="panel feedback-card version-task-card">
+    <header class="feedback-meta"><h2>${e(material.name)} · 第 ${e(version.number)} 版</h2>${b('对照前版 JSON','open-version-task',material.id,{small:true,primary:true})}</header>
+    <dl class="feedback-context">
+      <div>${field('评审批次',batch.title)}</div><div>${field('提交文件',version.fileName)}</div>
+      <div>${field('提交人',c.userName(version.submittedBy))}</div><div>${field('提交时间',dateTime(version.submittedAt))}</div>
+    </dl>
+    <div class="feedback-body"><h3>修订说明</h3><p class="text-preserve">${e(material.changeNote)}</p></div>
+  </article>`;
+}
+
 export function renderFeedbackTasks(c){
   const entries=listFeedback(c.state,{includeDeletedReplies:true}).sort((a,b)=>(b.at||'').localeCompare(a.at||''));
   const assigned=entries.filter(entry=>canHandleFeedback(c.user,entry.ownerDepartment));
-  const pending=assigned.filter(entry=>entry.requiresReply&&!entry.reply);
+  const pending=assigned.filter(entry=>entry.requiresReply&&!entry.reply&&!removalFor(c.state,entry.materialId));
   const handled=assigned.filter(entry=>entry.reply).sort((a,b)=>b.reply.at.localeCompare(a.reply.at));
-  const mine=entries.filter(entry=>entry.proposerDepartment&&entry.proposerDepartment===c.user.department);
+  const mine=entries.filter(entry=>!removalFor(c.state,entry.materialId)&&entry.proposerDepartment&&entry.proposerDepartment===c.user.department);
   const queues=[
+    ...(c.role('pmo')?[['versions','待确认换版申请',pendingBatchVersions(c.state),'暂无待确认的换版申请']]:[]),
     ...(c.role('representative')?[['pending','待处理',pending,'暂无待处理反馈'],['handled','已处理',handled,'暂无已处理反馈']]:[]),
     ['submitted','我提出的反馈',mine,'本部门暂无已提交反馈']
   ];
   const [active,label,items,emptyMessage]=queues.find(([id])=>id===c.view.feedbackQueue)||queues[0];
-  return `<div class="feedback-queues" role="group" aria-label="反馈范围">${queues.map(([id,title,rows])=>
+  const batches=new Map(c.state.batches.map(batch=>[batch.id,batch]));
+  const cards=items.map(entry=>active==='versions'?versionTaskCard(c,entry,batches.get(entry.batchVersion.batchId)):feedbackCard(c,entry,active!=='submitted'));
+  return `<div class="feedback-queues" role="group" aria-label="待办范围">${queues.map(([id,title,rows])=>
     `<button type="button" class="button" data-action="feedback-queue" data-id="${id}" aria-pressed="${id===active}">${title}<span>${rows.length}</span></button>`).join('')}</div>
-    <section class="list-cards" aria-label="${label}">${items.map(entry=>feedbackCard(c,entry,active!=='submitted')).join('')||`<div class="panel">${empty(emptyMessage)}</div>`}</section>`;
+    <section class="list-cards" aria-label="${label}">${cards.join('')||`<div class="panel">${empty(emptyMessage)}</div>`}</section>`;
 }
 
 function feedbackPage(c){
@@ -93,16 +111,30 @@ function overview(c){
     return `<button class="theme-tile" data-action="theme-materials" data-id="${e(theme.id)}"><span class="theme-tile-heading"><span class="theme-code">${e(theme.id)}</span><strong>${e(theme.name)}</strong><span>↗</span></span><span class="theme-tile-count"><b>${items.length}</b> 份材料 <span>${items.length-done} 份待确认</span></span><span class="theme-sources">材料来自：${e(sources.slice(0,2).join('、')||'尚无材料')}${sources.length>2?` 等${sources.length}个目录`:''}</span></button>`;
   }).join('')}</div></div></section><aside class="list-cards"><section class="panel"><header class="panel-header"><h2>本轮材料</h2></header><div class="panel-body coverage-key"><strong>${confirmed}<span> / ${materials.length}</span></strong><p>份材料版本已确认</p><div class="progress"><span style="width:${materials.length?confirmed/materials.length*100:0}%"></span></div></div></section><section class="panel"><header class="panel-header"><h2>最近活动</h2></header><div class="panel-body activity-list">${s.audit.slice(-3).reverse().map(item=>`<div class="activity">${e(auditLabels[item.operation||item.type]||'评审记录更新')}<small>${e(c.userName(item.actorId||item.userId))} · ${dateTime(item.time||item.at||item.createdAt||item.timestamp)}</small></div>`).join('')||'<span class="subtle-text">尚无操作记录</span>'}</div></section></aside></div>`;
 }
+function removalSummary(c,material) {
+  const removal=removalFor(c.state,material.id);
+  if(!removal)return '';
+  const target=c.state.batches.find(batch=>batch.id===removal.targetBatchId);
+  return `<p>已并入 ${e(target?.title)} · 《${e(c.materialName(removal.targetMaterialId))}》第 ${e(removal.targetVersion)} 版</p>
+    <small>${e(c.userName(removal.actorId))} · ${dateTime(removal.at)}</small>
+    ${b('查阅原批次版本','open-batch-versions',removal.batchId,{small:true})}`;
+}
 function materials(c){
   const page=c.view.route==='history'?'history':'materials',f=c.filters[page];
   const available=scopedMaterials(c.state,page==='history'?'history':'current');
   const departments=[...new Set(available.map(item=>item.sourceDepartment).filter(Boolean))];
   const rows=available.filter(item=>(!f.query||`${item.name} ${materialSource(item)} ${item.sourcePath}`.toLowerCase().includes(f.query.toLowerCase()))&&(!f.theme||(f.theme==='unassigned'?!item.themeId:item.themeId===f.theme))&&(!f.department||item.sourceDepartment===f.department)&&(!f.status||item.status===f.status));
-  return heading(page==='history'?'历史快照':'材料与版本',page==='history'?'本轮清单之外的既有材料；原意见、修订和版本关联继续保留。':'各部门在第19周主动提交、等待联合评审的对象；仅显示已核对清单中的材料。',page==='materials'&&c.role('pmo')&&!c.state.reviewRound?.retainOnly?b('导入 JSON 材料','import','',{primary:true}):'')+`<div class="toolbar"><input type="search" placeholder="搜索流程名称或来源路径" value="${e(f.query)}" data-filter="${page}.query" aria-label="搜索材料"><select data-filter="${page}.theme" aria-label="筛选主题">${options([...choices(c.state.themes),{value:'unassigned',label:'待分组'}],f.theme,'全部主题')}</select><select data-filter="${page}.department" aria-label="筛选提交部门">${options(departments.map(value=>({value,label:value})),f.department,'全部提交目录')}</select><select data-filter="${page}.status" aria-label="筛选材料状态">${options([{value:'pending',label:'待代表确认'},{value:'confirmed',label:'已确认版本'}],f.status,'全部确认状态')}</select><span class="spacer"></span><span class="subtle-text" data-filter-region="count">${rows.length} 份材料快照</span></div><section class="panel" data-filter-region="results"><div class="table-wrap"><table class="data-table"><thead><tr><th>流程材料 / 来源</th><th>提交目录 / 材料所述归属</th><th>候选主题</th><th>版本状态</th><th>操作</th></tr></thead><tbody>${rows.map(item=>`<tr><td><div class="material-title">${e(item.name)}</div><span class="file-path">${e(materialSource(item))}</span>${array(item.warnings).length?`<span class="tag amber">${item.warnings.length} 项待核对</span>`:''}</td><td>${e(item.sourceDepartment||'待认领')}<br><span class="subtle-text">材料所述：${e(item.declaredDepartment||'未填写')}</span></td><td>${e(c.themeName(item.themeId))}</td><td>${tag(item.status)}${item.predecessorId?'<div class="subtle-text">已关联前序快照</div>':''}</td><td><div class="table-actions">${b('查看','open-material',item.id,{small:true})}${c.role('representative')&&(!item.sourceDepartment||item.sourceDepartment===c.user.department)?b('确认版本','confirm-material',item.id,{small:true}):''}${c.role('pmo')?b('关联版本','link-version',item.id,{small:true}):''}</div></td></tr>`).join('')}</tbody></table></div>${rows.length?'':empty('没有符合条件的材料','调整筛选，或由 PMO 导入本地 JSON 材料。')}<div class="table-footnote">确认版本须由提交部门代表明确操作。文件名、修改日期和“最新”字样不自动赋予有效性。</div></section>`;
+  return heading(page==='history'?'历史快照':'材料与版本',page==='history'?'可查阅历史快照、已移除流程的原始材料和合并去向。':'各部门在第19周主动提交、等待联合评审的对象；仅显示已核对清单中的材料。',page==='materials'&&c.role('pmo')&&!c.state.reviewRound?.retainOnly?b('导入 JSON 材料','import','',{primary:true}):'')+`<div class="toolbar"><input type="search" placeholder="搜索流程名称或来源路径" value="${e(f.query)}" data-filter="${page}.query" aria-label="搜索材料"><select data-filter="${page}.theme" aria-label="筛选主题">${options([...choices(c.state.themes),{value:'unassigned',label:'待分组'}],f.theme,'全部主题')}</select><select data-filter="${page}.department" aria-label="筛选提交部门">${options(departments.map(value=>({value,label:value})),f.department,'全部提交目录')}</select><select data-filter="${page}.status" aria-label="筛选材料状态">${options([{value:'pending',label:'待代表确认'},{value:'confirmed',label:'已确认版本'}],f.status,'全部确认状态')}</select><span class="spacer"></span><span class="subtle-text" data-filter-region="count">${rows.length} 份材料快照</span></div><section class="panel" data-filter-region="results"><div class="table-wrap"><table class="data-table"><thead><tr><th>流程材料 / 来源</th><th>提交目录 / 材料所述归属</th><th>候选主题</th><th>版本状态</th><th>操作</th></tr></thead><tbody>${rows.map(item=>`<tr><td><div class="material-title">${e(item.name)}</div><span class="file-path">${e(materialSource(item))}</span>${removalSummary(c,item)}${array(item.warnings).length?`<span class="tag amber">${item.warnings.length} 项待核对</span>`:''}</td><td>${e(item.sourceDepartment||'待认领')}<br><span class="subtle-text">材料所述：${e(item.declaredDepartment||'未填写')}</span></td><td>${e(c.themeName(item.themeId))}</td><td>${tag(item.status)}${item.predecessorId?'<div class="subtle-text">已关联前序快照</div>':''}</td><td><div class="table-actions">${b('查看','open-material',item.id,{small:true})}${!removalFor(c.state,item.id)&&c.role('representative')&&(!item.sourceDepartment||item.sourceDepartment===c.user.department)?b('确认版本','confirm-material',item.id,{small:true}):''}${!removalFor(c.state,item.id)&&c.role('pmo')?b('关联版本','link-version',item.id,{small:true}):''}</div></td></tr>`).join('')}</tbody></table></div>${rows.length?'':empty('没有符合条件的材料','调整筛选，或由 PMO 导入本地 JSON 材料。')}<div class="table-footnote">确认版本须由提交部门代表明确操作。文件名、修改日期和“最新”字样不自动赋予有效性。</div></section>`;
 }
 function batches(c){
-  return heading('批次计划','按主题组织跨部门讨论，并逐部门核对参与和交接覆盖。',c.role('pmo')?b('新建批次','create-batch','',{primary:true}):'')+`<div class="list-cards">${c.state.batches.map(batch=>{
+  const names=planProcessNames(c.state,c.documents);
+  const explorer = renderPlanDepartments(c.state,c.view.planDepartment,names);
+  const materialById = new Map(c.state.materials.map(item=>[item.id,item]));
+  const actions = c.role('pmo') ? (c.archiveEnabled?b('查阅固化回执','archive-lookup'):'')+b('新建批次','create-batch','',{primary:true}) : '';
+  return heading('批次计划','按计划顺序核对各部门的流程和参与范围。',actions)+explorer+
+    (explorer?'<h2 class="plan-management-title">批次办理与模板</h2>':'')+`<div class="list-cards">${c.state.batches.filter(hasCurrentPlan).map(batch=>{
     const assigned=activeBatchMaterialIds(batch);
+    const topic = planReviewTopic(batch.priorityPlan,materialById.get(batch.priorityPlan?.departmentScope?.materialId));
     const count=assigned.filter(id=>batch.coverage?.[id]?.status==='reviewed').length;
     const candidates=scopedMaterials(c.state).filter(item=>item.themeId===batch.themeId).length;
     const entry=assigned.length?b('进入走查','open-batch',batch.id,{small:true,primary:true})+b('版本管理','open-batch-versions',batch.id,{small:true})
@@ -112,8 +144,8 @@ function batches(c){
     const blockers=canPlan?batchFreezeBlockers(batch,c.state):[];
     const planning=canPlan
       ?b(assigned.length?'编辑计划':'选入材料','edit-batch',batch.id,{small:true})+b('冻结批次','freeze-batch',batch.id,{small:true,disabled:blockers.length>0}):'';
-    const readiness=assigned.length&&blockers.length?`<div class="batch-blockers"><strong>冻结前待办理</strong><ul>${blockers.map(item=>`<li>${e(item)}</li>`).join('')}</ul></div>`:'';
-    return `<article class="batch-card"><div class="batch-top"><div><h3>${e(batch.title)}</h3><span class="subtle-text">${e(c.themeName(batch.themeId))}</span></div><div class="button-row">${tag(batch.status)}${entry}${planning}</div></div><div class="batch-meta"><span>主讲 / 主持：${e(c.userName(batch.leadId))}</span><span>记录员：${e(c.userName(batch.recorderId))}</span><span>参与者 ${array(batch.memberIds).length} 人</span><span>批次材料 ${assigned.length} 份</span><span>已走查 ${count} 份</span></div><div class="batch-materials">${array(batch.requiredDepartments).map(dept=>`<span class="tag blue">${e(dept)}</span>`).join('')||'<span class="subtle-text">尚未明确必须反馈的交接部门</span>'}</div><div class="subtle-text">${assigned.map(id=>e(c.materialName(id))).join('；')||`本批次待选材 · 本主题有 ${candidates} 份候选材料` }</div>${readiness}</article>`;
+    const readiness=assigned.length&&blockers.length?`<div class="batch-blockers"><strong>冻结前需核对的材料</strong><ul>${blockers.map(item=>`<li>${e(item)}</li>`).join('')}</ul></div>`:'';
+    return `<article class="batch-card"><div class="batch-top"><div><h3>${assigned.length===1?e(names.get(assigned[0])||'流程名称待核对'):e(batch.title)}</h3>${assigned.length===1?`<div class="subtle-text">批次名称　${e(batch.title)}</div>`:''}<span class="subtle-text">${e(c.themeName(batch.themeId))}</span>${topic?`<p class="batch-review-topic"><strong>主议题</strong>${e(topic)}</p>`: ''}</div><div class="button-row">${tag(batch.status)}${entry}${planning}</div></div><div class="batch-meta">${batch.leadId?`<span>主讲 / 主持：${e(c.userName(batch.leadId))}</span>`:''}${batch.recorderId?`<span>记录员：${e(c.userName(batch.recorderId))}</span>`:''}${array(batch.memberIds).length?`<span>参与者 ${batch.memberIds.length} 人</span>`:''}<span>批次材料 ${assigned.length} 份</span><span>已走查 ${count} 份</span></div>${array(batch.requiredDepartments).length?`<div class="batch-materials">${batch.requiredDepartments.map(dept=>`<span class="tag blue">${e(dept)}</span>`).join('')}</div>`:''}${assigned.length===1?'':`<div class="subtle-text">${assigned.map(id=>e(names.get(id)||'流程名称待核对')).join('；')||`本批次待选材 · 本主题有 ${candidates} 份候选材料` }</div>`}${readiness}</article>`;
   }).join('')||empty('尚无评审批次')}</div>`;
 }
 function walk(c){
@@ -144,7 +176,7 @@ function walk(c){
   const materialPrompt=matches.length?(includesCurrent?null:'请选择匹配流程 · 当前流程仍保持打开'):'没有匹配的流程 · 请调整筛选';
   const picker=`<div class="walk-material-picker" aria-label="筛选走查材料"><label>提交部门<select data-filter="walk.department" aria-label="筛选走查提交部门">${options(departments.map(value=>({value,label:value})),f.department,'全部提交部门')}</select></label><label>搜索流程<input type="search" data-filter="walk.query" aria-label="搜索走查流程" placeholder="流程名称、来源文件或路径" value="${e(f.query)}"></label><label>走查材料<select id="walk-material" aria-label="当前走查材料" aria-describedby="walk-material-count" data-filter-region="walk-material-options">${materialPrompt===null?'':`<option value="" selected>${e(materialPrompt)}</option>`}${options(materialChoices,material.id,null)}</select></label>${b('清除筛选','clear-walk-filters','',{small:true})}<div class="walk-picker-summary"><span id="walk-material-count" class="walk-material-count" data-filter-region="walk-material-count" role="status">匹配 ${matches.length} / ${available.length} 份${includesCurrent?'':' · 当前流程不在筛选结果中，仍保持打开'}</span>${batch?'<span id="walk-batch-help">按当前批次的材料范围浏览。</span>':''}</div></div>`;
   const edits=c.walkEdits(material.id);
-  const detailTabs=[['node','步骤 / 关系'],['data','数据与表单'],['lineage','数据血缘'],['list','步骤列表'],['handoffs','交接清单']];
+  const detailTabs=[['node','步骤 / 关系'],['questions','待核对事项'],['data','数据与表单'],['lineage','数据血缘'],['list','步骤列表'],['handoffs','交接清单']];
   if(reviewForMaterial(c,material.id))detailTabs.push(['vote','表决']);
   else if(v.detailTab==='vote')v.detailTab='node';
   const batchChoices=walkBatchChoices(s.batches);
@@ -152,14 +184,15 @@ function walk(c){
   const presenterControls=batch?`<label class="checkbox-label"><input type="checkbox" id="follow-presenter" ${v.follow?'checked':''}>跟随主持投屏</label>${b('发布投屏位置','present','',{small:true,disabled:true})}`:'';
   const coverageNames={pending:'待走查',needs_followup:'待续议',reviewed:'已完成走查'};
   const batchSummary=batch?`<span><strong>批次</strong>${e(statusNames[batch.status])}</span><span><strong>本快照走查</strong>${e(coverageNames[batch.coverage?.[material.id]?.status]||coverageNames.pending)}</span>`:'';
-  const versionLabel=batch?`第 ${material.batchVersion?.number||1} 版 · ${archival?'历史评审版':'当前评审版'}`:statusNames[material.status];
+  const versionLabel=batch?`${!material.batchVersion && material.predecessorId ? '材料修订版' : `第 ${material.batchVersion?.number||1} 版`} · ${archival?'历史评审版':'当前评审版'}`:statusNames[material.status];
   const roundLabel=s.reviewRound&&!batch?(material.currentSource?'本轮材料 · ':'历史快照 · '):'';
-  const versionNotice=archival?`<div class="form-callout">正在查看历史评审版，原意见和走查记录保留。${b('打开当前评审版','open-current-batch-version',material.id,{small:true})}</div>`:'';
+  const versionNotice=removalFor(s,material.id)?`<div class="form-callout">${removalSummary(c,material)}</div>`:archival?`<div class="form-callout">正在查看历史评审版，原意见和走查记录保留。${b('打开当前评审版','open-current-batch-version',material.id,{small:true})}</div>`:'';
   if(v.compare)return heading('并排材料对照','对照目的、边界、步骤和完成标准；此处不合并、不改写材料。',b('返回走查','compare'))+`<div class="comparison">${['Left','Right'].map(side=>`<section class="panel"><div class="panel-header"><select data-compare="compare${side}" aria-label="${side==='Left'?'左':'右'}侧对照材料">${options(materialOptions({...c,state:{...s,materials:s.materials.filter(item=>[v.compareLeft,v.compareRight].includes(item.id)||scopedMaterials(s,v.materialScope).includes(item))}}),v[`compare${side}`],'选择对照材料')}</select></div><div class="panel-body" id="compare-${side.toLowerCase()}">${empty('正在载入材料')}</div></section>`).join('')}</div>`;
-  return versionNotice+`<div class="walk-toolbar" data-active-versions="${e(activeIds.join(','))}" aria-label="流程走查工具"><h1>流程走查</h1>${batch?tag(archival?'pending':'reviewed',versionLabel):s.reviewRound?.retainOnly?'<span class="tag">第19周待联合评审材料</span>':`<label class="walk-batch-field">材料范围<select id="walk-scope" aria-label="选择走查材料范围">${options([{value:'current',label:'本轮材料 · 第19周'},{value:'history',label:'历史快照'}],v.materialScope,null)}</select></label>`}${batchPicker}<div class="button-row">${presenterControls}${b('并排对照','compare','',{small:true})}${theme?browseAll:''}</div></div>${picker}<div class="walk-layout"><section class="panel graph-panel"><header class="panel-header"><div><h3>${e(material.name)}</h3><span class="subtle-text">${roundLabel}${e(material.sourceDepartment||'待认领')} · ${e(c.themeName(material.themeId))} · ${e(versionLabel)}${edits.length?` · 共享走查修订 ${edits.length} 次`:''}</span></div><div class="graph-actions">${c.role('participant')&&c.canEditWalk()?b('新增步骤','create-walk-step','',{small:true,primary:true})+b('新增连线','create-walk-relation','',{small:true,disabled:true}):''}${b('−','graph-out','',{small:true})}${b('+','graph-in','',{small:true})}${b('定位入口','graph-entry','',{small:true,teal:true,disabled:true})}${b('清晰阅读','graph-readable','',{small:true})}${b('全图','graph-fit','',{small:true})}${b(v.projection?'退出投屏':'会议投屏','projection','',{small:true,teal:true})}</div></header><div class="graph-navigator"><label>定位步骤<select id="walk-step" aria-label="定位流程步骤"><option value="">正在载入步骤</option></select></label><label class="section-select-label" hidden title="按画布从左到右定位一段的首个步骤">图面分段<select id="walk-section" aria-label="定位图面分段"></select></label><label class="lane-select-label">查看部门<select id="walk-lane" aria-label="定位部门泳道"><option value="">全部部门泳道</option></select></label><label class="wheel-speed-label">滚轮缩放<select id="walk-wheel-speed" aria-label="滚轮缩放速度">${options(wheelZoomSpeeds,v.wheelZoomSpeed,null)}</select></label><div class="handoff-toolbar"><label class="checkbox-label"><input type="checkbox" id="handoff-focus" ${v.handoffFocus?'checked':''}>突出跨部门交接</label><span id="handoff-count"></span><span class="line-legend"><i class="cross"></i>跨部门 <i class="pending"></i>待核对</span></div></div><div id="graph" class="graph-container" aria-label="可缩放部门泳道流程图"></div><div id="graph-position" class="graph-position" role="status"></div><div id="graph-warning" class="graph-warning" hidden></div><div class="graph-caption">按部门泳道查看分工，归属不明的步骤列入“待核对”；箭头表示当前走查关系。点击连线查看两端职责并记录意见。</div>${materialProvenance(material,c)}${batch?b('批次版本','open-batch-versions',batch.id,{small:true}):''}${edits.length?`<details class="disclosure walk-history"><summary>共享走查修订（${edits.length} 次）</summary><div id="walk-revision-history"></div></details>`:""}<div class="scope-summary"><span><strong>版本</strong>${e(versionLabel)}</span>${batchSummary}</div></section><aside class="panel details-panel"><section id="walk-arrangement" class="walk-arrangement" aria-label="联合评审安排" data-revision="${s.revision}">${renderWalkArrangement(c)}</section><section id="walk-coverage" class="walk-coverage" aria-label="当前材料走查状态">${renderWalkCoverage(c)}</section><div class="detail-tabs">${detailTabs.map(([key,label])=>`<button class="detail-tab ${v.detailTab===key?'active':''}" data-detail-tab="${key}" aria-pressed="${v.detailTab===key}">${label}</button>`).join('')}</div><div id="walk-detail" class="detail-content" role="region" aria-label="走查详情" tabindex="-1">${empty('选择节点查看详情')}</div><section class="opinion-editor">${renderWalkOpinionEditor(c)}</section></aside></div><section id="walk-discussion" class="panel section-spacer" data-revision="${s.revision}">${renderWalkDiscussion(c)}</section>`;
+  return versionNotice+`<div class="walk-toolbar" data-active-versions="${e(activeIds.join(','))}" aria-label="流程走查工具"><h1>流程走查</h1>${batch?tag(archival?'pending':'reviewed',versionLabel):removalFor(s,material.id)?'<span class="tag">已移入历史</span>':s.reviewRound?.retainOnly?'<span class="tag">第19周待联合评审材料</span>':`<label class="walk-batch-field">材料范围<select id="walk-scope" aria-label="选择走查材料范围">${options([{value:'current',label:'本轮材料 · 第19周'},{value:'history',label:'历史快照'}],v.materialScope,null)}</select></label>`}${batchPicker}<div class="button-row">${presenterControls}${b('并排对照','compare','',{small:true})}${theme?browseAll:''}</div></div>${picker}<div class="walk-layout"><section class="panel graph-panel"><header class="panel-header"><div><h3>${e(material.name)}</h3><span class="subtle-text">${roundLabel}${e(material.sourceDepartment||'待认领')} · ${e(c.themeName(material.themeId))} · ${e(versionLabel)}${edits.length?` · 共享走查修订 ${edits.length} 次`:''}</span></div><div class="graph-actions">${c.role('participant')&&c.canEditWalk()?b('新增步骤','create-walk-step','',{small:true,primary:true})+b('新增连线','create-walk-relation','',{small:true,disabled:true}):''}${b('−','graph-out','',{small:true})}${b('+','graph-in','',{small:true})}${b('定位入口','graph-entry','',{small:true,teal:true,disabled:true})}${b('清晰阅读','graph-readable','',{small:true})}${b('全图','graph-fit','',{small:true})}${b(v.projection?'退出投屏':'会议投屏','projection','',{small:true,teal:true})}</div></header><div class="graph-navigator"><label>定位步骤<select id="walk-step" aria-label="定位流程步骤"><option value="">正在载入步骤</option></select></label><label class="section-select-label" hidden title="按画布从左到右定位一段的首个步骤">图面分段<select id="walk-section" aria-label="定位图面分段"></select></label><label class="lane-select-label">查看部门<select id="walk-lane" aria-label="定位部门泳道"><option value="">全部部门泳道</option></select></label><label class="wheel-speed-label">滚轮缩放<select id="walk-wheel-speed" aria-label="滚轮缩放速度">${options(wheelZoomSpeeds,v.wheelZoomSpeed,null)}</select></label><div class="handoff-toolbar"><label class="checkbox-label"><input type="checkbox" id="handoff-focus" ${v.handoffFocus?'checked':''}>突出跨部门交接</label><span id="handoff-count"></span><span class="line-legend"><i class="outgoing"></i>引出 <i class="incoming"></i>引入 <i class="cross"></i>跨部门 <i class="pending"></i>待核对</span></div></div><div id="graph" class="graph-container" aria-label="可缩放部门泳道流程图"></div><div id="graph-position" class="graph-position" role="status"></div><div id="graph-warning" class="graph-warning" hidden></div><div class="graph-caption">按部门泳道查看分工，归属不明的步骤列入“待核对”；箭头指向接收步骤，连线交会处的留白表示线路跨过。点击连线查看两端职责并记录意见。</div>${materialProvenance(material,c)}${batch?b('批次版本','open-batch-versions',batch.id,{small:true}):''}${edits.length?`<details class="disclosure walk-history"><summary>共享走查修订（${edits.length} 次）</summary><div id="walk-revision-history"></div></details>`:""}<div class="scope-summary"><span><strong>版本</strong>${e(versionLabel)}</span>${batchSummary}</div></section><aside class="panel details-panel"><section id="walk-arrangement" class="walk-arrangement" aria-label="联合评审安排" data-revision="${s.revision}">${renderWalkArrangement(c)}</section><section id="walk-coverage" class="walk-coverage" aria-label="当前材料走查状态">${renderWalkCoverage(c)}</section><div class="detail-tabs">${detailTabs.map(([key,label])=>`<button class="detail-tab ${v.detailTab===key?'active':''}" data-detail-tab="${key}" aria-pressed="${v.detailTab===key}">${label}</button>`).join('')}</div><div id="walk-detail" class="detail-content" role="region" aria-label="走查详情" tabindex="-1">${empty('选择节点查看详情')}</div><section class="opinion-editor">${renderWalkOpinionEditor(c)}</section></aside></div><section id="walk-discussion" class="panel section-spacer" data-revision="${s.revision}">${renderWalkDiscussion(c)}</section>`;
 }
 export function renderWalkOpinionEditor(c){
   const buffer=c.opinionBuffer();
+  if(removalFor(c.state,c.view.materialId)&&!buffer.text?.trim())return '<p>已移入历史，可在下方查看原意见和回复。</p>';
   const quick=!buffer.parked&&c.role('participant')&&c.canEditWalk()?`<div class="button-row" role="group" aria-label="快捷填写意见">${Object.entries(quickOpinionTexts).map(([id,label])=>b(label,'fill-quick-opinion',id,{small:true,primary:true})).join('')}</div>`:'';
   const title=!buffer.parked&&buffer.opinionId?'更正 / 续写已录入意见':'记录意见';
   const input=`<textarea id="opinion-text" aria-labelledby="opinion-editor-title" aria-describedby="editor-context" ${buffer.parked?'disabled':''} placeholder="记录事实、分歧、影响或需补充的证据；不确定内容请明确说明。">${buffer.parked?'':e(buffer.text)}</textarea>`;
@@ -183,15 +216,19 @@ export function renderOpinionConflict(c){
 }
 export function renderWalkDiscussion(c){
   const v=c.view;
-  const opinions=c.state.opinions.filter(item=>!item.removal?.deleted&&item.materialId===v.materialId&&(!v.batchId||item.batchId===v.batchId));
+  const removed=removalFor(c.state,v.materialId);
+  const opinions=c.state.opinions.filter(item=>!item.removal?.deleted&&item.materialId===v.materialId&&
+    (removed||!v.batchId||item.batchId===v.batchId));
+  const threadFor=walkOpinionThreads(c);
   const cards=opinions.map(item=>`<article class="opinion-card">
     <div class="meta"><span>${e(opinionEntryLabel(item,c.userName))} · ${dateTime(item.createdAt)}</span>${tag(item.status)}</div>
     <p class="discussion-position"><strong>意见位置</strong>${renderOpinionPosition(item)}</p>
     <p class="text-preserve">${e(item.text)}</p>
+    ${item.status==='submitted'?threadFor(item):''}
     <div class="button-row">
       ${b(item.nodeRef?'定位节点':item.relationRef?'定位连线':'查看全图','open-opinion-source',item.id,{small:true})}
-      ${item.authorId===c.user.id?b(item.status==='draft'?'继续编辑':'更正意见','edit-opinion',item.id,{small:true})+b('删除意见','delete-opinion',item.id,{small:true,danger:true}):''}
-      ${c.role('recorder')&&item.status==='submitted'&&!isRoutineOpinion(item)?b('据此形成问题','issue-from-opinion',item.id,{small:true}):''}
+      ${!removalFor(c.state,item.materialId)&&item.authorId===c.user.id?b(item.status==='draft'?'继续编辑':'更正意见','edit-opinion',item.id,{small:true})+b('删除意见','delete-opinion',item.id,{small:true,danger:true}):''}
+      ${!removed&&c.role('recorder')&&item.status==='submitted'&&!isRoutineOpinion(item)?b('据此形成问题','issue-from-opinion',item.id,{small:true}):''}
       ${hasOpinionHistory(item)?b('查看录入历史','opinion-history',item.id,{small:true}):''}
     </div>
   </article>`).join('');
@@ -269,33 +306,51 @@ function renderDataAndForms(c,document){
   const other=otherData.length+otherForms.length;
   return `<div class="walk-data-navigation"><span>${nodeRef?`当前步骤：${e(node.behavior_name||'未命名步骤')}`:'整份流程'}</span><div class="button-row" aria-label="定位表格分组"><button type="button" class="button small" data-walk-data-section="data-objects">数据对象 ${primaryData.length}</button><button type="button" class="button small" data-walk-data-section="forms">表单 ${primaryForms.length}</button></div></div><p class="subtle-text">点击字段或表单项名称，可在数据矩阵中逐项评审；原始快照与共享走查修订分别保留。</p>${section('data-objects','数据对象',primaryData,renderObject,dataEmpty)}${section('forms','表单',primaryForms,renderForm,formsEmpty)}${other?`<details class="walk-data-record other-walk-data"><summary>查看其余数据与表单（${other}）</summary><div class="walk-data-record-body">${otherData.map(item=>renderObject(item,false)).join('')}${otherForms.map(item=>renderForm(item,false)).join('')}</div></details>`:''}`;
 }
+function stepQuestionPanel(c, document, node, compact=false){
+  const index=walkElementIndex(document,'step',node);
+  const questions=(c.state.stepReviewQuestions||[]).filter(item=>item.materialId===c.view.materialId &&
+    (!c.view.batchId||item.batchId===c.view.batchId) && item.index===index && item.elementRef===node.behavior_ref);
+  if(!questions.length)return '';
+  return questions.map(question=>{
+    const {answers,departments}=stepQuestionResponses(question,array(c.state.audit));
+    const status=departments.length?departments.map(d=>`${d.name} · ${d.label}`).join(' / '):'待办理部门核对';
+    if(compact)return `<p class="subtle-text">${e(status)}</p>`;
+    const canAnswer=c.state.batches.some(batch=>batch.id===question.batchId&&activeBatchMaterialIds(batch).includes(question.materialId)) &&
+      (c.role('representative')||c.role('pmo')||c.role('recorder'));
+    return `<section class="step-review-question" data-step-question="${e(question.id)}" tabindex="-1"><h3>步骤核对事项</h3><p><strong>${e(question.prompt)}</strong></p><p>${e(status)}</p>${answers.length?`<details class="disclosure"><summary>查看部门答复（${answers.length}）</summary>${answers.map(({detail:d,time,actorId})=>`<p><strong>${e(d.department)} · ${e(d.speaker)}</strong> · ${d.outcome==='confirmed'?'本部门已确认':'仍待核对'}<br>${e(d.response)}<br><small>${e(dateTime(time))} · ${d.entryMode==='self'?'部门身份登记':'会议代录'} · ${e(c.userName(actorId))}</small></p>`).join('')}</details>`:''}${canAnswer?b(c.role('representative')?'记录本部门核对结果':'代录现场部门答复','respond-step-question',question.id,{small:true}):''}${c.view.returnQuestionId===question.id?b('返回待核对事项','back-to-question-list','',{small:true}):''}</section>`;
+  }).join('');
+}
+
 export function renderWalkDetails(c,document){
+  if(c.view.detailTab==='questions')return '<section aria-label="当前批次待核对事项" data-question-list>正在载入批次事项…</section>';
   if(!document)return empty('正在载入材料');
   if(c.view.detailTab==='vote')return renderWalkVote(c,document);
   if(c.view.detailTab==='lineage')return renderMaterialContext(c);
   const handoffs=classifyHandoffs(document,c.state.departments,c.state.organizationCatalog?.roles_by_department);
   if(c.view.detailTab==='handoffs'){
-    const cross=handoffs.filter(item=>item.kind==='cross'),pending=handoffs.filter(item=>item.kind==='pending'),internal=handoffs.filter(item=>item.kind==='internal'),scoped=handoffs.filter(item=>item.kind==='scope');
+    const cross=handoffs.filter(item=>item.kind==='cross'),pending=handoffs.filter(item=>item.kind==='pending'),internal=handoffs.filter(item=>item.kind==='internal'),scoped=handoffs.filter(item=>item.kind==='scope'),control=handoffs.filter(item=>item.kind==='control');
     const cards=items=>items.map(item=>`<button class="handoff-card ${item.kind}" data-relation-index="${item.index}"><strong>${e(item.label)}</strong><span>${e(item.source?.node.behavior_name||'起点待核对')} → ${e(item.target?.node.behavior_name||'终点待核对')}</span>${item.relation.condition?`<small>${e(item.relation.condition)}</small>`:''}</button>`).join('');
-    return `<div class="handoff-intro">按当前走查内容中的办理角色与分配规则提示交接。全公司适用按事项确定具体办理部门；缺少办理角色或规则的步骤保留待核对，不按目录归属推定。</div><h3>跨部门交接 <span class="count">${cross.length}</span></h3>${cards(cross)||'<p class="subtle-text">当前材料尚无两端均明确到固定部门的交接。</p>'}<details class="disclosure" ${scoped.length?'open':''}><summary>按事项衔接（${scoped.length}）</summary>${cards(scoped)}</details><details class="disclosure" ${!cross.length&&!scoped.length?'open':''}><summary>交接部门待核对（${pending.length}）</summary>${cards(pending)}</details><details class="disclosure"><summary>同部门流转（${internal.length}）</summary>${cards(internal)}</details>`;
+    return `<div class="handoff-intro">按当前走查内容中的办理角色与分配规则提示交接。全公司适用按事项确定具体办理部门；缺少办理角色或规则的步骤保留待核对，不按目录归属推定。</div><h3>跨部门交接 <span class="count">${cross.length}</span></h3>${cards(cross)||'<p class="subtle-text">当前材料尚无两端均明确到固定部门的交接。</p>'}<details class="disclosure" ${scoped.length?'open':''}><summary>按事项衔接（${scoped.length}）</summary>${cards(scoped)}</details><details class="disclosure" ${!cross.length&&!scoped.length?'open':''}><summary>交接部门待核对（${pending.length}）</summary>${cards(pending)}</details><details class="disclosure"><summary>流程控制衔接（${control.length}）</summary>${cards(control)}</details><details class="disclosure"><summary>同部门流转（${internal.length}）</summary>${cards(internal)}</details>`;
   }
   if(c.view.detailTab==='list'){
     const groups=new Map();
-    array(document.behaviors).forEach((node,index)=>{const actor=describeActor(node,c.state.departments,c.state.organizationCatalog?.roles_by_department),key=actorLane(actor).id;if(!groups.has(key))groups.set(key,{label:actorLane(actor).label,items:[]});groups.get(key).items.push({node,index,actor});});
+    array(document.behaviors).forEach((node,index)=>{const actor=describeActor(node,c.state.departments,c.state.organizationCatalog?.roles_by_department,document),key=actorLane(actor).id;if(!groups.has(key))groups.set(key,{label:actorLane(actor).label,items:[]});groups.get(key).items.push({node,index,actor});});
     const keys=[...groups.keys()].filter(key=>key!=='pending');if(groups.has('pending'))keys.push('pending');
-    return keys.filter(key=>!c.view.laneId||c.view.laneId===key).map(key=>{const group=groups.get(key);return `<section class="lane-step-group ${key==='pending'?'pending':''}"><h3>${e(group.label)} <span class="count">${group.items.length}步</span></h3>${group.items.map(({node,index,actor})=>`<div class="step-item"><button class="button subtle small" data-node-index="${index}">${index+1}. ${e(node.behavior_name)}</button><p>${e(actor.role||'办理角色待补充')}</p>${key==='pending'?`<p>${e(actor.reason)}</p>`:''}</div>`).join('')}</section>`;}).join('');
+    return keys.filter(key=>!c.view.laneId||c.view.laneId===key).map(key=>{const group=groups.get(key);return `<section class="lane-step-group ${key==='pending'?'pending':''}"><h3>${e(group.label)} <span class="count">${group.items.length}步</span></h3>${group.items.map(({node,index,actor})=>`<div class="step-item"><button class="button subtle small" data-node-index="${index}">${index+1}. ${e(node.behavior_name)}</button><p>${e(actorDisplayName(actor))}</p>${stepQuestionPanel(c,document,node,true)}${key==='pending'?`<p>${e(actor.reason)}</p>`:''}</div>`).join('')}</section>`;}).join('');
   }
   if(c.view.detailTab==='data')return renderDataAndForms(c,document);
   const node=c.view.selectedNode,relation=c.view.selectedRelation;
   if(relation){
     const item=handoffs.find(h=>h.relation===relation),source=item?.source,target=item?.target;
-    const kindLabel=({cross:'跨部门交接',internal:'同部门流转',scope:'全公司适用范围衔接'})[item?.kind]||'交接部门待核对';
+    const material=c.state.materials.find(value=>value.id===c.view.materialId);
+    const finding=confirmedHandoffReason(material?.sha256,document,relation);
+    const kindLabel=({cross:'跨部门交接',internal:'同部门流转',scope:'全公司适用范围衔接',control:'流程控制衔接'})[item?.kind]||'交接部门待核对';
     const countersignReasons=countersignHandoffReasons(item);
     const reasons=[...array(item?.reasons),...countersignReasons];
-    const detailTitle=reasons.join(' · ')||item?.label||'流程关系';
-    const reviewLabel=countersignReasons.length?'会签步骤待核对':'';
+    const detailTitle=finding||reasons.join(' · ')||item?.label||'流程关系';
+    const reviewLabel=finding?'待核对':countersignReasons.length?'会签步骤待核对':'';
     const detailSubtitle=reviewLabel?`${reviewLabel} · ${item?.label||'流程关系'}`:kindLabel;
-    return `<div class="handoff-banner ${reviewLabel?'pending':item?.kind||'pending'}"><span>${e(detailSubtitle)}</span><h3>${e(detailTitle)}</h3></div><div class="handoff-endpoints"><div class="handoff-fact"><strong>交出方</strong>${source?`<p>${e(source.actor.role||'办理角色未填写')}</p><button class="neighbor-step" data-node-index="${source.index}">${e(source.node.behavior_name)}</button>${source.actor.status==='pending'?`<small>${e(source.actor.reason)}</small>`:''}`:'起点待核对'}</div><div class="handoff-fact"><strong>接收方</strong>${target?`<p>${e(target.actor.role||'办理角色未填写')}</p><button class="neighbor-step" data-node-index="${target.index}">${e(target.node.behavior_name)}</button>${target.actor.status==='pending'?`<small>${e(target.actor.reason)}</small>`:''}`:'终点待核对'}</div></div>${walkEditControls(c,'relation',walkElementIndex(document,'relation',relation))}${b('记录本交接意见','record-handoff','',{small:true,primary:true})}<p class="handoff-record-help">提交意见后，由记录员确认需要核实或处理，再整理为问题。</p><dl>${field('交出内容',source?.node.output_description)}${field('接收要求',target?.node.input_description)}${field('流转条件',relation.condition||'材料未填写条件')}${field('接收方完成标准',target?.node.completion_standard)}</dl><details class="disclosure"><summary>查看两端部门分配依据</summary><dl>${field('交出方分配规则',source?.node.actor_position_rule)}${field('接收方分配规则',target?.node.actor_position_rule)}</dl></details>`;
+    return `<div class="handoff-banner ${reviewLabel?'pending':item?.kind||'pending'}"><span>${e(detailSubtitle)}</span><h3>${e(detailTitle)}</h3></div><div class="handoff-endpoints"><div class="handoff-fact"><strong>交出方</strong>${source?`<p>${e(actorDisplayName(source.actor))}</p><button class="neighbor-step" data-node-index="${source.index}">${e(source.node.behavior_name)}</button>${source.actor.status==='pending'?`<small>${e(source.actor.reason)}</small>`:''}`:'起点待核对'}</div><div class="handoff-fact"><strong>接收方</strong>${target?`<p>${e(actorDisplayName(target.actor))}</p><button class="neighbor-step" data-node-index="${target.index}">${e(target.node.behavior_name)}</button>${target.actor.status==='pending'?`<small>${e(target.actor.reason)}</small>`:''}`:'终点待核对'}</div></div>${walkEditControls(c,'relation',walkElementIndex(document,'relation',relation))}${b('记录本交接意见','record-handoff','',{small:true,primary:true})}<p class="handoff-record-help">提交意见后，由记录员确认需要核实或处理，再整理为问题。</p><dl>${field('交出内容',source?.node.output_description)}${field('接收要求',target?.node.input_description)}${field('流转条件',relation.condition||'材料未填写条件')}${field('接收方完成标准',target?.node.completion_standard)}</dl><details class="disclosure"><summary>查看两端部门分配依据</summary><dl>${field('交出方分配规则',source?.node.actor_position_rule)}${field('接收方分配规则',target?.node.actor_position_rule)}</dl></details>`;
   }
   if(node){
     const steps=array(document.behaviors),relations=array(document.flow_relations);
@@ -303,9 +358,14 @@ export function renderWalkDetails(c,document){
       const ref=r[direction==='before'?'from_behavior_ref':'to_behavior_ref'],matches=steps.map((n,i)=>({n,i})).filter(({n})=>n.behavior_ref===ref);
       return matches.length===1?`<button class="neighbor-step" data-node-index="${matches[0].i}" title="${e(r.condition||'材料未列流转条件')}">${direction==='before'?'←':'→'} ${e(matches[0].n.behavior_name)}${r.condition?`<small>${e(r.condition)}</small>`:''}</button>`:`<span class="subtle-text">关联步骤待核对</span>`;
     }).join('');
-    const actor=describeActor(node,c.state.departments,c.state.organizationCatalog?.roles_by_department);
+    const actor=describeActor(node,c.state.departments,c.state.organizationCatalog?.roles_by_department,document);
     const countersign=array(node.countersign_target_departments).filter(name=>typeof name==='string'&&name.trim());
-    return `<div class="step-heading"><span class="step-number">${steps.indexOf(node)+1}</span><div><h3>${e(node.behavior_name)}</h3><span class="actor-chip">${e(node.current_actor_role||'办理角色待补充')}</span></div></div>${walkEditControls(c,'step',walkElementIndex(document,'step',node))}<div class="lane-membership">泳道：${e(actorLane(actor).label)}<small>${e(actor.reason)}</small>${countersign.length?`<small>会签对象：${e(countersign.join('、'))}</small>`:''}</div><div class="handoff-neighbors"><div><strong>从哪里来</strong>${neighbors('before')||'<span class="subtle-text">材料未列前置关系</span>'}</div><div><strong>交给谁 / 下一步</strong>${neighbors('after')||'<span class="subtle-text">材料未列后续关系</span>'}</div></div><dl>${field('办理说明',node.behavior_description)}${field('输入',node.input_description)}${field('完成标准',node.completion_standard)}${field('输出',node.output_description)}</dl><details class="disclosure"><summary>查看触发、前置条件与时限</summary><dl>${field('触发条件',node.trigger)}${field('前置条件',node.precondition)}${field('时限',node.timing)}</dl></details>`;
+    const executionSummary = inventoryExecutionSummary(node, document);
+    const inventoryStep = ['main', 'reuse', 'catalog', 'enums', 'dqn'].some(key => document.process?.process_ref === 'process_erp_inventory_' + key + '_v9');
+    const guidance = inventoryStep && node.behavior_description
+      ? `<section class="inventory-step-guidance" aria-label="办理说明"><strong>办理说明</strong>${executionSummary ? `<div class="subtle-text inventory-execution-mode">${e(executionSummary)}</div>` : ''}<p>${e(node.behavior_description)}</p></section>`
+      : '';
+    return `<div class="step-heading"><span class="step-number">${steps.indexOf(node)+1}</span><div><h3>${e(node.behavior_name)}</h3><span class="actor-chip">${e(actorDisplayName(actor))}</span></div></div>${guidance}${stepQuestionPanel(c,document,node)}${walkEditControls(c,'step',walkElementIndex(document,'step',node))}<div class="lane-membership">泳道：${e(actorLane(actor).label)}<small>${e(actor.reason)}</small>${countersign.length?`<small>会签对象：${e(countersign.join('、'))}</small>`:''}</div><div class="handoff-neighbors"><div><strong>从哪里来</strong>${neighbors('before')||'<span class="subtle-text">材料未列前置关系</span>'}</div><div><strong>交给谁 / 下一步</strong>${neighbors('after')||'<span class="subtle-text">材料未列后续关系</span>'}</div></div><dl>${guidance?'':field('办理说明',node.behavior_description)}${field('输入',node.input_description)}${field('完成标准',node.completion_standard)}${field('输出',node.output_description)}</dl><details class="disclosure"><summary>查看触发、前置条件与时限</summary><dl>${field('触发条件',node.trigger)}${field('前置条件',node.precondition)}${field('时限',node.timing)}</dl></details>`;
   }
   return `<h3>流程范围</h3><dl>${field('目的',document.process?.purpose)}${field('范围',document.process?.scope)}</dl><div class="muted-block">点击流程节点或连线，查看本步骤的角色、输入输出和完成标准。</div>`;
 }
@@ -341,6 +401,50 @@ function publicComment(c,comment){
 function commentThread(c,comments){
   return comments.length?`<section class="pmo-thread"><h3>PMO 评论</h3>${comments.map(comment=>publicComment(c,comment)).join('')}</section>`:'';
 }
+function visibleOpinionReplies(c){
+  return (canReadAllLedgerReplies(c.user) ? c.state.issueLedgerOpinionReplies ?? c.state.feedbackReplies : c.state.feedbackReplies) ?? [];
+}
+function walkOpinionThreads(c){
+  const threads=new Map();
+  function group(key,version){
+    if(!threads.has(key))threads.set(key,new Map());
+    const versions=threads.get(key);
+    if(!versions.has(version))versions.set(version,{replies:[],comments:[]});
+    return versions.get(version);
+  }
+  for(const reply of visibleOpinionReplies(c))group(reply.key,reply.version).replies.push(reply);
+  for(const event of array(c.state.audit)){
+    if(event.operation==='feedback.comment' && event.detail.opinionId){
+      group(opinionFeedbackKey(event.detail.opinionId),event.detail.version).comments.push(event);
+    }
+  }
+  return opinion=>{
+    const versions=threads.get(opinionFeedbackKey(opinion.id)) ?? new Map();
+    const current=opinionSourceVersion(opinion);
+    const sources=new Map([[current,opinion]]);
+    for(const change of array(opinion.history).slice().reverse()){
+      const snapshot=change.before;
+      if(snapshot?.status==='submitted')sources.set(opinionSourceVersion(snapshot),snapshot);
+    }
+    let replies=0,comments=0;
+    const sections=[];
+    for(const version of new Set([...sources.keys(),...versions.keys()])){
+      const thread=versions.get(version);
+      if(!thread)continue;
+      replies+=thread.replies.length;
+      comments+=thread.comments.length;
+      const source=sources.get(version);
+      const header=version===current?'本版意见':source?'更正前的意见 · '+dateTime(source.updatedAt||source.createdAt):'历史意见版本 · '+e(version);
+      sections.push(`<section class="walk-thread-version"><strong>${header}</strong>
+        ${source&&version!==current?`<p class="text-preserve">${e(source.text)}</p>`:''}
+        ${thread.replies.map(reply=>feedbackReply(c,reply,'归口部门回复')).join('')}${commentThread(c,thread.comments)}</section>`);
+    }
+    const key=JSON.stringify([c.user.id,c.view.batchId||'',opinion.id]);
+    return `<details class="walk-opinion-thread" data-walk-thread="${e(key)}">
+      <summary>回复（${replies}）和 PMO 评论（${comments}）</summary>
+      ${sections.join('')||'<p class="subtle-text">当前身份暂无可查看的回复或 PMO 评论。</p>'}</details>`;
+  };
+}
 function batchLedgerFeedback(c,comments){
   const pmo=c.role('pmo');
   const replies=canReadAllLedgerReplies(c.user) ? c.state.issueLedgerBatchReplies ?? c.state.feedbackReplies : c.state.feedbackReplies;
@@ -363,8 +467,7 @@ function batchLedgerFeedback(c,comments){
     ${cards.join('')||`<p class="subtle-text">${emptyText}</p>`}</div></details>`;
 }
 function ledgerFeedbackRenderer(c,comments){
-  const replies=canReadAllLedgerReplies(c.user) ? c.state.issueLedgerOpinionReplies ?? c.state.feedbackReplies : c.state.feedbackReplies;
-  const findReply=createFeedbackReplyLookup(replies);
+  const findReply=createFeedbackReplyLookup(visibleOpinionReplies(c));
   const byOpinion=new Map();
   for(const comment of comments){
     const id=comment.detail.opinionId;
@@ -412,7 +515,7 @@ function ledgerOpinionCard(c,{opinion,handling,archivedAt,version=opinionSourceV
 function pendingOpinions(c,renderFeedback){
   const linked=new Set(c.state.issues.flatMap(issue=>array(issue.opinionIds)));
   const submitted=c.state.opinions.filter(opinion=>opinion.status==='submitted');
-  const pending=submitted.filter(opinion=>!opinion.removal?.deleted&&!linked.has(opinion.id)&&!isRoutineOpinion(opinion)).map(opinion=>({opinion}));
+  const pending=submitted.filter(opinion=>!removalFor(c.state,opinion.materialId)&&!opinion.removal?.deleted&&!linked.has(opinion.id)&&!isRoutineOpinion(opinion)).map(opinion=>({opinion}));
   const handled=submitted.flatMap(opinion=>archivedOpinionVersions(opinion,!opinion.removal?.deleted&&!linked.has(opinion.id)))
     .sort((left,right)=>right.archivedAt.localeCompare(left.archivedAt));
   const {opinionDepartment:department,opinionQueue}=c.filters.issues;

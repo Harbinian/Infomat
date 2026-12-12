@@ -31,6 +31,10 @@ export function createApiClient({ fetchImpl = globalThis.fetch, onUnauthorized =
     } catch (error) {
       if (!(error instanceof protocol.RequestError)) throw error;
       const presented = new ApiError(error.status, error.code, error.fieldErrors);
+      if (error.code === 'EMPLOYEE_BASELINE_PENDING') presented.message = '当前员工名录尚未完成首次同步，请稍后再试。';
+      if (url.startsWith('/api/master/') && typeof error.body?.error === 'string' && error.status >= 400 && error.status < 500) {
+        presented.serverMessage = userMessage(error.body.error, presented.message);
+      }
       if (Array.isArray(error.body?.findings)) presented.findings = error.body.findings.map(item => ({ code: item.code, message: userMessage(item.message, '此项术语核对尚未完成，请查看本份材料的术语核对。') }));
       if (error.code === 'TERM_GOVERNANCE_USAGE_REVIEW_REQUIRED') {
         presented.message = '请先完成本份材料的术语核对及所需的负责人确认，再提交。填写的内容仍保留。';

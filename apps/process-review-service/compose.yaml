@@ -3,7 +3,7 @@ name: infomat-process-review
 services:
   review:
     build: .
-    image: infomat-process-review:recorder-replies-20261127
+    image: infomat-process-review:offline-freeze-20261210
     restart: unless-stopped
     environment:
       REVIEW_LAN_IP: "${REVIEW_LAN_IP:-private-ipv4}"
@@ -21,7 +21,7 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ../../artifacts/process-review-service/joint-review-layered-20261120/review-round.json
+        source: ../../artifacts/process-review-service/inventory-mdm-work-20261209/review-round.json
         target: /review-input/review-round.json
         read_only: true
         bind:
@@ -41,4 +41,4 @@ services:
 volumes:
   review-data:
     external: true
-    name: infomat-process-review-week19-layered-772e8e01
+    name: infomat-review-inventory-mdm-work-20261209

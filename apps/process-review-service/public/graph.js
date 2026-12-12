@@ -1,4 +1,5 @@
 import {routeOrthogonal,segmentStyle} from './orthogonal.js';
+import {crossingDashPatterns,edgeAtCrossing,findCrossings} from './line-crossings.js';
 import {describeActor,classifyHandoffs} from './handoffs.js';
 import {layoutSwimlanes,mountLaneBackdrop,LANE_GUTTER} from './swimlanes.js';
 import {stepTypes} from './walk-edits.js';
@@ -66,6 +67,9 @@ export function mountGraph(container, document, handlers = {}) {
   }
   const behaviors = Array.isArray(document.behaviors) ? document.behaviors : [];
   const relations = Array.isArray(document.flow_relations) ? document.flow_relations : [];
+  const palette = getComputedStyle(container);
+  const outgoing = palette.getPropertyValue('--walk-outgoing').trim() || '#a74d15';
+  const incoming = palette.getPropertyValue('--walk-incoming').trim() || '#2367a7';
   const hasLongLabels=relations.some(relation=>[...(relation.condition||'')].length>12);
   const entryInfo = classifyWalkEntries(behaviors, relations);
   const { entry } = entryInfo;
@@ -80,11 +84,11 @@ export function mountGraph(container, document, handlers = {}) {
     if (!reference || matches.length > 1) warnings.push(`节点标识${reference ? `“${reference}”` : '为空'}，关联关系需要核对。`);
   }
   const elements = behaviors.map((behavior, index) => {
-    const name=behavior.behavior_name||'未命名步骤',actor=describeActor(behavior,handlers.departments||[],handlers.actorRoles);
+    const name=behavior.behavior_name||'未命名步骤',actor=describeActor(behavior,handlers.departments||[],handlers.actorRoles,document);
     const title=behavior===entry?`入口 · ${name}`:name;
     const parallel=behavior.node_type==='parallel_split'||behavior.node_type==='parallel_join';
     const kindLabel=parallel?`${stepTypes.find(item=>item.value===behavior.node_type).label} · `:'';
-    const label=`${title}\n〔${kindLabel}${actor.department||actor.scopeLabel||'部门待核对'}〕`;
+    const label=`${title}\n〔${kindLabel}${actor.status==='control'?'流程控制':actor.department||actor.scopeLabel||'部门待核对'}〕`;
     const units=[...title].reduce((sum,character)=>sum+(character.charCodeAt(0)>255?1:.55),0);
     const decision=behavior.node_type==='decision';
     const height=decision?Math.max(148,(Math.ceil(units/8)+1)*20+62):Math.max(90,(Math.ceil(units/11)+1)*20+28);
@@ -117,20 +121,25 @@ export function mountGraph(container, document, handlers = {}) {
       { selector: 'node[kind = "start"], node[kind = "end"]', style: { 'shape': 'ellipse',
         'background-color': '#edf8f4', 'border-color': '#8dbeb1', 'width': 172, 'height': 'data(height)' } },
       { selector: 'node.walk-entry', style: { 'background-color': '#e4f5ee', 'border-color': '#087d68', 'border-width': 3 } },
-      { selector: 'edge', style: { 'width': 1.8, 'line-color': '#839ab8', 'target-arrow-color': '#839ab8',
+      { selector: 'edge', style: { 'width': 2, 'line-fill': 'linear-gradient',
+        'line-gradient-stop-colors': [outgoing,outgoing,incoming,incoming], 'line-gradient-stop-positions': '0% 45% 55% 100%', 'target-arrow-color': incoming,
         'target-arrow-shape': 'triangle', 'curve-style': 'taxi', 'taxi-direction':'horizontal', 'label': 'data(label)',
         'font-size': 13, 'font-family':'Microsoft YaHei', 'line-height':1.3, 'color': '#415978', 'text-wrap': 'wrap', 'text-overflow-wrap': 'anywhere', 'text-max-width': 260,
         'text-background-color': '#f7faff', 'text-background-opacity': .95, 'text-background-padding': 3,
         'text-rotation': 'none','line-outline-width':2,'line-outline-color':'#ffffff' } },
       { selector: 'node.related', style: {'border-color':'#488caa','background-color':'#f0fafb'} },
-      { selector: 'edge.related', style: {'line-color':'#2568c7','target-arrow-color':'#2568c7','width':2.6,'z-index':5} },
-      { selector: 'edge.handoff-cross', style: {'line-color':'#087f78','target-arrow-color':'#087f78','width':3,'color':'#086e68'} },
-      { selector: 'edge.handoff-pending', style: {'line-color':'#aa7c32','target-arrow-color':'#aa7c32','line-style':'dashed','line-dash-pattern':[7,5]} },
+      { selector: 'edge.related', style: {'width':2.6,'z-index':5} },
+      { selector: 'edge.handoff-cross', style: {'width':4,'color':'#086e68'} },
+      { selector: 'edge.handoff-pending', style: {'line-style':'dashed','line-dash-pattern':[7,5]} },
+      { selector: 'edge.walk-outgoing', style: {'line-fill':'solid','line-color':outgoing,'target-arrow-color':outgoing} },
+      { selector: 'edge.walk-incoming', style: {'line-fill':'solid','line-color':incoming,'target-arrow-color':incoming} },
       { selector: '.handoff-muted', style: {'opacity':.18} },
       { selector: '.dimmed', style: {'opacity':.3} },
       { selector: 'node:selected', style: { 'border-color': '#2863d6', 'border-width': 3,'background-color': '#eaf2ff' } },
-      { selector: 'edge:selected', style: { 'width': 3,'line-color': '#2863d6', 'target-arrow-color': '#2863d6','z-index':6 } },
-      { selector: 'edge.handoff-cross:selected', style: {'line-color':'#006c64','target-arrow-color':'#006c64','width':4} },
+      { selector: 'edge:selected', style: { 'width': 3,'z-index':6 } },
+      { selector: 'edge.handoff-cross:selected', style: {'width':5} },
+      { selector: 'edge.loop-out', style: {'line-fill':'solid','line-color':outgoing} },
+      { selector: 'edge.loop-in', style: {'line-fill':'solid','line-color':incoming} },
       { selector: 'node.routing-point', style: {'width':1,'height':1,'padding':0,'border-width':0,'opacity':0,'events':'no','label':''} }
     ],
     layout: { name: 'dagre', rankDir: 'LR', nodeSep: hasLongLabels?110:70, rankSep: hasLongLabels?340:110, edgeSep: hasLongLabels?80:30, padding: 35, fit: false }
@@ -162,11 +171,16 @@ export function mountGraph(container, document, handlers = {}) {
       cy.add({group:'nodes',data:{id:helper},position:pivot,classes:'routing-point'});
       edge.remove();
       const condition = data.original.condition;
-      const first=cy.add({group:'edges',classes:`handoff-${data.handoffKind}`,data:{...data,target:helper,label:condition?'':data.label,routePoints:route.points.slice(0,split+1)}});
-      const last=cy.add({group:'edges',classes:`handoff-${data.handoffKind}`,data:{...data,id:`${route.id}-return`,source:helper,label:condition||'',routePoints:route.points.slice(split)}});
+      const first=cy.add({group:'edges',classes:`handoff-${data.handoffKind} loop-out`,data:{...data,target:helper,label:condition?'':data.label,routePoints:route.points.slice(0,split+1)}});
+      const last=cy.add({group:'edges',classes:`handoff-${data.handoffKind} loop-in`,data:{...data,id:`${route.id}-return`,source:helper,label:condition||'',routePoints:route.points.slice(split)}});
       first.style({...segmentStyle(first.data('routePoints'),first.source().position(),pivot),'target-arrow-shape':'none'});
       last.style(segmentStyle(last.data('routePoints'),pivot,last.target().position()));
     }else edge.style(segmentStyle(route.points,edge.source().position(),edge.target().position()));
+  }
+  const drawnRoutes=cy.edges().map(edge=>({id:edge.id(),points:edge.data('routePoints')||[],pending:edge.hasClass('handoff-pending')}));
+  const crossings=findCrossings(drawnRoutes);
+  for(const [id,pattern] of crossingDashPatterns(drawnRoutes,crossings)){
+    cy.getElementById(id).style({'line-style':'dashed','line-dash-pattern':pattern});
   }
   const labelBoxOptions={includeNodes:false,includeEdges:false,includeLabels:true,includeMainLabels:true,includeSourceLabels:false,includeTargetLabels:false,includeOverlays:false};
   cy.elements().boundingBox();
@@ -176,22 +190,38 @@ export function mountGraph(container, document, handlers = {}) {
     const padding = nearTarget ? 0 : 8;
     return {id:edge.id(), nearTarget, width:box.w+padding, height:box.h+padding, center:{x:(box.x1+box.x2)/2,y:(box.y1+box.y2)/2}};
   });
-  const labelPositions=placeEdgeLabels(nodes,labels,cy.edges().map(edge=>({id:edge.id(),points:edge.data('routePoints')||[]})));
+  const labelPositions=placeEdgeLabels(nodes,labels,drawnRoutes);
   for(const label of labels){const placement=labelPositions.get(label.id);if(placement)cy.getElementById(label.id).style({'text-margin-x':placement.p.x-label.center.x,'text-margin-y':placement.p.y-label.center.y});}
   let handoffFocus=false;
   function emphasize(elements){
     relationDetails.select(elements?.edges().first().data('original'));
-    cy.elements().removeClass('dimmed related handoff-muted').unselect();
+    cy.elements().removeClass('dimmed related handoff-muted walk-outgoing walk-incoming').unselect();
     if(handoffFocus)cy.edges('.handoff-internal').addClass('handoff-muted');
     if(!elements?.length)return;
+    if(elements.length===1&&elements.isNode()){
+      elements.outgoers('edge').addClass('walk-outgoing');
+      elements.incomers('edge').addClass('walk-incoming');
+    }
     const related=elements.union(elements.nodes().connectedEdges()).union(elements.edges().connectedNodes());
     const neighborhood=related.union(related.edges().connectedNodes());
     cy.elements().difference(neighborhood).addClass('dimmed');neighborhood.removeClass('handoff-muted').addClass('related');elements.select();
   }
   let overview=true;
   cy.on('tap', 'node', event => {if(event.target.hasClass('routing-point'))return;overview=false;emphasize(event.target);handlers.onNode?.(event.target.data('original'));});
-  cy.on('tap', 'edge', event => {overview=false;emphasize(event.target);handlers.onEdge?.(event.target.data('original'));});
-  cy.on('dbltap','edge',event=>{relationDetails.select(event.target.data('original'));relationDetails.open();});
+  function visibleEdge(event){
+    return cy.getElementById(edgeAtCrossing(crossings,event.target.id(),event.position,3/cy.zoom()));
+  }
+  cy.on('tap','edge',event=>{
+    const edge=visibleEdge(event);
+    overview=false;
+    emphasize(edge);
+    handlers.onEdge?.(edge.data('original'));
+    if(edge.id()!==event.target.id()){
+      // The native tap selects its hit target after dispatching this event.
+      queueMicrotask(()=>{if(!cy.destroyed()){event.target.unselect();edge.select();}});
+    }
+  });
+  cy.on('dbltap','edge',event=>{relationDetails.select(visibleEdge(event).data('original'));relationDetails.open();});
   cy.on('dragpan scrollzoom',()=>{overview=false;});
   laneBackdrop=mountLaneBackdrop(container,cy,swimlanes);
   function center(elements){

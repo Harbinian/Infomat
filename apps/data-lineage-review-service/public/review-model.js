@@ -85,7 +85,8 @@ export function mergeReview(active, latest, positions) {
 export function reviewPayload(field, catalog, draft, references) {
   const revision = {
     catalogDigest: field.catalogDigest ?? (field.supplemental ? catalog.fieldCatalogDigest : catalog.catalogDigest),
-    expectedVersion: draft.version, submissionId: draft.submissionId, masterData: draft.masterData,
+    expectedVersion: draft.version, submissionId: draft.submissionId,
+    ...(catalog.responsibilityOnly ? { scope: 'field-responsibility-v1' } : { masterData: draft.masterData }),
   };
   if (onlyMasterDataChanged(draft)) return revision;
   return {
@@ -94,4 +95,11 @@ export function reviewPayload(field, catalog, draft, references) {
     selections: draft.values, completed: draft.completed,
     ...(references.length ? { lineageNotes: draft.lineageNotes } : {}),
   };
+}
+
+export function mapLink(catalog, path, field) {
+  const url = new URL(path, location.origin);
+  if (catalog?.responsibilityOnly) url.port = String(catalog.dataMapPort || 9997);
+  if (field) url.searchParams.set('field', field);
+  return url.href;
 }

@@ -6,7 +6,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
     && install -d -o node -g node /data
 
 COPY domain.mjs joint-review.mjs opinion-attribution.mjs server.mjs store.mjs topics.mjs review-context.mjs review-round.mjs frontend-release.mjs ./
-COPY mysql-store.mjs ./
+COPY mysql-store.mjs pmo-archive.mjs ./
 COPY config/organization-catalog.json ./config/organization-catalog.json
 COPY public ./public
 

@@ -16,7 +16,7 @@ PMO开发服务和容器通过`/project-rewards/`挂载本工具，PMO顶部的�
 
 ```powershell
 npm.cmd run preview:portal
-node --test test/*.test.mjs
+npm.cmd test
 ```
 
 门户演练入口为 `http://127.0.0.1:8192/#collaboration`。预览脚本复制当前门户页面与目录到系统临时目录，在副本的「项目与参考」增加「里程碑奖励（演练）」。奖励服务监听 `http://127.0.0.1:8092/`，门户通过固定路径检查实际页面。两个监听均限本机回环。端口可通过 `PROJECT_REWARDS_PORTAL_PREVIEW_PORT` 和 `PROJECT_REWARDS_DEMO_PORT` 调整。

@@ -22,7 +22,7 @@
 
 来源证据保留明细及其主单上下文：销售证据中的`dDate/iStatus/cVerifier/dverifydate/cCloser/dclosedate`来自`SO_SOMain`，与`SO_SODetails`按`ID`联查；生产证据中的`MoCode/CreateDate`来自`mom_order`，与`mom_orderdetail`按`MoId`联查。其余所选字段来自对应明细表。页面用销售／生产主单和明细的业务名称说明这些来源，不能把主单上下文字段误认为明细表列。
 
-当前查询读取所选批次快照；除下述维护入口的上下级供料定向补采外，更新完整盘点需手动重跑全量。任意三源实时重读、完整技术CRUD浏览和业务职责维护尚未实现。数量/BOM核查随新盘点一起重查、保存并发布，详见下节；旧盘点及原独立报告不补算、不覆盖。
+订单核对查询读取所选批次快照，更新完整盘点需手动发起全量盘点。齐套性检查和在制品列表分别查询指定源库，上下级供料定向补采使用独立维护入口。数量与 BOM 核查随新盘点采集和保存，旧盘点及原独立报告保留原结果。
 
 ## 界面用语及原始资料
 
@@ -67,6 +67,8 @@ CSV列名使用业务用语，并增加“核对问题”列；原始检查及�
 
 每次全量盘点的`order-checks/`目录保存`review.json`和逐项`rows.ndjson`。分类脚本`scripts/order-checks.py`只处理本批冻结文件，引用数量报告摘要及直接采用的12类源清单；生产用料和数量配置在原25类固定查询中读取，不另行连接源库。发布前校验文件摘要、盘点归属、逐项分类、合计、生产订单索引及源文件对应关系。`order_check_reviews`、`order_checks`及`order_check_production_orders`与数量报告、快照、底账在同一事务写入，不提供覆盖历史结果的接口。
 
+逐单补充复核追加到对应盘点，原分类、数量、依据和补充读取时间均保留。页面明确标识“已保存的补充复核”，不将补充读取伪装成原盘点同时采集。原盘点、快照、底账和数量报告不改写。维护入口`scripts/preserve-order-checks.mjs`只接受经过摘要、来源及盘点核验的历史结果，目标已有分类时拒绝再次写入；没有网页写入入口。其他历史盘点未保存逐单分类时显示“未采集”，不自动补算，也不显示为零差异。
+
 只读接口为`GET /api/order-checks/review`、`GET /api/order-checks`、`GET /api/order-checks/detail`和`GET /api/order-checks/export`。均绑定`batch`；列表和导出共用`classification`、`salesOrder`、`productionOrder`条件，列表另支持`page`及`pageSize`。详情需同批`id`。执行中或失败盘点拒绝提供分类；未采集盘点的列表和导出返回明确状态。切换盘点、读取失败和迟到响应不得留下其他盘点的明细或可下载链接。当前实现及运行验证记录见`artifacts/order-reconciliation-9998/order-checks-integration-20261106/README.md`。
 
 ## 入库与领料核查及补充追查
@@ -95,11 +97,13 @@ CSV列名使用业务用语，并增加“核对问题”列；原始检查及�
 
 独立结果库使用Node内置`node:sqlite`，不属于MDM平台正式流程治理库。不自动升级Node或数据库驱动。Windows Node v25.2.1和PowerShell入口保留为兼容恢复方式。
 
-Docker运行参数保存在被Git忽略的`artifacts/order-reconciliation-9998/docker/runtime.env`，只含镜像名、数据卷名和secret目录路径，没有凭据值。原镜像配置保留在`artifacts/order-reconciliation-9998/docker/image.env`。当前镜像为`infomat-order-reconciliation:material-readiness-home-20261124`，由`artifacts/order-reconciliation-9998/material-readiness-home-20261124/image.properties`指定。该属性文件仅设置镜像名。仓库根目录的启动和停止命令如下。
+Docker 运行参数由本服务的 `compose.yaml` 和受控运行配置维护。2026-12-02 发布在制品 Excel 导出后，正式容器使用 `infomat-order-reconciliation:wip-excel-20261202`。镜像、运行核验、临时备份及上一版容器名称见[发布记录](../../artifacts/order-reconciliation-9998/wip-excel-20261202/verification.json)。上一版容器停止后保留，结果卷继续由当前容器使用。
+
+已有正式容器的启停使用以下命令。停止前核对没有盘点任务在执行。
 
 ```powershell
-docker compose --env-file artifacts/order-reconciliation-9998/docker/runtime.env --env-file artifacts/order-reconciliation-9998/docker/image.env --env-file artifacts/order-reconciliation-9998/material-readiness-home-20261124/image.properties -f apps/order-reconciliation-service/compose.yaml up -d --wait
-docker compose --env-file artifacts/order-reconciliation-9998/docker/runtime.env --env-file artifacts/order-reconciliation-9998/docker/image.env --env-file artifacts/order-reconciliation-9998/material-readiness-home-20261124/image.properties -f apps/order-reconciliation-service/compose.yaml stop inventory
+docker start infomat-order-reconciliation-9998
+docker stop infomat-order-reconciliation-9998
 ```
 
 容器名`infomat-order-reconciliation-9998`，Compose项目名`infomat-order-reconciliation-9998`，重启策略`unless-stopped`。容器使用非root用户、只读根文件系统、移除capabilities，只将独立结果卷挂为可写。Docker引擎本身需要运行；本任务没有改变Docker Desktop的登录启动设置。
@@ -128,11 +132,15 @@ Windows启动仅操作9998，不自动查询源库。脚本先检查端口，已
 - SQL位于本应用`sql/`，浏览器不能提交SQL。来源使用流式完整读取，无12000行截断；数据库窗口总数、完成审计、读取行数及SQL摘要必须一致。
 - 当前状态、原始快照和底账写入Docker独立卷`infomat-order-reconciliation-data`中的`/data/results.sqlite`。采用Linux数据卷是因为候选中Windows绑定目录的SQLite提交超过四分钟并阻塞健康响应。迁移前`artifacts/order-reconciliation-9998/results.sqlite`及Docker候选绑定目录仅为保留的历史证据，不是当前运行库。原值快照按批次、对象和读取序号保存，不以生产编号去重，缺号和冲突记录不会因入库唯一约束而被吞掉。
 - 数据卷`/data/batches/<批次>/`保存读取窗口、SQL摘要、内容摘要、原始NDJSON及冻结规则；Linux还保存实际字符串投影SQL的摘要和读取传输策略。部分读取只能作为失败诊断，不能作为有效业务比较结果。成功发布时，原8类源的SQLite快照、底账、数量报告、逐单分类明细、来源文件清单及批次成功状态在同一SQLite事务中提交；新增数量/BOM提取文件按批次保存，并在提交前核验内容摘要与计数。首次Windows批次的快照、规则和原始文件已一并保留。
-- 历史成功批次保留。重启后仅在成功取得9998监听时将中断批次标记失败，误启动第二实例不会改写正在运行的批次。
+- 历史批次默认保留。操作人员可在结果管理页面删除选定批次。重启后仅在成功取得 9998 监听时将中断批次标记失败。
 - `rules.json`维护本版已确认口径及版本；服务拒绝不支持的关键配置。文件维护不等于任意规则已实现，业务规则改变需同步实现及验证。盘点开始后至完成前禁止更新规则、SQL或实现文件；每批冻结规则及SQL摘要。后续批次同时记录实现摘要，包括采集器、数量脚本、资料清单和报告校验实现；代码变更需重启后才允许开新批。
 - 页面和API按白名单提供，不公开配置、源码、SQLite或原始文件路径；只允许同源请求。CSV对公式前缀转义。浏览器不持久化业务输入。
 
 长期保留、归档、备份周期暂未确定。已有批次证据不因暂未确定期限而自动清理；不要在服务运行时直接复制SQLite主文件当作完整备份，需同时考虑WAL或使用一致性备份。
+
+## 本机隔离验证
+
+本机隔离验证位于`artifacts/order-reconciliation-9998/tests/`及各功能证据目录的`tests/`，运行其中相关`.test.mjs`文件。0.9.0在Windows及Linux均通过63项检查，覆盖原订单、统计、人员详情、数量/BOM核查，以及逐单分类、重复和引用冲突保留、零条结果、原子发布、历史追加、组合筛选、文件篡改和失败隔离。实际Edge验证仅按100%、1699×828 CSS像素桌面进行。
 
 ## 加工流转核查
 
@@ -168,9 +176,11 @@ Windows启动仅操作9998，不自动查询源库。脚本先检查端口，已
 
 结果保存于独立`supply-trace.sqlite`及`supply-trace-runs/<复核编号>/`。原`results.sqlite`、原盘点、加工核查和全域统计不回写；旧盘点没有补采复核时明确显示尚未采集。备份时保留复核数据库的一致性副本和对应完整文件目录，不直接复制活动WAL库；回退镜像不删除任何结果库或源文件。只读API为`GET /api/supply-trace/review`、`rows`、`detail`、`export`；均绑定`batch`，可再绑定`run`，跨盘点或不存在的复核不回退到其他结果。
 
+实现验证入口：`artifacts/order-reconciliation-9998/supply-trace-20261113/tests/`；补采、隔离验证和发布证据保存在同一任务目录。补采窗口与原盘点窗口分别显示，技术校核及发布不替代业务验收。
+
 ## 齐套性检查
 
-在 9998 首页顶部导航点击“齐套性检查”，或从门户“查询与核对”进入，两个入口均打开 `/material-readiness`。
+在 9998 首页顶部导航点击“齐套性检查”，或从门户“查询与核对”进入，两个入口均打开 `/material-readiness`。2026-11-21 发布批量查询超时修复。正式接口使用 5,000 个零件编号及 1,000 个生产订单号验证，两批均完整返回。验证范围及耗时见[9998 部署验证](../../artifacts/order-reconciliation-9998/material-readiness-hotfix-20261121/verification.json)。
 
 1. 选择“零件编号”或“生产订单号”，从 Excel 粘贴一列后点击“开始检查”。支持 5,000 行非空编号及对应表头。首尾空白会清理，重复编号按原顺序合并。
 2. “零件编号”匹配 U8 已记录的零件编号或勤哲 SC 编号。SC 编号按用友主单号拼接 BOM 行号定位生产明细，出现冲突时待核查。“生产订单号”匹配用友主单号并展开全单生产明细。
@@ -183,6 +193,30 @@ Excel 文件的编号、编码和物料名称使用文本单元格，保留前�
 `POST /api/material-readiness/check` 接受同源 JSON `{mode, codes}`，其中 `mode` 为 `part` 或 `order`，`codes` 为单列文本。页面请求携带 `X-Requested-With: order-reconciliation`。检查使用现有 `ORDER_DB_DRIVER=node` 和 U8 只读连接。先按每组 500 个唯一编号定位生产明细，再按每组 1,500 条去重后的生产明细汇总用料和出库。两个步骤复用本次连接，使用绑定参数。接口返回源读取时间、编号汇总及全部物料结果。每次最多返回 60,000 行。超限、读取失败或检查期间生产明细引用发生变化时，整次检查失败。超时返回 HTTP 504 并在页面提示。浏览器每页展示 50 行，从同一次结果生成 XLSX 和 UTF-8 CSV。请求和结果保留在操作期间，不写入盘点或源系统，不发起全量采集。Windows PowerShell 采集驱动未接入此查询。
 
 隔离接口验证运行 `node --test tests/material-readiness.test.mjs`，使用合成记录验证输入、齐套状态、已开立和已审核数量、红字与失败行为。Excel 导出发布记录在 `artifacts/order-reconciliation-9998/material-readiness-xlsx-20261121/verification.json`。
+
+## 在制品列表
+
+在 9998 首页顶部点击“在制品列表”，进入 `/work-in-progress`。页面打开、翻页和刷新时，通过 Docker 的 `node-mssql` 连接只读查询勤哲 `CXSYSYS.dbo.生产工序信息_主表`。仅显示`工序状态`为“进行中”的记录，每页 50 条，按`零件编号`与`流水工序号`排序。同一零件同时有多道工序进行中时逐道显示。刷新回到第一页，查询失败时清空表格并提示重试。查询不触发盘点、不保存业务结果。
+
+列表按生产编号、零件编号、投产数量、项目机型、制造大纲编号、类别质量编号、开工日期、工序名称、工序状态、u8零件编号、u8生产编号、合格数量、报废数量、已报废数量、工序启动日期、产品图号、零组件图号、不合格数量排列。各列直接取勤哲同名字段，`u8` 两列分别读取 `U8零件编号` 和 `U8生产编号`。开工日期和工序启动日期按源记录显示，有日内时刻时保留时间。空值显示为“—”，数量为零时显示 0。横向滚动时，生产编号和零件编号固定在表格左侧。
+
+接口继续提供旧字段 `componentName`、`operationNumber`、`aircraftBatch` 和 `previousCompletedOn`。`previousCompletedOn` 的取值依据为同一零件更早、不同属当前并行组的已完成工序，其检验日期与本工序启动日期一致。
+
+接口为 `GET /api/work-in-progress?page=1`，省略`page`时默认第一页。如源数据更新后所请求页已超出范围，返回第一页。Windows PowerShell 备用入口尚未接入此查询。
+
+点击「导出 Excel」时，页面通过 `GET /api/work-in-progress/export` 单次只读查询全部「进行中」工序，再按页面的 18 列顺序生成 `.xlsx`。文件名带北京时间，工作表首行可筛选并冻结前两列。编号按文本保存，数量按数值保存，日期保留勤哲记录的日期及日内时刻，空值导出为空白。查询或生成失败时页面提示重试。
+
+## 结果管理
+
+从 9998 首页「开始全量盘点」旁的「结果管理」进入 `/result-management`。当前按测试环境使用，能打开页面的人都可以删除结果或回收主库空间。
+
+批次列表在「状态」后显示「结果文件大小」。该列汇总每个批次专属目录内的文件大小。没有文件时显示 0 B，暂时无法完整统计时显示「—」。
+
+- 点击选定批次的「删除结果」，核对原始快照、核对明细、批次文件和随批保存的复核，再输入该批次编号确认。删除移除该批次在主库内的结果及专属文件目录，仅保留批次编号、时间与删除记录供追溯。同一批次在原查询入口消失，未来的连续观察不能跨过该批次计数。
+- 备份、独立补采复核及其他批次继续保留。库内结果已移除但批次文件尚未清完时，页面显示「继续删除」，可针对同一批次重试。
+- 删除批次释放批次文件占用，并使 SQLite 主库中的空闲页可供新盘点使用。若需缩小主库文件，点击「回收主库空间」。操作期间暂停新盘点及主库结果查询，实时在制品列表仍可查询。回收结果以页面显示的主库文件减少量为准。Docker Desktop 在 Windows 上的虚拟磁盘由其自身管理。
+
+浏览器通过同源的 `GET /api/result-maintenance` 查询状态，用 `?batch=<批次编号>` 预览，确认后以 `POST /api/result-maintenance` 提交。批次删除和主库回收在独立工作进程执行。隔离验证运行 `node --test apps/order-reconciliation-service/scripts/verify-batch-maintenance.mjs`。
 
 ## 完工链路风险核查
 
@@ -197,6 +231,7 @@ Excel 文件的编号、编码和物料名称使用文本单元格，保留前�
 `scripts/chain-checks.py`只读取本批6类已冻结文件。用料大表以流式读取汇总，数量用精确分数计算。生成`chain-checks/review.json`和`rows.ndjson`，保存每项原值、对照记录、判断依据、缺口、读取时间、SQL及文件摘要。新增`chain_reviews`、`chain_checks`、`chain_production_orders`与原盘点结果在同一事务发布；失败时不提供部分结果。旧批次未采集时返回“未采集”，不使用当前数据补算。源库为独立读取窗口，不能视作跨库同一时点。
 
 只读接口：`GET /api/chain-checks/review`、`GET /api/chain-checks`、`GET /api/chain-checks/detail`、`GET /api/chain-checks/export`。均绑定`batch`；列表及导出共用`classification/category/salesOrder/productionOrder`；详情需同批`id`。没有解锁、重试、补单或更改源状态的功能。现存历史、独立补充复核和原结果卷保留。
+
 
 ## 全域异常统计与核查优先级
 
@@ -219,3 +254,5 @@ Excel 文件的编号、编码和物料名称使用文本单元格，保留前�
 统一统计保存于每批`unified-statistics/results.sqlite`及`review.json`，核查项载荷无损压缩，详情读取时还原；依据未截断。输入校验与计算在独立进程中分阶段执行，避免大型原始数组与计算过程同时驻留。SQLite临时目录在进程启动前配置到结果卷，统一统计计算使用本批目录，避免受128 MB容器临时目录限制。正式结果库新增`unified_reviews`，只在本批所有核查和数量校验通过后，与其他结果同事务发布索引；业务API不能读取未成功批次的统计文件。旧盘点未保存全域统计时明确显示未采集，仍可查看原核查页面；不从当前数据补算。数据库结构版本9，历史原表和缓存不覆盖。
 
 只读API为`GET /api/unified-statistics/review`、`GET /api/unified-statistics`、`GET /api/unified-statistics/detail`及`GET /api/unified-statistics/export`，均绑定`batch`。列表与导出共用`family`、`classification`、`priority`、`category`、`salesOrder`、`productionOrder`、`month`条件。详情使用同批`id`；页码只影响列表。源记录数据仍只读，不提供解锁、业务重试、补单或数据更正入口。
+
+0.13.0的历史实施及正式验证见`artifacts/order-reconciliation-9998/persistence-priority-20261106/README.md`；0.12.3的全域统计审查历史保留在`artifacts/order-reconciliation-9998/statistics-audit-20261106/`。当时验证批次`20261106T144703044-2f7fce2c`读取38类、1,998,749条源记录，保存912,906项，其中103,544项已确认记录差异、809,362项依据不足待核查；911,407项连续可确认至少两批，1,460项无法唯一匹配而保持连续批数未知。原12批次及15张结果表的既有行摘要不变，单独重启与内网读取验证通过。上述数量为核查项，不是独立业务问题或实际发生次数，技术验证不替代业务验收。

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数据目录与预览记录 · 数据中台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/platform.css">
+  <script src="/session-ui.js" defer></script>
+  <script src="/platform.js" defer></script>
+</head>
+<body class="platform-page">
+  <header class="masthead"><div class="masthead-inner">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>数据中台</div>
+    <nav class="environment" aria-label="工作台"><a href="/">返回质量编号工作台</a><span class="session-panel" id="session-panel" hidden><span id="session-user"></span><button type="button" id="logout">退出登录</button><span id="session-message" role="status"></span></span></nav>
+  </div></header>
+  <main>
+    <div class="intro"><h1>数据目录与预览记录</h1></div>
+    <nav class="view-nav" aria-label="平台内容">
+      <a href="#catalog" id="catalog-link" aria-current="page">数据目录</a>
+      <a href="#history" id="history-link">预览记录</a>
+    </nav>
+    <section id="catalog" class="panel" aria-labelledby="catalog-title">
+      <div class="panel-heading">
+        <div><h2 id="catalog-title">质量编号字段目录</h2><p>按来源系统查看表、字段和关联条件。</p></div>
+        <button type="button" class="text-button" id="reload-catalog">刷新目录</button>
+      </div>
+      <div id="catalog-content"><p class="empty" role="status">正在读取数据目录…</p></div>
+    </section>
+    <section id="history" class="panel" aria-labelledby="history-title" hidden>
+      <div class="panel-heading">
+        <div><h2 id="history-title">已保存的预览</h2><p id="history-scope"></p></div>
+        <form id="history-filter" class="input-row" hidden>
+          <label for="history-part">勤哲零件编号</label>
+          <input id="history-part" type="text" placeholder="输入完整的 SC 编号" autocomplete="off" spellcheck="false" required>
+          <button class="secondary" type="submit">查询记录</button>
+        </form>
+        <button type="button" class="text-button" id="reload-history">刷新记录</button>
+      </div>
+      <div class="history-layout">
+        <div id="saved-records" aria-label="预览记录列表"></div>
+        <section id="saved-detail" aria-label="保存时的预览明细"></section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

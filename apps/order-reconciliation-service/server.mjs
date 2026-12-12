@@ -8,7 +8,6 @@ import {readQuantityReview,quantityExport} from './quantity-review.mjs';
 import {networkInterfaces} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {join,resolve} from 'node:path';
-import {once} from 'node:events';
 import {setImmediate as yieldEventLoop} from 'node:timers/promises';
 import {isIP} from 'node:net';
 import {Store} from './store.mjs';
@@ -21,7 +20,8 @@ import {SupplyTraceStore,supplyFilters,supplyColumns} from './supply-trace.mjs';
 import {statisticsFilters} from './unified-statistics.mjs';
 import {buildDetailEvidence,validateDirectory} from './detail-evidence.mjs';
 import {createMaterialReadinessHandler} from './material-readiness.mjs';
-import {readU8MaterialReadiness} from './source-node.mjs';
+import {createResultMaintenance} from './result-maintenance.mjs';
+import {readMesWorkInProgress,readU8MaterialReadiness} from './source-node.mjs';
 const app=fileURLToPath(new URL('.',import.meta.url));
 const root=process.env.ORDER_DATA_ROOT?resolve(process.env.ORDER_DATA_ROOT):resolve(app,'../../artifacts/order-reconciliation-9998');
 const store=new Store(join(root,'results.sqlite'));
@@ -39,6 +39,19 @@ function validHost(value){
  try{const parsed=new URL(`http://${value}`);const hostname=parsed.hostname.replace(/^\[|\]$/g,'');return parsed.port===String(port)&&(hostname==='localhost'||isIP(hostname)>0)&&parsed.username===''&&parsed.password==='';}catch{return false;}
 }
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
+function waitForDrain(res){
+ if(res.destroyed)return;
+ return new Promise(resolveDrain=>{
+  const done=()=>{res.off('drain',done);res.off('close',done);resolveDrain();};
+  res.once('drain',done);res.once('close',done);
+ });
+}
+let resultRequests=0;
+const resultMaintenance=createResultMaintenance({
+ root,send,closeBatch:id=>store.unified.closeBatch(id),
+ checkAvailable:()=>runner.active?'正在执行盘点，请等待完成后再操作。':
+  resultRequests?'正在读取或导出盘点结果，请稍后重试。':null
+});
 function queryFilters(url){
  const allowed=['batch','kind','q','page','pageSize'];for(const k of url.searchParams.keys())if(!allowed.includes(k))throw new Error('INVALID_QUERY');
  const batch=url.searchParams.get('batch');if(!batch||batch.length>80)throw new Error('INVALID_BATCH');
@@ -57,14 +70,18 @@ Object.assign(staticFiles,{
  '/material-readiness.js':['material-readiness.js','text/javascript'],
  '/material-readiness.css':['material-readiness.css','text/css'],
  '/material-readiness-xlsx-worker.js':['material-readiness-xlsx-worker.js','text/javascript'],
+ '/xlsx-worker.js':['material-readiness-xlsx-worker.js','text/javascript'],
  '/vendor/exceljs.min.js':['vendor/exceljs.min.js','text/javascript'],
  '/csv.js':['csv.js','text/javascript']
 });
 Object.assign(staticFiles,{'/chain-checks':['chain-checks.html','text/html'],'/chain-checks.js':['chain-checks.js','text/javascript'],'/chain-checks.css':['chain-checks.css','text/css']});
+Object.assign(staticFiles,{'/work-in-progress':['work-in-progress.html','text/html'],'/work-in-progress.js':['work-in-progress.js','text/javascript'],'/work-in-progress.css':['work-in-progress.css','text/css']});
+Object.assign(staticFiles,{'/result-management':['result-management.html','text/html'],'/result-management.js':['result-management.js','text/javascript'],'/result-management.css':['result-management.css','text/css']});
 Object.assign(staticFiles,{'/processing-checks':['processing-checks.html','text/html'],'/processing-checks.js':['processing-checks.js','text/javascript'],'/processing-checks.css':['processing-checks.css','text/css']});
 Object.assign(staticFiles,{'/supply-trace':['supply-trace.html','text/html'],'/supply-trace.js':['supply-trace.js','text/javascript'],'/supply-trace.css':['supply-trace.css','text/css']});
 Object.assign(staticFiles,{'/legacy-statistics':['legacy-statistics.html','text/html'],'/legacy-statistics.js':['legacy-statistics.js','text/javascript'],'/unified-statistics.js':['unified-statistics.js','text/javascript'],'/unified-statistics.css':['unified-statistics.css','text/css']});
 const server=http.createServer(async(req,res)=>{
+ let usingResults=false;
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
  const remote=(req.socket.remoteAddress||'').replace(/^::ffff:/,'');
@@ -74,7 +91,41 @@ const server=http.createServer(async(req,res)=>{
  if(req.headers.origin && req.headers.origin!==`http://${req.headers.host}`){send(res,403,{ok:false,error:'请从当前订单核对页面操作'});return;}
  try{
   const url=new URL(req.url,`http://${req.headers.host}`);
+  if(url.pathname==='/api/result-maintenance'){
+   try{await resultMaintenance.handle(req,res,url);}
+   catch{if(!res.destroyed&&!res.headersSent)send(res,503,{ok:false,error:'暂时无法维护盘点结果，请刷新后再试。'});}
+   return;
+  }
+  if(url.pathname.startsWith('/api/')&&!['/api/health','/api/material-readiness/check','/api/work-in-progress','/api/work-in-progress/export'].includes(url.pathname)&&!url.pathname.startsWith('/api/supply-trace/')){
+   if(resultMaintenance.active){send(res,503,{ok:false,error:'正在维护盘点结果，请稍后重试。'});return;}
+   resultRequests++;usingResults=true;
+  }
   if(url.pathname==='/api/material-readiness/check'&&!url.search){await checkMaterialReadiness(req,res);return;}
+  if(url.pathname==='/api/work-in-progress'||url.pathname==='/api/work-in-progress/export'){
+   if(req.method!=='GET'){res.setHeader('Allow','GET');send(res,405,{ok:false,error:'在制品列表仅支持查询'});return;}
+   const exporting=url.pathname==='/api/work-in-progress/export';
+   if(exporting&&url.search)throw new Error('INVALID_QUERY');
+   const pageText=url.searchParams.get('page')??'1';
+   if([...url.searchParams.keys()].some(key=>key!=='page')||url.searchParams.getAll('page').length>1||!/^[1-9]\d{0,6}$/.test(pageText))throw new Error('INVALID_PAGE');
+   if(process.env.ORDER_DB_DRIVER!=='node'){send(res,503,{ok:false,error:'当前运行方式未接入勤哲在制品查询'});return;}
+   const controller=new AbortController();
+   res.once('close',()=>controller.abort());
+   const pageSize=exporting?1048575:50;
+   let page=Number(pageText);
+   try{
+    const readPage=()=>readMesWorkInProgress({offset:(page-1)*pageSize,pageSize,signal:controller.signal,requestTimeout:exporting?60000:15000});
+    let result=await readPage();
+    if(page>1&&!result.rows.length){page=1;result=await readPage();}
+    if(exporting){
+     if(result.total>pageSize){send(res,422,{ok:false,error:'进行中的工序数量超过 Excel 单表容量。'});return;}
+     if(result.rows.length!==result.total){send(res,503,{ok:false,error:'未能完整读取全部工序，请重新导出。'});return;}
+    }
+    send(res,200,{ok:true,page,pageSize,readAt:new Date().toISOString(),...result});
+   }catch{
+    if(!controller.signal.aborted)send(res,503,{ok:false,error:'暂时无法读取勤哲在制品，请重试。'});
+   }
+   return;
+  }
   if(req.method==='GET'&&url.pathname.startsWith('/api/supply-trace')){
    if(!['/api/supply-trace/review','/api/supply-trace/rows','/api/supply-trace/detail','/api/supply-trace/export'].includes(url.pathname))throw new Error('INVALID_QUERY');
    if(url.pathname==='/api/supply-trace/detail'){
@@ -91,7 +142,7 @@ const server=http.createServer(async(req,res)=>{
    let exported=0;
    for(const values of supplyTrace.export(f)){
     if(res.destroyed)break;
-    if(!res.write(values.map(csvCell).join(',')+'\r\n'))await new Promise(resolveDrain=>{const done=()=>{res.off('drain',done);res.off('close',done);resolveDrain();};res.once('drain',done);res.once('close',done);});
+    if(!res.write(values.map(csvCell).join(',')+'\r\n'))await waitForDrain(res);
     if(++exported%128===0)await yieldEventLoop();
    }
    if(!res.destroyed)res.end();return;
@@ -113,7 +164,10 @@ const server=http.createServer(async(req,res)=>{
    const f=processingFilters(url.searchParams),report=store.processing.review(f.batch);store.processing.where(f.batch,f);
    res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="processing-checks-${f.batch}.csv"`});
    res.write('\uFEFF'+report.columns.map(csvCell).join(',')+'\r\n');
-   for(const row of store.processing.export(f.batch,f))if(!res.write(report.columns.map(k=>csvCell(row.values[k])).join(',')+'\r\n'))await once(res,'drain');
+   for(const row of store.processing.export(f.batch,f)){
+    if(res.destroyed)break;
+    if(!res.write(report.columns.map(k=>csvCell(row.values[k])).join(',')+'\r\n'))await waitForDrain(res);
+   }
    res.end();return;
   }
   if(req.method==='GET'&&url.pathname==='/api/unified-statistics/review'){
@@ -132,7 +186,10 @@ const server=http.createServer(async(req,res)=>{
    const fields=[['核查项编号',r=>r.id],['核查类别',r=>r.label],['分类',r=>r.classification==='confirmed_record_difference'?'已确认记录差异':'依据不足待核查'],['核查优先级（初拟）',r=>r.priority],['潜在影响等级',r=>r.severity],['距交付阶段',r=>r.stageEvidence?.label||'阶段依据不足'],['真实发生频次',()=> '未知'],['连续可确认检出批数',r=>r.persistence?.consecutive],['连续性依据',r=>r.persistence],['本批同类检出率及分母',r=>r.frequency],['销售订单',r=>r.salesOrder],['生产订单',r=>r.productionOrders],['订单月份',r=>r.month],['核查依据',r=>r.values],['阶段凭据',r=>r.stageEvidence],['原始结果定位',r=>r.reference]];
    res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="unified-statistics-${f.batch}.csv"`});
    res.write('\uFEFF'+fields.map(([name])=>csvCell(name)).join(',')+'\r\n');
-   for(const row of store.unified.export(f))if(!res.write(fields.map(([,get])=>csvCell(get(row))).join(',')+'\r\n'))await once(res,'drain');
+   for(const row of store.unified.export(f)){
+    if(res.destroyed)break;
+    if(!res.write(fields.map(([,get])=>csvCell(get(row))).join(',')+'\r\n'))await waitForDrain(res);
+   }
    res.end();return;
   }
   if(req.method==='GET'&&url.pathname==='/api/chain-checks/review'){
@@ -152,7 +209,10 @@ const server=http.createServer(async(req,res)=>{
    const f=chainFilters(url.searchParams),review=store.chain.review(f.batch);store.chain.where(f.batch,f);
    res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="chain-checks-${f.batch}.csv"`});
    res.write('\uFEFF'+review.columns.map(csvCell).join(',')+'\r\n');
-   for(const r of store.chain.export(f.batch,f))if(!res.write(review.columns.map(k=>csvCell(r.values[k])).join(',')+'\r\n'))await once(res,'drain');
+   for(const r of store.chain.export(f.batch,f)){
+    if(res.destroyed)break;
+    if(!res.write(review.columns.map(k=>csvCell(r.values[k])).join(',')+'\r\n'))await waitForDrain(res);
+   }
    res.end();return;
   }
   if(req.method==='GET'&&url.pathname==='/api/material-checks/reviews'){
@@ -175,7 +235,10 @@ const server=http.createServer(async(req,res)=>{
    const f=materialFilters(url.searchParams),review=store.material.review(f.review);store.material.where(f.review,f);
    res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="material-checks-${f.review}.csv"`});
    res.write('\uFEFF'+review.columns.map(csvCell).join(',')+'\r\n');
-   for(const r of store.material.export(f.review,f))if(!res.write(review.columns.map(k=>csvCell(r.values[k])).join(',')+'\r\n'))await once(res,'drain');
+   for(const r of store.material.export(f.review,f)){
+    if(res.destroyed)break;
+    if(!res.write(review.columns.map(k=>csvCell(r.values[k])).join(',')+'\r\n'))await waitForDrain(res);
+   }
    res.end();return;
   }
   if(req.method==='GET'&&url.pathname==='/api/order-checks/review'){
@@ -195,7 +258,10 @@ const server=http.createServer(async(req,res)=>{
    const f=checkFilters(url.searchParams),review=store.orderCheckReview(f.batch);store.orderCheckWhere(f.batch,f);
    res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="order-checks-${f.batch}.csv"`});
    res.write('\uFEFF'+review.columns.map(csvCell).join(',')+'\r\n');
-   for(const row of store.exportOrderChecks(f.batch,f))if(!res.write(review.columns.map(k=>csvCell(row.values[k])).join(',')+'\r\n'))await once(res,'drain');
+   for(const row of store.exportOrderChecks(f.batch,f)){
+    if(res.destroyed)break;
+    if(!res.write(review.columns.map(k=>csvCell(row.values[k])).join(',')+'\r\n'))await waitForDrain(res);
+   }
    res.end();return;
   }
   if(req.method==='GET'&&url.pathname==='/api/quantity-review'){
@@ -235,7 +301,10 @@ const server=http.createServer(async(req,res)=>{
    const fields=[['盘点记录编号',()=>f.batch],['核对规则版本（追溯用）',()=>batch.ruleVersion],['生产编号',r=>r.productionNumber],['销售订单',r=>r.salesOrder],['销售明细系统内编号',r=>r.salesDetailId],['生产订单',r=>r.productionOrder],['生产明细系统内编号',r=>r.productionDetailId],['转换记录系统内编号',r=>r.interfaceId],['勤哲记录系统内编号',r=>r.mesId],['销售质量编号',r=>r.qualitySales],['生产质量编号',r=>r.qualityProduction],['勤哲质量编号原值',r=>r.qualityMes],['存货编码',r=>r.inventoryCode],['状态',r=>({matched:'已关联',difference:'存在差异',unmatched:'关联待核查'}[r.status])],['核对问题',r=>r.issues.map(issueName).join('；')],['原始检查及依据（追溯用）',r=>r.issues],['原始关联依据（追溯用）',r=>r.associationBasis],['原单据资料（追溯用）',r=>r.evidence]];
    res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="order-inventory-${f.batch}-${f.kind}.csv"`});
    res.write('\uFEFF'+fields.map(([name])=>csvCell(name)).join(',')+'\r\n');
-   for(const row of store.exportRows(f.batch,f.kind,f.q)){if(!res.write(fields.map(([,get])=>csvCell(get(row))).join(',')+'\r\n'))await once(res,'drain');}
+   for(const row of store.exportRows(f.batch,f.kind,f.q)){
+    if(res.destroyed)break;
+    if(!res.write(fields.map(([,get])=>csvCell(get(row))).join(',')+'\r\n'))await waitForDrain(res);
+   }
    res.end();return;
   }
   if(req.method==='GET'&&staticFiles[url.pathname]){const [file,type]=staticFiles[url.pathname];res.writeHead(200,{'Content-Type':`${type}; charset=utf-8`});res.end(await readFile(join(app,'public',file)));return;}
@@ -256,6 +325,8 @@ const server=http.createServer(async(req,res)=>{
   const known={BATCH_ALREADY_RUNNING:'已有盘点正在执行，请等待完成',UNSUPPORTED_RULE_CONFIG:'本次盘点设置暂不可用，尚未查询原单据，请联系维护人员核查',IMPLEMENTATION_RESTART_REQUIRED:'订单核对工具已更新，请联系维护人员完成重启后再开始盘点',NO_VALID_BATCH_RESULT:'本次没有可用结果；盘点中或失败的记录不提供部分结果',INVALID_QUERY:'查询条件不支持，请重新选择或填写',INVALID_BATCH:'所选盘点记录无效，请重新选择',INVALID_KIND:'查询范围无效，请重新选择',QUERY_TOO_LONG:'查询内容不能超过250个字符',INVALID_PAGE:'页码无效，请重新选择',INVALID_REQUEST:'未能识别盘点请求，请从页面重新发起'};
   if(error.message==='ANOMALY_STATISTICS_MISMATCH'){send(res,500,{ok:false,error:'异常统计与本次订单核对明细汇总不一致，未提供统计结果'});return;}
   send(res,error.message==='BATCH_ALREADY_RUNNING'?409:400,{ok:false,error:known[error.message]||'操作未完成，请重试；如仍失败，请联系维护人员核查'});
+ }finally{
+  if(usingResults)resultRequests--;
  }
 });
 server.requestTimeout=15000;server.headersTimeout=10000;

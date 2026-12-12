@@ -32,22 +32,48 @@ function actorPositions(roles,actor){
   return options(items,actor.position,'请选择执行岗位');
 }
 function actorControl(item,value,attributes,labelId){
-  const name=escape(item.name),actor=splitActorRole(value,item.roles),prefix=`dialog-field-${name}`;
-  return `<div class="actor-picker" role="group" aria-labelledby="${labelId}" ${attributes}><input type="hidden" name="${name}" value="${escape(value)}"><div class="actor-picker-grid"><label for="${prefix}-department">执行部门<select id="${prefix}-department" data-actor-part="department">${options(Object.keys(item.roles).map(value=>({value,label:value})),actor.department,'未指定执行主体')}</select></label><label for="${prefix}-position">执行岗位<select id="${prefix}-position" data-actor-part="position">${actorPositions(item.roles,actor)}</select></label></div><p class="help actor-original">${value?`材料原值：${escape(value)}`:'先选择部门，再从该部门的岗位中选择。'}</p><p class="help actor-mode-note" aria-live="polite"></p></div>`;
+  const name=escape(item.name), prefix=`dialog-field-${name}`;
+  const original=dialogContext.originalActor;
+  const drafts=dialogContext.actorDrafts;
+  const actor=splitActorRole(drafts.fixed,item.roles);
+  return `<div class="actor-picker" role="group" aria-labelledby="${labelId}" ${attributes}>
+    <input type="hidden" name="${name}" value="${escape(value)}">
+    <div class="actor-picker-grid"><label for="${prefix}-department">执行部门<select id="${prefix}-department" data-actor-part="department">${options(Object.keys(item.roles).map(value=>({value,label:value})),actor.department,'未指定执行主体')}</select></label>
+    <label for="${prefix}-position">执行岗位<select id="${prefix}-position" data-actor-part="position">${actorPositions(item.roles,actor)}</select></label></div>
+    <div data-actor-virtual hidden><label for="${prefix}-virtual">虚拟角色<textarea id="${prefix}-virtual" data-actor-part="virtual" rows="2" maxlength="${item.max}" placeholder="例如申请人、申请人所在部门负责人">${escape(drafts.virtual)}</textarea></label></div>
+    <div data-actor-documented hidden><label for="${prefix}-documented">材料所述办理角色<textarea id="${prefix}-documented" data-actor-part="documented" rows="2" maxlength="${item.max}">${escape(drafts.documented)}</textarea></label></div>
+    ${original?`<p class="help actor-original">修改前的办理角色：${escape(original)}</p>`:''}
+    <p class="help actor-mode-note" aria-live="polite"></p></div>`;
 }
 function syncActorControls(target){
   for(const item of dialogContext.fields.filter(item=>item.type==='actor')){
     const picker=document.getElementById(`dialog-field-${item.name}`),hidden=form.elements[item.name];
     const department=picker.querySelector('[data-actor-part="department"]'),position=picker.querySelector('[data-actor-part="position"]');
+    const virtual=picker.querySelector('[data-actor-part="virtual"]');
+    const documented=picker.querySelector('[data-actor-part="documented"]');
+    const drafts=dialogContext.actorDrafts;
     if(target===department){
-      const previous=splitActorRole(hidden.value,item.roles);
-      hidden.value=actorRoleValue(department.value,department.value?previous.position||previous.unresolved:'');
-      position.innerHTML=actorPositions(item.roles,splitActorRole(hidden.value,item.roles));
-    }else if(target===position)hidden.value=actorRoleValue(department.value,position.value);
-    const mode=form.elements.actor_assignment_mode?.value;
-    const fixed=!mode||mode==='fixed_department';
+      drafts.fixed=department.value;
+      position.innerHTML=actorPositions(item.roles,{department:department.value,position:''});
+    }else if(target===position)drafts.fixed=actorRoleValue(department.value,position.value);
+    else if(target===virtual)drafts.virtual=virtual.value;
+    else if(target===documented)drafts.documented=documented.value;
+    const kind=form.elements.walkthrough_actor_kind?.value;
+    const control=kind==='process_control', named=kind==='documented_role';
+    const modeSelect=form.elements.actor_assignment_mode;
+    if(modeSelect)modeSelect.disabled=control||named;
+    const mode=modeSelect?.value;
+    const fixed=!control&&!named&&(!mode||mode==='fixed_department');
+    const company=!control&&!named&&mode==='company_wide';
+    hidden.value=control?'':named?drafts.documented:fixed?drafts.fixed:company?drafts.virtual:dialogContext.originalActor;
+    document.getElementById(picker.getAttribute('aria-labelledby')).hidden=company||named;
+    picker.querySelector('.actor-picker-grid').hidden=!fixed;
+    picker.querySelector('[data-actor-virtual]').hidden=!company;
+    picker.querySelector('[data-actor-documented]').hidden=!named;
+    documented.disabled=!named;
+    virtual.disabled=!company;
     department.disabled=!fixed;position.disabled=!fixed||!department.value;
-    picker.querySelector('.actor-mode-note').textContent=fixed?'切换部门后，请核对并选择对应岗位。':'当前按规则确定执行主体，办理角色原值保留，请填写部门分配规则。';
+    picker.querySelector('.actor-mode-note').textContent=control?'本步只标记流程起止或按已有结果流转。保存后办理角色留空。':named?'沿用材料明确写出的身份。具体目录岗位可在核对后选定。':fixed?'选择执行部门后，再选择该部门的岗位。':company?'填写本步骤的办理身份。具体由谁承担，可在部门分配规则中说明。':'办理角色沿用修改前的内容。请在部门分配规则中说明如何确定执行主体。';
   }
 }
 function controlHtml(item, value, attributes, labelId) {
@@ -86,6 +112,11 @@ export function openDialog({key,title,fields,values={},description='',submit='�
   const restored = {...values,...(transient?undefined:retained.get(retentionKey))};
   const initialValues = trackInitialValues ? restored.__initialValues ?? values : undefined;
   dialogContext = {key:retentionKey,fields,onSubmit,onSaved,restored,baseRevision:restored.__baseRevision??baseRevision,getRevision,initialValues,transient};
+  if(fields.some(item=>item.type==='actor')){
+    const original=(initialValues??values).current_actor_role??'';
+    dialogContext.originalActor=original;
+    dialogContext.actorDrafts=restored.__actorDrafts??{fixed:original,virtual:original,documented:original};
+  }
   document.querySelector('#dialog-title').textContent = title;
   document.querySelector('#dialog-submit').textContent = submit;
   const closeLabel=transient?'取消':'保留输入并关闭';
@@ -109,7 +140,7 @@ export function closeDialog(discard = false) {
   window.dispatchEvent(new Event('draftstatechange'));
 }
 function retainDialog(values) {
-  retained.set(dialogContext.key,{...values,__baseRevision:dialogContext.baseRevision,__initialValues:dialogContext.initialValues});
+  retained.set(dialogContext.key,{...values,__baseRevision:dialogContext.baseRevision,__initialValues:dialogContext.initialValues,__actorDrafts:dialogContext.actorDrafts});
 }
 function updateFieldStatuses(){
   const fields=dialogContext.fields.filter(item=>item.status);

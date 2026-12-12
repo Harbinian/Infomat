@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>结果管理 · 9998</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/result-management.css">
+  <script type="module" src="/result-management.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand-mark" aria-hidden="true">核</div>
+    <h1>结果管理</h1>
+    <nav class="page-nav" aria-label="页面导航"><a href="/">返回订单数据核对</a></nav>
+  </header>
+  <main class="result-management">
+    <section class="storage-bar" aria-label="结果库空间">
+      <div><span>主库文件</span><strong id="database-size">—</strong></div>
+      <div><span>主库内可回收空间</span><strong id="reusable-size">—</strong></div>
+      <p>删除批次会移除它的文件。主库中的空闲空间可用于新盘点，也可以单独回收。</p>
+      <button id="compact" type="button" disabled>回收主库空间</button>
+    </section>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <p id="error" class="notice error" role="alert" hidden></p>
+    <section class="workspace" aria-labelledby="batch-heading">
+      <div class="workspace-heading">
+        <h2 id="batch-heading">盘点批次</h2>
+        <button type="button" id="refresh">刷新结果</button>
+      </div>
+      <div class="table-viewport" role="region" aria-label="盘点批次列表" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">盘点时间</th><th scope="col">批次编号</th><th scope="col">状态</th><th scope="col" class="result-file-size">结果文件大小</th><th scope="col">操作</th></tr></thead>
+          <tbody id="batches"></tbody>
+        </table>
+        <p class="empty-results" id="empty" hidden>暂无盘点结果。</p>
+      </div>
+    </section>
+  </main>
+  <dialog id="confirm-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-details">
+    <form id="confirm-form">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-details"></p>
+      <label for="confirmation" id="confirm-label"></label>
+      <input id="confirmation" autocomplete="off" spellcheck="false" required>
+      <p id="dialog-error" role="alert" hidden></p>
+      <div class="confirm-actions">
+        <button type="button" id="cancel">取消</button>
+        <button type="submit" class="danger" id="confirm-action" disabled></button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

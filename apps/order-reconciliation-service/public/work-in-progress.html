@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>在制品列表 · 9998</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/work-in-progress.css">
+  <script type="module" src="/work-in-progress.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand-mark" aria-hidden="true">核</div>
+    <h1>在制品列表</h1>
+    <nav class="page-nav" aria-label="页面导航"><a href="/">返回订单数据核对</a></nav>
+  </header>
+  <main class="wip-main">
+    <section class="workspace" aria-label="在制品工序">
+      <div class="workspace-heading">
+        <p>勤哲生产工序信息 · 工序状态为「进行中」</p>
+        <div class="wip-actions">
+          <span id="export-status" role="status"></span>
+          <button id="refresh" type="button">刷新数据</button>
+          <button id="export-excel" class="primary" type="button">导出 Excel</button>
+        </div>
+      </div>
+      <div class="table-viewport" id="table-viewport" role="region" aria-label="在制品明细表格" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" data-field="productionNumber" class="source-identifier fixed-production">生产编号</th>
+              <th scope="col" data-field="partNumber" class="source-identifier fixed-part">零件编号</th>
+              <th scope="col" data-field="launchedQuantity" class="quantity">投产数量</th>
+              <th scope="col" data-field="projectModel">项目机型</th>
+              <th scope="col" data-field="manufacturingOutlineNumber" class="source-identifier reference-number">制造大纲编号</th>
+              <th scope="col" data-field="categoryQualityNumber" class="source-identifier reference-number">类别质量编号</th>
+              <th scope="col" data-field="orderStartedAt" class="source-date">开工日期</th>
+              <th scope="col" data-field="operationName">工序名称</th>
+              <th scope="col" data-field="operationStatus" class="operation-status">工序状态</th>
+              <th scope="col" data-field="u8PartNumber" class="source-identifier reference-number">u8零件编号</th>
+              <th scope="col" data-field="u8ProductionNumber" class="source-identifier reference-number">u8生产编号</th>
+              <th scope="col" data-field="qualifiedQuantity" class="quantity">合格数量</th>
+              <th scope="col" data-field="scrapQuantity" class="quantity">报废数量</th>
+              <th scope="col" data-field="previouslyScrappedQuantity" class="quantity">已报废数量</th>
+              <th scope="col" data-field="operationActivatedAt" class="source-date">工序启动日期</th>
+              <th scope="col" data-field="productDrawingNumber" class="source-identifier reference-number">产品图号</th>
+              <th scope="col" data-field="drawingNumber" class="source-identifier reference-number">零组件图号</th>
+              <th scope="col" data-field="nonconformingQuantity" class="quantity">不合格数量</th>
+            </tr>
+          </thead>
+          <tbody id="work-in-progress-rows"></tbody>
+        </table>
+        <p id="message" role="alert" hidden></p>
+      </div>
+      <div class="table-footer">
+        <p id="summary" role="status"></p>
+        <div class="pagination" aria-label="分页">
+          <button id="previous" type="button" disabled>上一页</button>
+          <span id="page-label">—</span>
+          <button id="next" type="button" disabled>下一页</button>
+        </div>
+      </div>
+    </section>
+    <p class="wip-note">同一零件有多道工序进行中时逐道显示。横向滚动查看全部字段，生产编号和零件编号固定在左侧。</p>
+  </main>
+</body>
+</html>

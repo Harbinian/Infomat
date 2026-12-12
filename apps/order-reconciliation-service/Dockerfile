@@ -9,9 +9,11 @@ COPY scripts/check-persistence.py ./scripts/
 COPY processing-checks.mjs ./
 COPY supply-trace.mjs ./
 COPY material-readiness.mjs ./
+COPY result-maintenance.mjs ./
 COPY scripts/supply-trace.py scripts/run-supply-trace.mjs ./scripts/
 COPY publication-worker.mjs ./
 COPY scripts/processing-checks.py ./scripts/
+COPY scripts/batch-maintenance.mjs ./scripts/
 COPY sql ./sql
 COPY public ./public
 USER node

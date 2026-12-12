@@ -157,7 +157,7 @@ const excludedItemIds = new Set(catalog.items.filter(item => fieldsAt(item.group
 const lineageGraph = new LineageGraph({fields:new Map(visibleFields.map(field=>[field.id,field])),fieldDigest:reviewDigest,catalog,jsonCatalog,reviewContext,
   excludedIds:new Set(excludedFields.map(field=>field.id)),inputDigests:{review:digest,json:jsonCatalog?.digest,offline:offline?.digest,
     context:reviewContext?.digest,presentation:presentation?.digest,usage:usage?.digest,fieldCatalogs:fieldCatalogs.map(snapshot=>snapshot.digest)}});
-const lineageReview = new LineageReview(lineageGraph,store);
+const lineageReview = new LineageReview(lineageGraph,store, { directEvidence: process.env.DATA_MAP_EMBEDDED === '1' });
 async function readSubmission(request) {
   if (request.headers['content-type']?.split(';', 1)[0].trim() !== 'application/json') {
     throw new ReviewError(415, '请通过当前评审页面提交。');
@@ -235,11 +235,16 @@ function reviewProgress() {
     batch: batchCounts[firstBatch.id], batches: batchCounts, fieldStates };
 }
 
-const server = http.createServer(async (request, response) => {
+const responsibilityOnly = process.env.REVIEW_RESPONSIBILITY_ONLY === '1';
+const handleResponsibility = responsibilityOnly ? (await import('./responsibility-routes.mjs')).handleResponsibility : null;
+
+export const reviewContextForMap = { store, fields, reviewDigest, lineageByField, readSubmission, excludedIds: new Set(excludedFields.map(field => field.id)) };
+export async function handleReviewRequest(request, response) {
   try {
     const host = request.headers.host;
     if (!isAllowedHost(host)) throw new ReviewError(403, '请通过评审服务的 IP 地址和端口打开页面。');
     const url = new URL(request.url, `http://${host}`), pathname = url.pathname;
+    if (handleResponsibility && await handleResponsibility(request, response, url, {store,fields,batches,selectableFields,publicField,positions,reviewDigest,reviewProgress,readSubmission,json,send,usage,fieldCatalogs,digest})) return;
     if (pathname === '/api/architecture/reviews' && ['GET','POST'].includes(request.method)) {
       if (request.method === 'POST' && request.headers.origin !== `http://${host}`) throw new ReviewError(403, '请从当前模型页保存。');
       const submission = request.method === 'POST' ? await readSubmission(request) : undefined;
@@ -264,11 +269,11 @@ const server = http.createServer(async (request, response) => {
       if (pathname === '/api/fields') {
         return json(response, 200, { catalogDigest: digest, fieldCatalogDigest: fieldCatalog?.digest,
           fieldAddendumDigest: fieldAddendum?.digest, fieldExtensionDigest: fieldExtension?.digest,
-          fieldPresentationDigest: presentation?.digest, fields: selectableFields.map(publicField),
+          fieldPresentationDigest: presentation?.digest, responsibilityOnly, dataMapPort: Number(process.env.REVIEW_DATA_MAP_PORT || 9997), fields: selectableFields.map(publicField),
           excludedFields, usage: usage?.summary, fieldUsageDigest: usage?.digest,
           offlineCatalogDigest: offline?.digest, reviewContext: reviewContext?.summary,
           ...jsonMetadata,
-          collection: { name: firstBatch.name, tasks: Object.fromEntries([...lineageByField].filter(([id]) => selectableIds.has(id))), batches },
+          collection: { name: firstBatch.name, tasks: responsibilityOnly ? {} : Object.fromEntries([...lineageByField].filter(([id]) => selectableIds.has(id))), batches },
           positionCatalog: { digest: positions.digest, source: positions.source, options: [...positions.options.values()] } });
       }
       if (pathname === '/api/progress') return json(response, 200, reviewProgress());
@@ -368,7 +373,11 @@ const server = http.createServer(async (request, response) => {
     if (item && request.method === 'POST') {
       if (request.headers.origin !== `http://${host}`) throw new ReviewError(403, '写入请求必须来自当前评审页面。');
       if (excludedItemIds.has(item.id)) throw new ReviewError(409, '此条目的目标字段全表为空，已退出当前评审范围。历史记录保留。');
-      const submission = validateSubmission(await readSubmission(request), item, digest);
+      const body = await readSubmission(request);
+      if (process.env.DATA_MAP_EMBEDDED === '1' && body && typeof body === 'object') {
+        body.raci = store.latest(item.id)?.raci || {create:'',read:'',update:'',retire:''};
+      }
+      const submission = validateSubmission(body, item, digest);
       return json(response, 200, { review: store.save(item.id, submission) });
     }
     throw new ReviewError(404, '评审接口或条目不存在。');
@@ -377,9 +386,10 @@ const server = http.createServer(async (request, response) => {
     console.error(error);
     return json(response, 500, { message: '本地服务暂时无法确认保存。输入可以保留后重试。' });
   }
-});
+}
 
-server.listen(port, '0.0.0.0');
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.once(signal, () => server.close(() => store.close()));
+if (process.env.DATA_MAP_EMBEDDED !== '1') {
+  const server = http.createServer(handleReviewRequest);
+  server.listen(port, '0.0.0.0');
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close(() => store.close()));
 }

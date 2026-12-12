@@ -115,5 +115,12 @@ export class UnifiedStore{
  detail(batch,id){const db=this.connection(batch),row=db.prepare('SELECT * FROM findings WHERE id=?').get(id);return row?this.map(row,db,true,this.review(batch)):null;}
  months(f){const db=this.connection(f.batch),{sql,params}=this.where(f);return db.prepare('SELECT month,count(*) items,count(DISTINCT family||char(0)||unit) units FROM findings c'+sql+' GROUP BY month ORDER BY month DESC').all(...params);}
  *export(f){const db=this.connection(f.batch),report=this.review(f.batch),{sql,params}=this.where(f),entry=this.connections.get(f.batch);entry.pins++;try{for(const row of db.prepare('SELECT c.* FROM findings c'+sql+' ORDER BY c.score DESC,c.sales_order,c.id').iterate(...params))yield this.map(row,db,true,report);}finally{entry.pins--;}}
+ closeBatch(batch){
+  const entry=this.connections.get(batch);
+  if(!entry)return;
+  if(entry.pins)throw new Error('RESULT_READ_IN_PROGRESS');
+  entry.db.close();
+  this.connections.delete(batch);
+ }
  close(){for(const c of this.connections.values())c.db.close();this.connections.clear();}
 }

@@ -1,0 +1,98 @@
+/* The original geometry and source annotations stay inside the portal work area. */
+#atlas-main{min-width:0;--atlas-ink:#26382e;--atlas-green:#365c43;--atlas-line:#d9e2d7}
+body #md-atlas{--background:#f8faf7;--foreground:#26382e;--muted-foreground:#53665b;--border:#cdd8cc;--muted:#edf2ea;--blue:#21628a;--purple:#704786;--green:#356744;--orange:#955522;color-scheme:light;height:calc(100dvh - 76px);min-height:0;color:var(--foreground);background:var(--background);font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+body #md-atlas .atlas-head{padding:9px 22px;min-height:60px;background:#fafbf8}
+body #md-atlas[data-display=atlas] .figures{margin-left:auto}
+body #md-atlas .atlas-switch a{padding:5px 12px;color:#365c43}
+body #md-atlas .atlas-work{grid-template-columns:minmax(0,1fr) minmax(300px,29%);min-height:0}
+body #md-atlas .atlas-side,body #md-atlas .jumpbar{background:#f8faf7}
+body #md-atlas .object-names-control{display:inline-flex;align-items:center;gap:5px;margin-right:10px;cursor:pointer;font-size:13px}
+body #md-atlas .object-names-control input{margin:0;accent-color:#365c43}
+body #md-atlas [data-systems] label{display:inline-flex;align-items:center;gap:5px;min-height:26px;cursor:pointer;font-size:13px}
+body #md-atlas [data-systems] input{margin:0;accent-color:var(--tint)}
+body #md-atlas .layer-empty{position:absolute;inset:45% 0 auto;text-align:center;color:var(--muted-foreground);pointer-events:none}
+body #md-atlas .space:has(.layer-empty:not([hidden])) .legend{display:none}
+body #md-atlas .map-labels .object-name{fill:#5e6e64;stroke:var(--paper);font:400 12px "Microsoft YaHei",sans-serif}
+body #md-atlas .map-labels .object-name.emphasized{fill:#102218;font-size:13px;font-weight:600}
+body #md-atlas .map-labels .object-name.related{fill:#344b3c}
+body #md-atlas .map-labels .object-name.muted{fill:#869289}
+body #md-atlas .map-labels .object-name,body #md-atlas .edge-callout rect{pointer-events:bounding-box;cursor:pointer}
+body #md-atlas .object-name-leaders{stroke:#88988b;stroke-width:1;opacity:.8}
+body #md-atlas .object-name-leaders .muted{opacity:.55}
+body #md-atlas .side-body{padding:12px 18px}
+body #md-atlas .field-list button{display:inline-block;color:#365c43;text-align:left;text-decoration:underline;text-decoration-color:#a5b8a2;text-underline-offset:3px;background:none;border:0;padding:4px}
+body #md-atlas .field-list button[aria-current=true]{background:#d9ead3;color:#233d2b}
+body #md-atlas .atlas-command{display:flex;align-items:center;gap:12px;min-height:43px;padding:5px 22px;background:#f1f5ef;border-block:1px solid var(--atlas-line);font:13px "Segoe UI","Microsoft YaHei",sans-serif;flex:none;color:var(--atlas-ink)}
+body #md-atlas .atlas-command #atlas-current{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body #md-atlas .atlas-command button,body #md-atlas .atlas-dialog button{font:inherit;border:1px solid #bdcdb9;border-radius:5px;padding:6px 12px;cursor:pointer;color:#2b4834;background:#fff}
+body #md-atlas #atlas-review-open,body #md-atlas #atlas-save{background:#365c43;color:white;border-color:#365c43}
+body #md-atlas .atlas-command button:disabled, body #md-atlas .atlas-dialog button:disabled{opacity:.5;cursor:default}
+body #md-atlas .atlas-command a,body #md-atlas .atlas-dialog a{color:#365c43;text-decoration:underline;text-underline-offset:3px}
+body #md-atlas .atlas-dialog{box-sizing:border-box;position:fixed;inset:0;width:min(645px,90vw);max-height:85vh;margin:auto;padding:22px;border:1px solid #a4b5a3;border-radius:9px;background:white;color:#26382e;font:14px/1.45 "Segoe UI","Microsoft YaHei",sans-serif;overflow:auto}
+body #md-atlas .atlas-dialog:not([open]){display:none}
+body #md-atlas .atlas-dialog::backdrop{background:rgb(24 40 30 / .42)}
+body #md-atlas .atlas-dialog header,body #md-atlas .atlas-history-heading,body #md-atlas .atlas-dialog footer,body #md-atlas .atlas-save-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+body #md-atlas .atlas-dialog header{border-bottom:1px solid #dbe3d8;padding-bottom:12px;margin-bottom:15px}
+body #md-atlas .atlas-dialog h2{margin:2px 0;color:#243c2d;font-size:22px}
+body #md-atlas .atlas-dialog h3{margin:9px 0;font-size:16px;color:#293f30}
+body #md-atlas .atlas-dialog label{display:grid;gap:4px;margin-bottom:10px;color:#455b4b}
+body #md-atlas .atlas-dialog input,body #md-atlas .atlas-dialog select,body #md-atlas .atlas-dialog textarea{box-sizing:border-box;background:#fff;color:#26382e;border:1px solid #adbdac;border-radius:4px;padding:7px 8px;width:100%;font:inherit}
+body #md-atlas .atlas-search-inputs,body #md-atlas .atlas-form-row{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+body #md-atlas .atlas-dialog #atlas-results, body #md-atlas #atlas-history{max-height:38vh;overflow:auto}
+body #md-atlas #atlas-results button{display:block;width:100%;border:0;border-bottom:1px solid #e1e8de;text-align:left;padding:8px;background:transparent}
+body #md-atlas #atlas-results button:hover,body #md-atlas #atlas-results button:focus-visible{background:#edf4e9}
+body #md-atlas #atlas-results small,body #md-atlas #atlas-history small{display:block;color:#627668;font-size:12px}
+body #md-atlas .atlas-dialog footer{justify-content:flex-end;margin-top:10px}
+body #md-atlas #atlas-feedback{flex:1;color:#465f4a}
+body #md-atlas #atlas-history article{border-top:1px solid #e1e8de;padding:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+body #md-atlas #atlas-history p{margin:4px 0}
+body #md-atlas #case-life .lc-record{padding-block:8px}
+body #md-atlas #case-life .lc-stages{margin-block:5px}
+body #md-atlas .atlas-history-heading{margin-top:16px}
+body #md-atlas #atlas-near-results{max-height:46vh;overflow:auto}
+body #md-atlas #atlas-near-results article{border-top:1px solid #dbe4d8;padding:9px 0}
+body #md-atlas #atlas-near-results small{display:block;color:#607366}
+body #md-atlas #atlas-near-results button{margin:4px 6px 1px 0}
+body #md-atlas .atlas-dialog [hidden]{display:none}
+
+body #md-atlas[data-mes-layer=open] [data-systems],
+body #md-atlas[data-mes-layer=open] [data-layer-empty],
+body #md-atlas[data-mes-layer=open] .figures,
+body #md-atlas[data-mes-layer=open] #atlas-current,
+body #md-atlas[data-mes-layer=open] #atlas-more,
+body #md-atlas[data-mes-layer=open] #atlas-neighbours,
+body #md-atlas[data-mes-layer=open] #atlas-review-open {display:none}
+body #md-atlas[data-mes-layer=open] .map-tools {justify-content:flex-end}
+body #md-atlas[data-mes-layer=open] .atlas-side [data-body],
+body #md-atlas[data-mes-layer=open] .atlas-side .side-mode {display:none}
+body #md-atlas .mes-atlas-panel {min-height:0;overflow:auto;padding:13px 17px 18px;background:#f8faf7;font:14px/1.48 "Segoe UI","Microsoft YaHei",sans-serif;color:#26382e}
+body #md-atlas .mes-atlas-panel[hidden] {display:none}
+body #md-atlas .mes-atlas-heading {display:flex;justify-content:space-between;align-items:center;gap:8px}
+body #md-atlas .mes-atlas-heading button {flex-shrink:0}
+body #md-atlas .mes-atlas-title {font-size:19px;font-weight:650;color:#203a2c}
+body #md-atlas .mes-atlas-panel p {margin:4px 0 7px;overflow-wrap:anywhere}
+body #md-atlas .mes-atlas-panel .secondary {font-size:12px;color:#52695a}
+body #md-atlas .mes-atlas-actions {display:flex;gap:6px;margin:9px 0 5px}
+body #md-atlas .mes-atlas-panel button {border:1px solid #becfbd;border-radius:5px;margin:2px 4px 3px 0;padding:4px 7px;background:#fff;color:#2b4834;font:inherit;font-size:13px;cursor:pointer;text-align:left}
+body #md-atlas .mes-atlas-panel button:hover {background:#edf4e9}
+body #md-atlas .mes-atlas-panel button[aria-pressed=true],
+body #md-atlas .atlas-command button[aria-pressed=true] {background:#deecd8;border-color:#9eb69c;color:#274834}
+body #md-atlas .mes-atlas-panel section {border-top:1px solid #dbe6d9;margin-top:10px;padding-top:8px}
+body #md-atlas .mes-atlas-panel h3 {font-size:14px;margin:1px 0 5px;color:#345745}
+body #md-atlas .mes-atlas-panel .mes-atlas-note {border-left:2px solid #bf9a64;padding:4px 7px;background:#f5ebdb;color:#6c5029;font-size:12px}
+body #md-atlas .mes-atlas-panel details {margin:6px 0}
+body #md-atlas .mes-atlas-panel summary,body #md-atlas .mes-atlas-field a {color:#365c43;cursor:pointer}
+body #md-atlas .mes-atlas-field {padding:3px 0 6px}
+body #md-atlas .mes-atlas-field small {display:block;color:#527060}
+body #md-atlas .mes-atlas-pin,body #md-atlas [data-mes-edge],body #md-atlas .mes-atlas-label {cursor:pointer}
+body #md-atlas .mes-atlas-label {fill:#314b3d;paint-order:stroke;stroke:#f8faf7;stroke-width:3px;font:600 12px "Microsoft YaHei",sans-serif;pointer-events:bounding-box}
+body #md-atlas .mes-atlas-label.selected {fill:#20392b;font-size:13px}
+body #md-atlas .mes-atlas-pin:focus-visible circle:first-child {stroke:#243f31;stroke-width:3px}
+
+body #md-atlas .mes-atlas-legend {display:none}
+body #md-atlas[data-mes-layer=open] .space > .legend {display:none}
+body #md-atlas[data-mes-layer=open] .space > .mes-atlas-legend {display:flex}
+body #md-atlas .mes-atlas-legend .data {color:#815225}
+body #md-atlas .mes-atlas-legend .activity {color:var(--erp)}
+
+body #md-atlas[data-mes-layer=open] .map-caption[data-caption],body #md-atlas .mes-atlas-caption[hidden] {display:none}

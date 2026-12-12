@@ -56,7 +56,8 @@ function staleCheck() {
 }
 
 function registerBatchImport(app, { run, current, canMaintain, denied, readPrivate, authorizeDirectory, pool, secret }) {
-  const publications = makePublicationRepository(pool, {authorizeDirectory,...publicationOptions});
+  const {captureEmployeeChanges} = require('../mdm-platform/server/directoryEmployeeFeed');
+  const publications = makePublicationRepository(pool, {authorizeDirectory,captureEmployeeChanges,...publicationOptions});
   const signature = (actor, prepared, checked) => createHmac('sha256',secret).update(JSON.stringify([
     actor.personId, actor.accountId, actor.authVersion, prepared.reason, prepared.fileHash, prepared.normalized.contentHash,
     checked.requestId, checked.expectedLatestId, checked.contentHash, checked.baseHash, checked.sourceHashVersion

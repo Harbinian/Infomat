@@ -4,7 +4,7 @@ import { bindAuditViews } from '/audit-ui.js';
 import { fieldLabel, tableLabel, referenceLabel, jsonReviewLabels, fieldSourceLocation,
   reviewReferencePresentation } from '/field-presentation.js';
 import { actions, roles, lineageInputs, recordState, noteComplete, notesComplete, createSubmissionId, selectionLabels,
-  mergeReview, reviewPayload, matrixMatchesBase, onlyMasterDataChanged, masterDataSavedMessage } from '/review-model.js';
+  mergeReview, reviewPayload, matrixMatchesBase, onlyMasterDataChanged, masterDataSavedMessage, mapLink } from '/review-model.js';
 
 const byId = id => document.getElementById(id);
 const systemSelect = byId('system');
@@ -106,6 +106,7 @@ candidateCurrent.addEventListener('click', () => {
 });
 
 function showTab(id, focus = false) {
+  if (catalog?.responsibilityOnly) id = 'matrix-tab';
   for (const tab of document.querySelectorAll('[role="tab"]')) {
     const selected = tab.id === id;
     tab.setAttribute('aria-selected', String(selected));
@@ -154,7 +155,7 @@ byId('open-candidates').addEventListener('click', () => candidateBrowser.open())
 byId('open-overview').addEventListener('click', () => {
   byId('overview-dialog').showModal();
   refreshProgress();
-  auditViews.refreshAudit();
+  if (!catalog?.responsibilityOnly) auditViews.refreshAudit();
 });
 byId('completion-hint').addEventListener('click', () => {
   showTab('lineage-tab');
@@ -189,7 +190,52 @@ for (const [action, label] of Object.entries(actions)) {
   byId('grid').append(row);
 }
 
+function showResponsibilityHistory(id) {
+  const container = byId('reference-list');
+  const refresh = document.createElement('button');
+  refresh.type = 'button';
+  refresh.className = 'text-button';
+  refresh.textContent = '查看历次修订';
+  const list = document.createElement('div');
+  list.setAttribute('aria-live', 'polite');
+  refresh.addEventListener('click', async () => {
+    refresh.disabled = true;
+    try {
+      const { history, jointHistory } = await request(pathFor(id) + '?history=1');
+      list.replaceChildren();
+      for (const [scope, revisions] of [['职责评审', history], ['原联合评审', jointHistory]]) {
+        for (const row of revisions) {
+          const detail = document.createElement('details');
+          detail.className = 'reference-card';
+          const title = document.createElement('summary');
+          title.textContent = scope + ' · 第 ' + row.version + ' 版 · ' + (row.completed ? '已确认' : '待确认');
+          const time = document.createElement('p');
+          time.className = 'muted';
+          time.textContent = row.savedAt;
+          detail.append(title, time);
+          for (const [action, label] of Object.entries(actions)) {
+            const item = document.createElement('p');
+            const assigned = Object.keys(roles).filter(role => row.matrix?.[action]?.[role]);
+            item.textContent = label + '　' + (assigned.map(role => role + ' ' + row.matrix[action][role]).join('、') || '未填');
+            detail.append(item);
+          }
+          list.append(detail);
+        }
+      }
+      if (!list.childElementCount) list.textContent = '该字段尚无已保存的职责记录。';
+      refresh.textContent = '刷新修订';
+    } catch (error) {
+      list.textContent = error.message;
+      refresh.textContent = '重新读取修订';
+    } finally {
+      refresh.disabled = false;
+    }
+  });
+  container.replaceChildren(refresh, list);
+}
+
 function renderLineage() {
+  if (catalog.responsibilityOnly) return showResponsibilityHistory(active.id);
   const currentField = catalog.fields.find(field => field.id === active.id);
   const supplemental = (currentField?.contextReferences ?? []).filter(item => !active.references.some(reference => reference.id === item.id));
   byId('lineage-empty').hidden = active.references.length > 0;
@@ -840,8 +886,8 @@ function setActive(id, record, draft) {
   const field = catalog.fields.find(option => option.id === id);
   byId('field-title').textContent = fieldLabel(field);
   byId('field-space').hidden = false;
-      byId('field-space').href = '/architecture?field=' + encodeURIComponent(field.id);
-      byId('field-trace').href = '/trace?field=' + encodeURIComponent(field.id);
+  byId('field-space').href = mapLink(catalog, '/architecture', field.id);
+  byId('field-trace').href = mapLink(catalog, '/trace', field.id);
   byId('field-trace').hidden = false;
   byId('field-context').textContent = field.system + ' / ' + tableLabel(field);
   byId('field-description').textContent = [field.usageStatus === 'unknown' ? '使用情况待核查' : '',
@@ -857,7 +903,8 @@ function setActive(id, record, draft) {
   showBatchTasks();
   updateSaveButton();
   status.textContent = hasMultipleA() && draft && !onlyMasterDataChanged(active) ? multipleAMessage :
-    draft ? '已恢复该字段未保存的填写' : active.version ? '当前记录已保存' : '';
+    draft ? '已恢复该字段未保存的填写' : active.version ? '当前记录已保存' :
+    record?.legacyVersion ? '已载入原联合评审第 ' + record.legacyVersion + ' 版岗位，请单独确认职责。' : '';
 }
 
 async function selectField(id) {
@@ -886,7 +933,7 @@ async function selectField(id) {
     byId('field-title').textContent = '选择要评审的字段';
     byId('field-description').textContent = '';
     byId('editor-empty-title').textContent = '请从左侧选择字段';
-    byId('editor-empty-description').textContent = '左侧已列出当前表单的字段。点击字段后填写职责矩阵或核对血缘。';
+    byId('editor-empty-description').textContent = catalog.responsibilityOnly ? '点击左侧字段，填写职责矩阵。' : '左侧已列出当前表单的字段。点击字段后填写职责矩阵或核对血缘。';
     byId('load-message').textContent = '';
     return;
   }
@@ -896,8 +943,8 @@ async function selectField(id) {
   byId('field-title').textContent = fieldLabel(field);
   byId('field-description').textContent = '';
   byId('editor-empty-title').textContent = '正在读取字段评审';
-  byId('editor-empty-description').textContent = '读取完成后可填写职责矩阵或核对血缘。';
-  if (draft && (!field.jsonKind || field.jsonRelations)) return setActive(id, null, draft);
+  byId('editor-empty-description').textContent = catalog.responsibilityOnly ? '读取完成后可填写职责矩阵。' : '读取完成后可填写职责矩阵或核对血缘。';
+  if (draft && (catalog.responsibilityOnly || !field.jsonKind || field.jsonRelations)) return setActive(id, null, draft);
   byId('load-message').textContent = '正在读取记录…';
   try {
     const { review, jsonEvidence } = await request(pathFor(id));
@@ -940,7 +987,7 @@ function updateSaveButton() {
   editorState.textContent = currentState + (dirty ? ' · 有未保存修改' : '');
   editorState.dataset.state = dirty ? 'dirty' : active.baseCompleted ? 'completed' : 'pending';
   editorState.hidden = false;
-  candidateCurrent.hidden = false;
+  candidateCurrent.hidden = catalog.responsibilityOnly === true;
   candidateCurrent.disabled = saving;
   byId('open-comparison').disabled = saving;
   lineageCount.textContent = '已填 ' + collected + ' / ' + active.references.length + ' 条';
@@ -1189,6 +1236,31 @@ function openField(field) {
 refreshProgress();
 let catalogLoading = false;
 
+function useResponsibilityWorkspace(data) {
+  document.title = '字段职责评审 | Infomat';
+  document.body.classList.add('responsibility-mode');
+  byId('responsibility-navigation').hidden = false;
+  byId('responsibility-tools').append(byId('open-catalog'), reviewListToggle, byId('open-overview'));
+  byId('open-overview').textContent = '职责评审进度';
+  byId('open-catalog').textContent = '选择表单';
+  byId('map-home').href = mapLink(data, '/');
+  document.querySelector('header.top').replaceChildren(document.createTextNode('工作空间　/　字段职责评审'));
+  completion.parentNode.lastChild.textContent = '确认本字段职责';
+  masterDataControl.parentNode.hidden = true;
+  byId('lineage-tab').hidden = true;
+  const inspector = document.querySelector('.reference-rail');
+  inspector.setAttribute('aria-label', '职责评审修订');
+  inspector.querySelector('.eyebrow').hidden = true;
+  inspector.querySelector('h3').textContent = '评审修订';
+  inspector.querySelector('.muted').textContent = '按字段查看职责记录与原联合评审记录。';
+  byId('field-space').textContent = '在数据地图查看模型 ↗';
+  byId('field-trace').textContent = '查看字段来源与去向 ↗';
+  for (const option of batchStatus.querySelectorAll('[value="lineage_pending"], [value="confirmation_pending"]')) option.remove();
+  const previousExport = byId('excluded-field').querySelector('a');
+  previousExport.href = '/api/responsibilities/export';
+  previousExport.textContent = '导出职责评审记录 ↓';
+}
+
 async function initializeCatalog() {
   if (catalogLoading) return;
   catalogLoading = true;
@@ -1198,7 +1270,8 @@ async function initializeCatalog() {
   try {
     const data = await request('/api/fields');
     catalog = data;
-    if (data.reviewContext) {
+    if (data.responsibilityOnly) useResponsibilityWorkspace(data);
+    if (data.reviewContext && !data.responsibilityOnly) {
       const info = data.reviewContext;
       const summary = byId('review-context-summary');
       summary.hidden = false;
@@ -1242,8 +1315,8 @@ async function initializeCatalog() {
       byId('field-context').textContent = excluded.system + ' / ' + tableLabel(excluded);
       byId('field-title').textContent = fieldLabel(excluded);
       byId('field-space').hidden = false;
-      byId('field-space').href = '/architecture?field=' + encodeURIComponent(excluded.id);
-      byId('field-trace').href = '/trace?field=' + encodeURIComponent(excluded.id);
+      byId('field-space').href = mapLink(catalog, '/architecture', excluded.id);
+      byId('field-trace').href = mapLink(catalog, '/trace', excluded.id);
       byId('field-trace').hidden = false;
       byId('field-description').textContent = '全表为空 · 不纳入当前统计和评审';
       byId('excluded-field').hidden = false;

@@ -5,6 +5,7 @@ const {directoryPlan,applyDirectory} = require('./publicationRepository');
 const {SCHEMA_VERSION,hash,error,id,normalizeChange,rowFor,prepareChange} = require('./directoryContract');
 const {detailSelect,directoryEmployment} = require('./directoryPersonnel');
 const {MAX_ROWS} = require('./publicationSpreadsheet');
+const {captureEmployeeChanges} = require('./directoryEmployeeFeed');
 
 // This projection is shared by the browser and future authenticated consumers.
 // The hash covers contact fields too; callers only receive those fields explicitly.
@@ -30,14 +31,17 @@ async function readDirectorySnapshot(db, {includeContacts = false, lock = false,
   return {schema_version:SCHEMA_VERSION,source:'3000',snapshot_hash,...content};
 }
 
-async function lockDirectoryActor(db, actor) {
+async function lockDirectoryActor(db, actor, directoryAccess = null) {
   const subject = sessionSubject(actor), personId = identityInteger(subject.personId);
   if (!personId || subject.kind === 'system_admin') throw error('当前账号无权维护组织与人员目录', 'DIRECTORY_ACCESS_DENIED', 403);
   await db.execute('SELECT account_id FROM user_accounts WHERE person_id=CAST(? AS SIGNED) FOR SHARE',[String(personId)]);
   await db.execute('SELECT person_id FROM person WHERE person_id=CAST(? AS SIGNED) FOR UPDATE',[String(personId)]);
   await db.execute('SELECT person_role_id FROM person_roles WHERE person_id=CAST(? AS SIGNED) FOR SHARE',[String(personId)]);
   const authority = await readPersonAuthority(db,actor,personId,{currentRead:true});
-  if (!authority.valid || authority.user.employment_status !== 'active' || authority.readOnly || !authority.permissions.has('directory:maintain')) throw error('账号或目录维护授权已变化，请重新登录核对', 'DIRECTORY_ACCESS_CHANGED', 403);
+  if (!authority.valid || authority.user.employment_status !== 'active' ||
+      (directoryAccess === null ? authority.readOnly || !authority.permissions.has('directory:maintain') : directoryAccess !== 'maintain')) {
+    throw error('账号或目录维护授权已变化，请重新登录核对', 'DIRECTORY_ACCESS_CHANGED', 403);
+  }
   return {personId, name:authority.user.personName};
 }
 
@@ -104,7 +108,7 @@ async function readPersonnelTransfers(db, {personIds, before, limit=25} = {}) {
   return {rows,next_cursor:records.length > limit ? last.record_cursor+':'+last.item_no : null};
 }
 
-function makeDirectoryRepository(pool, { lockAuthority, source = '3000', personnelDetails = false } = {}) {
+function makeDirectoryRepository(pool, { lockAuthority, verifyActor = lockDirectoryActor, source = '3000', personnelDetails = false } = {}) {
   const personnelOptions = {personnelDetails};
   const privateSnapshotOptions = {includeContacts:true,lock:true,personnelDetails};
   // The isolated authority lock serializes receipt and version allocation.
@@ -138,7 +142,7 @@ function makeDirectoryRepository(pool, { lockAuthority, source = '3000', personn
     preview(input,actor) {
       return transaction(async db => {
         if (lockAuthority) await lockAuthority(db);
-        await lockDirectoryActor(db,actor);
+        await verifyActor(db,actor);
         const prepared = await plan(db,input);
         return {snapshot_hash:prepared.snapshot.snapshot_hash,request_hash:prepared.requestHash,changes:prepared.directory.reviewChanges,errors:prepared.directory.errors,summary:prepared.directory.summary};
       });
@@ -150,7 +154,7 @@ function makeDirectoryRepository(pool, { lockAuthority, source = '3000', personn
       if (requestHash !== input.request_hash) throw error('保存内容或原因与核对内容不一致，请重新核对', 'DIRECTORY_PREVIEW_CHANGED', 409);
       return transaction(async db => {
         if (lockAuthority) await lockAuthority(db);
-        const {personId:actorId} = await lockDirectoryActor(db,actor);
+        const {personId:actorId} = await verifyActor(db,actor);
         const [existing] = await db.execute('SELECT CAST(id AS CHAR) AS id,publication_ref,CAST(published_by_person_id AS CHAR) AS published_by_person_id,payload_json FROM mdm_publications WHERE request_id=?' + historyLock,[requestId]);
         if (existing[0]) {
           const content = JSON.parse(existing[0].payload_json), saved = content.directory_change;
@@ -165,7 +169,10 @@ function makeDirectoryRepository(pool, { lockAuthority, source = '3000', personn
         const actorName = prepared.snapshot.persons.find(person => sameIdentityInteger(person.person_id,actorId))?.person_name;
         const kind = prepared.normalized.content.kind;
         const [versions] = await db.execute('SELECT CAST(id AS CHAR) AS id,version_no FROM mdm_publications WHERE kind=? AND dataset_key=? ORDER BY version_no DESC LIMIT 1' + historyLock,[kind,kind]);
-        await applyDirectory(db,kind,prepared.directory.changes,actorId);
+        const apply = () => applyDirectory(db,kind,prepared.directory.changes,actorId);
+        const feed = {};
+        if (source === 'organization-directory') feed.employee_changes = await captureEmployeeChanges(db,kind,prepared.directory.changes,apply);
+        else await apply();
         const after = await readDirectorySnapshot(db,privateSnapshotOptions);
         const codeField = prepared.change.entity === 'person' ? 'employee_no' : 'code';
         const rows = after[prepared.change.entity === 'person' ? 'persons' : prepared.change.entity === 'department' ? 'departments' : 'offices'];
@@ -181,7 +188,7 @@ function makeDirectoryRepository(pool, { lockAuthority, source = '3000', personn
         const transfer = prepared.change.record_transfer ? {
           before:transferPosition(prepared.snapshot,prepared.existing), after:transferPosition(after,updated)
         } : null;
-        await db.execute("INSERT INTO mdm_version_log(entity_type,entity_id,operation,operated_by_person_id,metadata_json) VALUES ('publication',?,'directory_change',?,?)",[inserted.id,String(actorId),JSON.stringify({schema_version:SCHEMA_VERSION,entity:prepared.change.entity,entity_id:entityId,operation:prepared.change.operation,reason:prepared.change.reason,...(actorName?{actor_name:actorName}:{}),before:prepared.existing,after:updated,changes:prepared.directory.reviewChanges,publication_ref:ref,...(transfer ? {personnel_transfer:transfer} : {})})]);
+        await db.execute("INSERT INTO mdm_version_log(entity_type,entity_id,operation,operated_by_person_id,metadata_json) VALUES ('publication',?,'directory_change',?,?)",[inserted.id,String(actorId),JSON.stringify({schema_version:SCHEMA_VERSION,entity:prepared.change.entity,entity_id:entityId,operation:prepared.change.operation,reason:prepared.change.reason,...(actorName?{actor_name:actorName}:{}),before:prepared.existing,after:updated,changes:prepared.directory.reviewChanges,publication_ref:ref,...feed,...(transfer ? {personnel_transfer:transfer} : {})})]);
         return {id:String(inserted.id),publication_ref:ref,...receipt,idempotent:false};
       });
     }

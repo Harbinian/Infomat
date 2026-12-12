@@ -7,6 +7,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "preview:portal": "node portal-preview.mjs"
+    "preview:portal": "node portal-preview.mjs",
+    "test": "node --test test/*.test.mjs"
   }
 }

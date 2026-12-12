@@ -1,5 +1,13 @@
 # MDM 应用脚本说明
 
+## 企业主数据运行与结构
+
+从应用目录运行 `npm start`，通过 `/api/health` 识别服务及企业主数据版本，通过 `/api/ready` 核对依赖。Windows 部署副本由 `service:start`、`service:check`、`service:stop` 和 `service:restart` 管理。目标、权限与恢复条件见 [Docker 运行说明](../DOCKER.md)。
+
+隔离空库使用 `npm run init:mysql`。已有身份和会话的隔离库使用 `npm run schema:enterprise -- --inspect` 检查，需要补充结构时按[应用说明](../README.md)运行 `--apply-isolated`。
+
+正式 3000 的企业主数据结构使用 `manage-governance-deployment.js --component enterprise-master-data` 准备。`--inspect` 检查表结构、目录部署标识和现有账号授权摘要。`--apply` 使用同一目标及检查摘要，并核验正式停写依据、备份和独立恢复回执，再补齐缺失表，复核账号状态和原有角色权限。运行账号的表权限由部署步骤授予。正式部署与配对恢复方式见 [Docker 运行说明](../DOCKER.md#正式环境的-3000-和-3130)。
+
 ## 3130 组织人员目录
 
 组织人员服务接管前可通过同一入口盘点源库。使用获准读取目录表、审计表和相关元数据的账号，显式传入 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD`。从应用目录执行：

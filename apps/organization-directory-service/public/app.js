@@ -259,6 +259,15 @@ function showComparison(changes,issues=[]) {
   box.scrollIntoView({block:'nearest'});
 }
 
+function createSaveRequestId() {
+  // LAN HTTP pages can use getRandomValues to generate a version 4 UUID.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+
 async function checkChanges(event) {
   event.preventDefault();
   if (busy || pending) return;
@@ -275,7 +284,7 @@ async function checkChanges(event) {
     if (preview.errors.length || (!preview.summary.added && !preview.summary.updated)) {
       message(preview.errors.length ? '请处理核对结果中的问题。' : '没有需要保存的变化。',Boolean(preview.errors.length));
     } else {
-      prepared={...change,request_hash:preview.request_hash,request_id:crypto.randomUUID()};
+      prepared={...change,request_hash:preview.request_hash,request_id:createSaveRequestId()};
       $('save').disabled=false;
       message('请核对前后内容，再保存生效。');
     }

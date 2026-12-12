@@ -12,6 +12,7 @@ SEMANTIC_FILES=['reconcile.mjs','scripts/audit-quantity.py','scripts/order-check
 BOUNDARIES={
  'no_previous_batch':'没有更早盘点依据',
  'previous_failed':'本段连续观察之前有失败盘点，不能跨过该记录累计',
+ 'previous_deleted':'本段连续观察之前的盘点结果已删除，不能跨过该记录累计',
  'previous_not_collected':'本段连续观察之前的盘点未采集全域统计',
  'contract_changed':'本段连续观察起点处查询或核查规则变化，不能向前累计',
  'earlier_not_measured':'更早连续性未计量，本数仅为可确认下限',
@@ -80,7 +81,10 @@ def _analyze(root,handles):
  CREATE TABLE previous_observations(identity TEXT,case_id TEXT,consecutive INTEGER,first_batch TEXT,boundary TEXT);''')
  reason='no_previous_batch'
  if previous:
-  reason='previous_failed' if previous['status']!='succeeded' else 'previous_not_collected' if not previous.get('report') else 'contract_changed'
+  reason='contract_changed'
+  if previous['status']=='deleted':reason='previous_deleted'
+  elif previous['status']!='succeeded':reason='previous_failed'
+  elif not previous.get('report'):reason='previous_not_collected'
   if previous['status']=='succeeded' and previous.get('report') and compatible(context['rules'],previous['rules']):
    if not previous['batchId'] or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-' for c in previous['batchId']):raise ValueError('PERSISTENCE_PREVIOUS_ID_INVALID')
    prior_root=root.parent/previous['batchId'];prior=previous['report']
@@ -109,7 +113,7 @@ def _analyze(root,handles):
    elif matches:db.execute("UPDATE persistence SET boundary='previous_identity_ambiguous' WHERE case_id=?",(cid,))
  summary={'items':db.execute('SELECT count(*) FROM persistence').fetchone()[0],'continued':db.execute('SELECT count(*) FROM persistence WHERE consecutive>=2').fetchone()[0],'identityUnknown':db.execute('SELECT count(*) FROM persistence WHERE consecutive IS NULL').fetchone()[0],'maxConsecutive':db.execute('SELECT max(consecutive) FROM persistence').fetchone()[0] or 0,'boundaries':dict(db.execute('SELECT boundary,count(*) FROM persistence GROUP BY boundary'))}
  if summary['items']!=report['summary']['items']:raise ValueError('PERSISTENCE_COUNT_MISMATCH')
- report.pop('database');report['persistence']={'version':1,'identityVersion':VERSION,'analysisSha256':sha(Path(__file__)),'batchId':batch,'previousBatch':{k:previous[k] for k in ['batchId','status','startedAt','finishedAt']} if previous else None,'previousStatisticsSha256':(previous.get('report') or {}).get('database',{}).get('sha256') if previous else None,'comparisonAvailable':reason is None,'summary':summary,'boundaries':BOUNDARIES,'limits':['连续可确认批数按同一来源标识、核查情形及证据分类比较，不是实际发生次数。','失败、未采集或核查口径变化阻断连续观察；未检出不证明已消除。','旧批次仅用其冻结结果作比较依据，不修改其原结果或补写旧批连续批数。','稳定来源标识缺失或重复时连续批数未知；更早未计量时显示已确认下限。','连续批数单列展示，不重复计入本批检出率或改写历史优先级。']}
+ report.pop('database');report['persistence']={'version':1,'identityVersion':VERSION,'analysisSha256':sha(Path(__file__)),'batchId':batch,'previousBatch':{k:previous[k] for k in ['batchId','status','startedAt','finishedAt']} if previous else None,'previousStatisticsSha256':(previous.get('report') or {}).get('database',{}).get('sha256') if previous else None,'comparisonAvailable':reason is None,'summary':summary,'boundaries':BOUNDARIES,'limits':['连续可确认批数按同一来源标识、核查情形及证据分类比较，不是实际发生次数。','失败、删除、未采集或核查口径变化阻断连续观察；未检出不证明已消除。','旧批次仅用其冻结结果作比较依据，不修改其原结果或补写旧批连续批数。','稳定来源标识缺失或重复时连续批数未知；更早未计量时显示已确认下限。','连续批数单列展示，不重复计入本批检出率或改写历史优先级。']}
  db.execute('DROP TABLE previous_observations');db.execute("UPDATE manifest SET payload=? WHERE name='report'",(json.dumps(report,ensure_ascii=False,separators=(',',':')),));db.commit()
  if db.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise ValueError('PERSISTENCE_DATABASE_INVALID')
  db.close();report['database']={'file':'results.sqlite','sha256':sha(root/'unified-statistics'/'results.sqlite')};path.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8');return summary

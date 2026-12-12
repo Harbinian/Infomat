@@ -136,7 +136,7 @@ export function hasLineageNotes(references, notes) {
   return references.every(({ id }) => notes?.[id]?.writeRule && notes?.[id]?.changeRule);
 }
 
-export function validateMatrixSubmission(body, digest, positions, getVersion, references = []) {
+export function validateMatrixSubmission(body, digest, positions, getVersion, references = [], initialRecord = null) {
   validateRevision(body, digest);
   if (body.masterData !== undefined && typeof body.masterData !== 'boolean') {
     throw new ReviewError(400, '主数据标记无效。');
@@ -144,7 +144,7 @@ export function validateMatrixSubmission(body, digest, positions, getVersion, re
   if (body.completed !== undefined && typeof body.completed !== 'boolean') {
     throw new ReviewError(400, '评审完成状态无效。');
   }
-  const prior = body.expectedVersion ? getVersion(body.expectedVersion) : null;
+  const prior = body.expectedVersion ? getVersion(body.expectedVersion) : initialRecord;
   const { expectedVersion, submissionId } = body;
   if (body.masterData !== undefined && body.selections === undefined &&
       body.lineageNotes === undefined && body.completed === undefined) {

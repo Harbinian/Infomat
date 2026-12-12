@@ -1,3 +1,5 @@
+import {mountInventoryOwners} from './inventory-owners.js';
+import {mountRequestChoice} from './inventory-request-choice.js';
 import {escape, array, choices, options, heading, button, empty, tag, field, dateTime, short, reviewIdentityName, dirtyDialogs, dialogOpen, openDialog, closeDialog} from './ui.js';
 import {mountGraph, destroyGraph, wheelZoomSpeeds} from './graph.js';
 import {mountPanelLayout} from './panel-layout.js';
@@ -9,9 +11,12 @@ import {isCurrentMaterial} from './material-scope.js';
 import {entryFields, entryPayload, opinionEntryLabel, quickOpinionTexts} from './opinion-entry.js';
 import {listFeedback} from './feedback-tasks.js';
 import {renderWalkArrangement,renderWalkVote} from './joint-review.js';
-import {activeBatchMaterialIds,activeBatchVersion,isBatchReviewMaterial,walkBatchChoices} from './batch-versions.js';
+import {removalFor,activeBatchMaterialIds,activeBatchVersion,isBatchReviewMaterial,isPendingBatchVersion,pendingBatchVersions,walkBatchChoices} from './batch-versions.js';
+import {currentBatchQuestions, questionStep, renderBatchQuestionList} from './step-questions.js';
+import {openPmoArchive} from './pmo-archive.js';
+import {planProcessNames} from './plan-departments.js';
 
-const routes = [['overview','◫','评审总览'],['feedback','☑','待办事项'],['joint','◉','联合评审事项'],['materials','▤','材料与版本'],['batches','▦','批次计划'],['lineage','▥','数据血缘评审'],['walk','◇','流程走查'],['opinions','▧','我的意见'],['issues','☷','问题台账'],['observations','◎','系统性问题观察']];
+const routes = [['overview','◫','评审总览'],['feedback','☑','待办事项'],['joint','◉','联合评审事项'],['materials','▤','材料与版本'],['history','◷','历史快照'],['batches','▦','批次计划'],['lineage','▥','数据血缘评审'],['walk','◇','流程走查'],['opinions','▧','我的意见'],['issues','☷','问题台账'],['observations','◎','系统性问题观察']];
 const emptyState = {revision:0,users:[],themes:[],materials:[],batches:[],opinions:[],feedbackReplies:[],issueLedgerOpinionReplies:undefined,issueLedgerBatchReplies:undefined,issues:[],observations:[],jointReviews:[],audit:[],currentUser:null,organizationCatalog:null,reviewRound:null};
 const state = {...emptyState};
 let session;
@@ -45,12 +50,17 @@ const view = {route:'overview',feedbackQueue:'pending',materialId:'',batchId:'',
 let lastFollowedPosition;
 const main = document.querySelector('#main');
 const frontendUpdate = document.querySelector('#frontend-update');
+const archiveButton = document.querySelector('#archive-button');
+const versionTaskAlert = document.querySelector('#version-task-alert');
+let requestedArchive = new URLSearchParams(location.search).get('action')==='archive';
 const panels=mountPanelLayout({captureViewport:()=>graph?.viewport(),restoreViewport:viewport=>{if(viewport)graph?.restoreViewport(viewport,{center:true});else graph?.resize();}});
 const context = {
   state, view, filters, documents,
   get user(){return state.currentUser;},
+  get archiveEnabled(){return session?.archiveMode==='rehearsal';},
+  archiveRequest:(suffix,body)=>request('/api/approved-archive'+suffix,body?{method:'POST',body:JSON.stringify(body)}:{}),
   role: value=>array(state.currentUser?.roles).includes(value),
-  userName:id=>reviewIdentityName(state.users.find(user=>user.id===id)) || (id?'未知本地身份':'待指定'),
+  userName:id=>id==='3090-governance-deploy'?'步骤治理部署':reviewIdentityName(state.users.find(user=>user.id===id)) || (id?'未知本地身份':'待指定'),
   themeName:id=>state.themes.find(theme=>theme.id===id)?.name || '待分组',
   materialName:id=>state.materials.find(material=>material.id===id)?.name || '未指定材料',
   async command(type,payload,expectedRevision){return command(type,payload,expectedRevision);},
@@ -58,7 +68,7 @@ const context = {
   async material(id){return loadMaterial(id);},
   walkDocument: () => displayedWalk?.id===view.materialId ? displayedWalk.document : null,
   walkEdits: (id=view.materialId) => materialWalkEdits(state.audit,id),
-  canEditWalk:()=>!view.batchId||state.batches.some(batch=>batch.id===view.batchId&&activeBatchMaterialIds(batch).includes(view.materialId)),
+  canEditWalk:()=>!removalFor(state,view.materialId)&&(!view.batchId||state.batches.some(batch=>batch.id===view.batchId&&activeBatchMaterialIds(batch).includes(view.materialId))),
   hasPendingOpinion:id=>[...opinionBuffers.values()].some(buffer=>buffer.opinionId===id&&Boolean(buffer.dirty||buffer.saving)),
   focusWalkElement, focusWalkAction, focusIssue,
   navigate, render, toast,
@@ -116,6 +126,12 @@ function toast(message){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{element.hidden=true;},5000);
 }
 function notice(message,error=false){const element=document.querySelector('#notice');element.textContent=message;element.classList.toggle('error',error);element.hidden=!message;}
+function syncVersionTaskAlert(){
+  const count=context.role('pmo')?pendingBatchVersions(state).length:0;
+  const label=count?`待确认换版申请（${count}）`:'';
+  if(versionTaskAlert.textContent!==label)versionTaskAlert.textContent=label;
+  versionTaskAlert.hidden=!count;
+}
 const reviewErrorMessages = new Map([
   ['演练身份不存在', '所选本地身份不存在'],
   ['本机演练会话过多', '本地身份会话过多'],
@@ -127,7 +143,7 @@ async function request(path,options={}){
   const body=await response.json();
   if(!response.ok){
     const message=reviewErrorMessages.get(body.error) || body.error;
-    const genericConflict=response.status===409&&!['FEEDBACK_CHANGED','FEEDBACK_ALREADY_REPLIED','BATCH_VERSION_CHANGED','BATCH_FEEDBACK_CHANGED','OPINION_VERSION_CHANGED','OPINION_REMOVED'].includes(body.code);
+    const genericConflict=response.status===409&&!['FEEDBACK_CHANGED','FEEDBACK_ALREADY_REPLIED','BATCH_VERSION_CHANGED','BATCH_FEEDBACK_CHANGED','OPINION_VERSION_CHANGED','OPINION_REMOVED','ARCHIVE_CONFLICT'].includes(body.code);
     const error=new Error(genericConflict?'数据已被另一操作更新。你的输入已保留，请核对最新状态后再次提交。':message||'操作未完成，请稍后重试。');
     error.status=response.status;throw error;
   }
@@ -163,6 +179,7 @@ async function refresh({display=false}={}){
   }
   if(next.revision<state.revision)return;
   Object.assign(state,next);
+  syncVersionTaskAlert();
   latestFrontendVersion=next.frontendVersion??null;
   draftStatus();
   document.querySelector('#sync-status').textContent=`已同步 · ${new Date().toLocaleTimeString('zh-CN',{hour12:false})}`;
@@ -205,6 +222,7 @@ async function loadMaterial(id){
 }
 function setWalkScope({materialId='',batchId='',themeId='',materialScope='current'}){
   const previousKey=bufferKey();
+  if(view.batchId!==batchId){view.questionFilter='all';view.returnQuestionId='';}
   view.materialId=materialId;view.batchId=batchId;view.walkThemeId=themeId;view.follow=false;
   view.materialScope=materialId?(isCurrentMaterial(state,materialId)?'current':'history'):materialScope;
   filters.walk={query:'',department:''};
@@ -227,10 +245,19 @@ function focusIssue(id){
 }
 async function render({preserveWalk=false}={}){
   const pendingOpinionsOpen=main.querySelector('.opinion-queue')?.open;
+  const openThreads=openedWalkThreads(main);
   const retain=preserveWalk&&graph&&view.route==='walk'&&!view.compare&&displayedWalk?.id===view.materialId&&state.materials.some(item=>item.id===view.materialId)&&displayedWalk.editId===context.walkEdits().at(-1)?.id;
   const retained=retain?{canvas:document.querySelector('#graph'),viewport:graph.viewport(),scroll:main.scrollTop,detailScroll:document.querySelector('#walk-detail')?.scrollTop||0}:null;
   const generation=++renderGeneration;
   renderedRevision=state.revision;
+  if(view.route==='batches'&&state.currentUser){
+    const ambiguous=[...planProcessNames(state,documents)].filter(([,name])=>name===null);
+    if(ambiguous.length){
+      await Promise.allSettled(ambiguous.map(([id])=>loadMaterial(id)));
+      if(generation!==renderGeneration)return;
+    }
+  }
+  syncVersionTaskAlert();
   const availableRoutes=routes.filter(([id])=>id!=='joint'||array(state.jointReviews).length);
   document.querySelector('#navigation').innerHTML=availableRoutes.map(([id,symbol,label])=>`${({materials:'会前准备',walk:'会议进行',issues:'会后跟进'})[id]?`<span class="nav-group">${({materials:'会前准备',walk:'会议进行',issues:'会后跟进'})[id]}</span>`:''}<button class="nav-button ${view.route===id?'active':''}" data-route="${id}" ${view.route===id?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${symbol}</span>${label}</button>`).join('');
   if(!retained){destroyGraph();graph=null;}
@@ -244,6 +271,7 @@ async function render({preserveWalk=false}={}){
     else{destroyGraph();graph=null;}
     main.replaceChildren(template.content);
   }else main.innerHTML=renderPage(context);
+  restoreWalkThreads(main,openThreads);
   const pendingOpinions=main.querySelector('.opinion-queue');
   if(pendingOpinions&&pendingOpinionsOpen!==undefined)pendingOpinions.open=pendingOpinionsOpen;
   if(view.route==='feedback')loadOpinionPositions(main.querySelector('#feedback-panels'));
@@ -307,6 +335,46 @@ function focusWalkStep(index){
   if(!node)return;
   selectNode(node);
   graph?.focusStep?.(index);
+}
+async function syncBatchQuestionList({restore=false}={}){
+  const list=main.querySelector('[data-question-list]');
+  if(!list)return;
+  const batch=state.batches.find(item=>item.id===view.batchId);
+  const revision=String(state.revision);
+  list.dataset.revision=revision;
+  const ids=new Set(currentBatchQuestions(state,batch).map(q=>q.materialId));
+  const missing=[...ids].filter(id=>!documents.has(id));
+  if(missing.length)await Promise.allSettled(missing.map(loadMaterial));
+  if(!list.isConnected||list.dataset.revision!==revision||batch?.id!==(view.batchId||undefined))return;
+  const active=document.activeElement?.dataset;
+  const previousId=active?.questionJump,previousFilter=active?.questionFilter;
+  list.innerHTML=renderBatchQuestionList(context,batch);
+  const targetId=restore?view.returnQuestionId:previousId;
+  const item=targetId&&list.querySelector(`[data-question-jump="${CSS.escape(targetId)}"]:not(:disabled)`);
+  if(item){item.focus({preventScroll:true});if(restore)item.scrollIntoView({block:'nearest'});}
+  else if(previousFilter)list.querySelector(`[data-question-filter="${CSS.escape(previousFilter)}"]`)?.focus({preventScroll:true});
+}
+async function openQuestionStep(id){
+  const batch=state.batches.find(item=>item.id===view.batchId);
+  const question=currentBatchQuestions(state,batch).find(item=>item.id===id);
+  if(!question){toast('该事项已不在批次当前评审版中。');return;}
+  if(view.materialId!==question.materialId){
+    setWalkScope({materialId:question.materialId,batchId:batch.id});
+    const rendering=render(),generation=renderGeneration;
+    await rendering;
+    if(generation!==renderGeneration||view.detailTab!=='questions')return;
+  }
+  const material=state.materials.find(item=>item.id===question.materialId);
+  const doc=context.walkDocument(),node=questionStep(question,material,doc);
+  if(!node||!graph){toast('原步骤位置已变化，请核对当前材料。');return;}
+  view.returnQuestionId=id;
+  view.follow=false;lastFollowedPosition=undefined;
+  const follow=main.querySelector('#follow-presenter');if(follow)follow.checked=false;
+  view.detailTab='node';
+  focusWalkStep(doc.behaviors.indexOf(node));
+  const panel=main.querySelector(`[data-step-question="${CSS.escape(id)}"]`);
+  panel?.focus({preventScroll:true});
+  panel?.scrollIntoView({block:'nearest'});
 }
 function focusWalkRelation(index){
   const relation=context.walkDocument()?.flow_relations?.[index];
@@ -419,7 +487,10 @@ function renderDetails({resetScroll=false}={}){
   if(view.laneId&&!graph?.lanes.some(lane=>lane.id===view.laneId))view.laneId='';
   const materialDocument=context.walkDocument();
   element.innerHTML=renderWalkDetails(context,materialDocument);
+  mountInventoryOwners(element,materialDocument,view);
+  mountRequestChoice(element,materialDocument,view,state.currentUser?.id);
   if(resetScroll||previousDataTab||view.detailTab==='data')element.scrollTop=0;
+  if(view.detailTab==='questions')syncBatchQuestionList({restore:resetScroll});
   const steps=array(materialDocument?.behaviors),relations=array(materialDocument?.flow_relations);
   const info=graph?.entryInfo,entryButton=document.querySelector('[data-action="graph-entry"]');
   if(entryButton){
@@ -431,8 +502,8 @@ function renderDetails({resetScroll=false}={}){
     addRelation.disabled=!walkEndpoints(materialDocument).length;
     addRelation.title=addRelation.disabled?'请先新增可定位的步骤':'选择起点、终点和流转条件';
   }
-  const handoffs=classifyHandoffs(materialDocument,state.departments,state.organizationCatalog?.roles_by_department),cross=handoffs.filter(item=>item.kind==='cross').length,pending=handoffs.filter(item=>item.kind==='pending').length,scoped=handoffs.filter(item=>item.kind==='scope').length;
-  const counts=document.querySelector('#handoff-count');if(counts)counts.textContent=`跨部门 ${cross}${scoped?` · 按事项衔接 ${scoped}`:""} · 部门待核对 ${pending}`;
+  const handoffs=classifyHandoffs(materialDocument,state.departments,state.organizationCatalog?.roles_by_department),cross=handoffs.filter(item=>item.kind==='cross').length,pending=handoffs.filter(item=>item.kind==='pending').length,scoped=handoffs.filter(item=>item.kind==='scope').length,controls=handoffs.filter(item=>item.kind==='control').length;
+  const counts=document.querySelector('#handoff-count');if(counts)counts.textContent=`跨部门 ${cross}${scoped?` · 按事项衔接 ${scoped}`:""}${controls?` · 流程控制衔接 ${controls}`:""} · 部门待核对 ${pending}`;
   const laneSelect=document.querySelector('#walk-lane');if(laneSelect)laneSelect.innerHTML=options((graph?.lanes||[]).map(lane=>({value:lane.id,label:`${lane.label} · ${lane.nodeIds.length}步`})),view.laneId||'','全部部门泳道');
   const jump=document.querySelector('#walk-step');
   const candidates=new Set(info?.candidates);
@@ -475,7 +546,7 @@ async function renderComparison(){
     try{
       const material=await loadMaterial(id);if(!current())return;
       const document=material.document;const process=document.process||{};
-      element.innerHTML=`<h3>${escape(material.name)}</h3><p class="subtle-text">${escape(material.sourcePath)}</p><dl class="record-detail">${field('材料所述归属',material.declaredDepartment)}${field('目的',process.purpose)}${field('范围',process.scope)}</dl><div class="muted-block">${array(document.behaviors).length} 个步骤 · ${array(document.data_objects).length} 个数据对象 · ${array(document.forms).length} 个表单</div>${array(document.behaviors).map((node,index)=>`<div class="step-item"><strong>${index+1}. ${escape(node.behavior_name)}</strong><p>办理角色：${escape(node.current_actor_role||'未填写')}</p><p>${escape(node.behavior_description||'')}</p><p>完成标准：${escape(node.completion_standard||'未填写')}</p></div>`).join('')}`;
+      element.innerHTML=`<h3>${escape(material.name)}</h3><p class="subtle-text">${escape(material.sourcePath)}</p><dl class="record-detail">${field('材料所述归属',material.declaredDepartment)}${field('目的',process.purpose)}${field('范围',process.scope)}</dl><div class="muted-block">${array(document.behaviors).length} 个步骤 · ${array(document.data_objects).length} 个数据对象 · ${array(document.forms).length} 个表单</div>${array(document.behaviors).map((node,index)=>`<div class="step-item"><strong>${index+1}. ${escape(node.behavior_name)}</strong><p>办理角色：${escape(node.current_actor_role||(node.walkthrough_actor_kind==='process_control'?'无需办理人':'未填写'))}</p><p>${escape(node.behavior_description||'')}</p><p>完成标准：${escape(node.completion_standard||'未填写')}</p></div>`).join('')}`;
     }catch(error){if(current())element.innerHTML=empty('无法读取材料',error.message);}
   }));
 }
@@ -525,10 +596,28 @@ function syncFeedbackTasks({changeQueue=false}={}){
   }
   loadOpinionPositions(panel);
 }
+function openedWalkThreads(root){
+  return new Set([...root.querySelectorAll('details[data-walk-thread][open]')].map(item=>item.dataset.walkThread));
+}
+function restoreWalkThreads(root,open){
+  if(!open.size)return;
+  for(const item of root.querySelectorAll('details[data-walk-thread]')){
+    if(open.has(item.dataset.walkThread))item.open=true;
+  }
+}
 function syncWalkDiscussion(){
   const discussion=document.querySelector('#walk-discussion');
-  if(!discussion||discussion.dataset.revision===String(state.revision)||dialogOpen()||discussion.contains(document.activeElement))return;
+  if(!discussion||discussion.dataset.revision===String(state.revision)||dialogOpen())return;
+  const focus=document.activeElement;
+  const focusedThread=focus?.matches('details[data-walk-thread] > summary')?focus.parentElement.dataset.walkThread:null;
+  if(discussion.contains(focus)&&!focusedThread)return;
+  const openThreads=openedWalkThreads(discussion);
   discussion.innerHTML=renderWalkDiscussion(context);
+  restoreWalkThreads(discussion,openThreads);
+  if(focusedThread){
+    const item=[...discussion.querySelectorAll('details[data-walk-thread]')].find(item=>item.dataset.walkThread===focusedThread);
+    item?.querySelector('summary').focus({preventScroll:true});
+  }
   discussion.dataset.revision=state.revision;
   loadOpinionPositions(discussion);
 }
@@ -681,6 +770,10 @@ document.addEventListener('click',async event=>{
   const route=event.target.closest('[data-route]');
   if(route)return route.dataset.route==='walk'?openPlannedWalk():navigate(route.dataset.route);
   const tab=event.target.closest('[data-detail-tab]');if(tab){const changed=view.detailTab!==tab.dataset.detailTab;view.detailTab=tab.dataset.detailTab;renderDetails({resetScroll:changed});return;}
+  const filter=event.target.closest('[data-question-filter]');
+  if(filter){view.questionFilter=filter.dataset.questionFilter;await syncBatchQuestionList();main.querySelector('#walk-detail').scrollTop=0;return;}
+  const question=event.target.closest('[data-question-jump]');
+  if(question&&!question.disabled){try{await openQuestionStep(question.dataset.questionJump);}catch(error){notice(error.message,true);}return;}
   const dataSection=event.target.closest('[data-walk-data-section]');
   if(dataSection){
     const panel=document.querySelector('#walk-detail'),heading=document.getElementById(`walk-${dataSection.dataset.walkDataSection}`);
@@ -699,10 +792,40 @@ document.addEventListener('click',async event=>{
   const target=event.target.closest('[data-action]');if(!target||target.disabled)return;
   const {action,id}=target.dataset;
   try{
-    if(action==='open-lineage-material'){setWalkScope({materialId:id});view.detailTab='lineage';navigate('walk');}
+    if(action==='back-to-question-list'){view.detailTab='questions';renderDetails({resetScroll:true});}
+    else if(action==='retry-question-list')await syncBatchQuestionList();
+    else if(action==='plan-department'){
+      view.planDepartment=id?{department:id,kind:target.dataset.kind}:undefined;
+      await render();
+      main.querySelector(id?'.plan-bar[aria-pressed="true"]':'.plan-table-scroll')?.focus({preventScroll:true});
+    }
+    else if(action==='archive-lookup')openPmoArchive(context,true);
+    else if(action==='open-lineage-material'){setWalkScope({materialId:id});view.detailTab='lineage';navigate('walk');}
     else if(action==='open-material'){setWalkScope({materialId:id});navigate('walk');}
-    else if(action==='open-batch'){setWalkScope({batchId:id});navigate('walk');}
+    else if(action==='open-batch'){
+      const base=target.dataset.baselineId;
+      const batch=state.batches.find(item=>item.id===id);
+      setWalkScope({batchId:id,materialId:base&&batch?activeBatchVersion(batch,base):''});
+      navigate('walk');
+    }
+    else if(action==='archived-review-discussion'){
+      await openReviewSource({materialId:id,batchId:view.versionBatchId});
+    }
     else if(action==='open-batch-versions'){view.versionBatchId=id;navigate('batch-versions');}
+    else if(action==='open-version-queue'&&context.role('pmo')&&!identityChanging&&!identityUnavailable){
+      view.feedbackQueue='versions';
+      await navigate('feedback');
+      main.querySelector('#feedback-tasks-title')?.focus({preventScroll:true});
+    }
+    else if(action==='open-version-task'&&context.role('pmo')){
+      const material=state.materials.find(item=>item.id===id);
+      const batch=state.batches.find(item=>item.id===material?.batchVersion?.batchId);
+      if(!isPendingBatchVersion(batch,material)){syncFeedbackTasks();toast('该版本的待办状态已更新。');return;}
+      view.versionBatchId=batch.id;
+      await navigate('batch-versions');
+      main.querySelector(`[data-action="inspect-batch-version"][data-id="${CSS.escape(id)}"]`)?.focus();
+      await runAction('inspect-batch-version',id,context);
+    }
     else if(action==='open-current-batch-version'){
       const batch=state.batches.find(item=>item.id===view.batchId);
       const material=state.materials.find(item=>item.id===id);
@@ -893,10 +1016,23 @@ async function followPresenter(){
   selectWalkPosition();
   renderDetails({resetScroll:true});graph.fit();
 }
+function enterArchive(){
+  if(identityUnavailable || dialogOpen())return;
+  if(!context.role('pmo')){
+    requestedArchive=true;
+    notice('固化通过流程由 PMO 办理。请在右上角「本地身份」选择「PMO协调员」。');
+    document.querySelector('#identity-select').focus();
+    return;
+  }
+  requestedArchive=false;
+  notice('');
+  openPmoArchive(context);
+}
+archiveButton.addEventListener('click',enterArchive);
 document.querySelector('#identity-select').addEventListener('change',async event=>{
   const select=event.currentTarget;
   if(identityChanging||mutationPending)return;
-  identityChanging=true;select.disabled=true;main.inert=true;main.setAttribute('aria-busy','true');
+  identityChanging=true;select.disabled=true;archiveButton.disabled=true;main.inert=true;main.setAttribute('aria-busy','true');
   document.querySelector('#export-button').disabled=true;
   const preserveWalk=Boolean(session?.currentUser&&select.value&&view.route==='walk'&&!view.compare);
   let next;
@@ -908,12 +1044,13 @@ document.querySelector('#identity-select').addEventListener('change',async event
     applySession(next,{preserveWalk});if(fresh)Object.assign(state,fresh);
     identityUnavailable=false;notice('');
     await render({preserveWalk});
+    if(requestedArchive && context.role('pmo'))enterArchive();
     toast(next.currentUser?'已切换本地身份，走查位置及各身份未提交输入已保留。':'已退出当前本地身份，未提交输入仍保留在本页。');
   }catch(error){
     if(next){session=next;identityUnavailable=true;notice(`身份工作区尚未同步，原位置和输入已保留，请重新选择本地身份。${error.message}`,true);}
     else{select.value=session?.currentUser?.id||'';notice(error.message,true);}
   }
-  finally{identityChanging=false;select.disabled=false;main.inert=identityUnavailable;main.removeAttribute('aria-busy');document.querySelector('#export-button').disabled=identityUnavailable||!state.currentUser;}
+  finally{identityChanging=false;select.disabled=false;archiveButton.disabled=identityUnavailable;main.inert=identityUnavailable;main.removeAttribute('aria-busy');document.querySelector('#export-button').disabled=identityUnavailable||!state.currentUser;}
 });
 document.querySelector('#export-button').addEventListener('click',()=>{window.location.assign('/api/export');});
 frontendUpdate?.addEventListener('click',()=>{
@@ -933,6 +1070,8 @@ async function start(){
     select.innerHTML=options(session.users.map(user=>({value:user.id,label:`${reviewIdentityName(user)} · ${user.department||'公共角色'}`})),session.currentUser?.id||'','请选择本地身份');
     if(session.currentUser)await refresh();else Object.assign(state,{users:session.users,currentUser:null});
     await render();
+    archiveButton.disabled=false;
+    if(requestedArchive)enterArchive();
     setInterval(async()=>{
       if(!state.currentUser||mutationPending||identityChanging||identityUnavailable)return;
       try{
@@ -951,6 +1090,8 @@ async function start(){
           syncPresenterControl(context.walkDocument());
         }
         if(inWalk){syncWalkBatchPicker();syncWalkArrangement();syncWalkVote();syncWalkDiscussion();if(!dialogOpen())syncWalkOpinionRemoval();}
+        const questionList=inWalk&&main.querySelector('[data-question-list]');
+        if(questionList&&questionList.dataset.revision!==String(state.revision))await syncBatchQuestionList();
         if(view.route==='feedback')syncFeedbackTasks();
         if(['joint','opinions','issues','batches','batch-versions','materials','history'].includes(view.route)&&renderedRevision!==state.revision&&!editing&&!document.activeElement?.matches('input, select'))await render();
         const pendingPresenter=presenterTarget();

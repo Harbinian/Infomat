@@ -1,13 +1,14 @@
+import {actorLane} from './handoffs.js';
 export const LANE_GUTTER = 142;
 
 // Department membership comes from source classification. Packing changes only display coordinates.
 export function layoutSwimlanes(nodes){
   const groups=new Map();
-  for(const node of nodes){const key=node.department|| (node.scope==='company_wide'?'scope:company-wide':'');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(node);}
-  const keys=[...groups.keys()].filter(Boolean);if(groups.has(''))keys.push('');
+  for(const node of nodes){const key=actorLane(node).id;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(node);}
+  const keys=[...groups.keys()].filter(key=>key!=='pending');if(groups.has('pending'))keys.push('pending');
   const lanes=[],positions=new Map();let top=0;
-  for(const [index,department]of keys.entries()){
-    const members=groups.get(department),tracks=[];
+  for(const [index,id]of keys.entries()){
+    const members=groups.get(id),tracks=[];
     const ordered=[...members].sort((a,b)=>a.x-b.x||a.y-b.y||a.id.localeCompare(b.id));
     for(const node of ordered){
       const left=node.x-node.width/2;
@@ -18,8 +19,8 @@ export function layoutSwimlanes(nodes){
     const height=Math.max(170,76+tracks.reduce((sum,track)=>sum+track.height,0)+Math.max(0,tracks.length-1)*48);
     let rowTop=top+38;
     for(const track of tracks){for(const node of track.nodes)positions.set(node.id,{x:node.x,y:rowTop+track.height/2});rowTop+=track.height+48;}
-    const scoped=department==='scope:company-wide';
-    lanes.push({id:scoped?department:department?`department:${department}`:'pending',department:scoped?'':department,scope:scoped?'company_wide':'',label:scoped?'全公司适用':department||'待核对',pending:!department,index,y1:top,y2:top+height,nodeIds:members.map(node=>node.id)});
+    const {department='',scope=''}=members[0];
+    lanes.push({id,department,scope,label:actorLane(members[0]).label,pending:id==='pending',index,y1:top,y2:top+height,nodeIds:members.map(node=>node.id)});
     top+=height+18;
   }
   return {lanes,positions,height:Math.max(0,top-18)};
@@ -39,9 +40,10 @@ export function mountLaneBackdrop(container,cy,layout){
     const band=element('rect',{x:LANE_GUTTER,width:'100%',fill,stroke,'stroke-width':1,'fill-opacity':.57});
     const header=element('rect',{x:0,width:LANE_GUTTER,fill,stroke,'stroke-width':1});
     const label=element('text',{x:14,'font-family':'Microsoft YaHei','font-size':14,'font-weight':600,fill:lane.pending?'#885b17':'#345b7c'});
-    label.textContent=lane.label;
-    const note=element('text',{x:14,'font-family':'Microsoft YaHei','font-size':11,fill:lane.pending?'#a57c36':'#69829c'});note.textContent=`${lane.nodeIds.length} 个步骤${lane.pending?' · 归属未定':lane.scope?' · 依事项确定':''}`;
-    const title=element('title');title.textContent=`${lane.label}：${lane.nodeIds.length}个步骤，${lane.scope?'适用全公司，具体办理部门依事项确定':'按材料所述归属展示'}。`;header.append(title);
+    const control=lane.scope==='process_control';
+    label.textContent=control?'流程控制':lane.label;
+    const note=element('text',{x:14,'font-family':'Microsoft YaHei','font-size':11,fill:lane.pending?'#a57c36':'#69829c'});note.textContent=`${lane.nodeIds.length} 个步骤${lane.pending?' · 归属未定':control?' · 无需办理人':lane.scope==='mdm_system'?' · 自动办理':lane.scope?' · 依事项确定':''}`;
+    const title=element('title');title.textContent=`${lane.label}，共 ${lane.nodeIds.length} 个步骤。`;header.append(title);
     background.append(band);headers.append(header,label,note);return {lane,band,header,label,note};
   });
   if(!container.style.position)container.style.position='relative';

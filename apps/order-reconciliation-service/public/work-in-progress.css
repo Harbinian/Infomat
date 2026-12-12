@@ -1,0 +1,33 @@
+.wip-main .workspace-heading { min-height: 61px; }
+.wip-main .workspace-heading p { color: #4d6651; }
+.wip-main .primary { padding: 7px 15px; }
+.wip-main .wip-actions { display: flex; align-items: center; gap: 10px; }
+.wip-main #export-status { color: #506457; font-size: 12px; }
+.wip-main #export-status[data-error] { color: #94393c; }
+.wip-main {
+  --production-number-width: 182px;
+  --part-number-width: 154px;
+}
+.wip-main table { min-width: 2350px; font-size: 13px; }
+.wip-main thead { z-index: 3; }
+.wip-main th { font-size: 12px; }
+.wip-main th.fixed-production { width: var(--production-number-width); }
+.wip-main th.fixed-part { width: var(--part-number-width); }
+.wip-main th.reference-number { width: 148px; }
+.wip-main th.quantity { width: 94px; }
+.wip-main th.source-date { width: 174px; }
+.wip-main th.operation-status { width: 90px; }
+.wip-main :is(.fixed-production, .fixed-part) { position: sticky; z-index: 1; }
+.wip-main .fixed-production { left: 0; }
+.wip-main .fixed-part {
+  left: var(--production-number-width);
+  box-shadow: 1px 0 var(--border);
+}
+.wip-main td:is(.fixed-production, .fixed-part) { background: #fff; }
+.wip-main tr:hover td:is(.fixed-production, .fixed-part) { background: #f8faf5; }
+.wip-main .quantity { text-align: right; font-variant-numeric: tabular-nums; }
+.wip-main .source-identifier { font-variant-numeric: tabular-nums; white-space: pre-wrap; }
+.wip-main .source-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wip-main .missing { color: #65746a; }
+.wip-main #message { padding: 50px 16px; text-align: center; color: #94393c; }
+.wip-note { margin-top: 10px; color: #506457; font-size: 12px; line-height: 1.65; }

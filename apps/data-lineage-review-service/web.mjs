@@ -8,7 +8,7 @@ const previewPort = process.env.REVIEW_PREVIEW_PORT;
 const standalonePreview = !!previewPort && !process.env.REVIEW_API_ORIGIN;
 if (api.protocol !== 'http:' || api.href !== api.origin + '/') throw new Error('Invalid review API origin');
 
-const assets = new Map([
+export const assets = new Map([
   ['/', ['text/html; charset=utf-8', 'index.html']],
   ['/matrix', ['text/html; charset=utf-8', 'matrix.html']],
   ['/trace', ['text/html; charset=utf-8', 'trace.html']],
@@ -41,7 +41,7 @@ if (standalonePreview) {
   assets.set('/architecture', [type, page.toString().replace('<body>', '<body class="standalone-preview">')]);
 }
 
-async function sendArchitectureDataset(response, key) {
+export async function sendArchitectureDataset(response, key) {
   try {
     const snapshot = await architectureCatalog(key);
     if (snapshot) return json(response, 200, { source:'configured', ...snapshot, reviewAvailable:!standalonePreview });
@@ -76,7 +76,7 @@ function forwardApi(request, response, path) {
   request.pipe(upstream);
 }
 
-const server = http.createServer((request, response) => {
+export function handleReviewPage(request, response) {
   const host = request.headers.host;
   const allowed = previewPort ? ['127.0.0.1', 'localhost'].some(name => host === name + ':' + previewPort) : isAllowedHost(host);
   if (!allowed) return json(response, 403, { message: '请通过评审服务的 IP 地址和端口打开页面。' });
@@ -84,6 +84,16 @@ const server = http.createServer((request, response) => {
     return json(response, 400, { message: '页面地址无效。' });
   }
   const { pathname, search } = new URL(request.url, `http://${host}`);
+  if (process.env.REVIEW_RESPONSIBILITY_ONLY === '1' && ['GET','HEAD'].includes(request.method)) {
+    if (pathname === '/') return send(response, 302, 'text/plain', '', { Location: '/matrix' + search });
+    if (['/trace', '/architecture', '/architecture/dataset'].includes(pathname)) {
+      const target = new URL('http://' + host);
+      target.port = String(Number(process.env.REVIEW_DATA_MAP_PORT || 9997));
+      target.pathname = pathname;
+      target.search = search;
+      return send(response, 302, 'text/plain', '', { Location: target.href });
+    }
+  }
   if (standalonePreview && pathname === '/') return send(response, 302, 'text/plain', '', { Location: '/architecture' });
   if (standalonePreview && pathname.startsWith('/api/')) return json(response, 503, { message: '本机独立预览未配置字段评审 API。' });
   if (pathname === '/architecture/dataset' && ['GET','HEAD'].includes(request.method)) return sendArchitectureDataset(response,new URLSearchParams(search).get('model') || 'main');
@@ -94,7 +104,9 @@ const server = http.createServer((request, response) => {
     if (asset) return send(response, 200, ...asset);
   }
   return json(response, 404, { message: '评审页面不存在。' });
-});
+}
 
 // The preview serves only the local interface, on a separate loopback port.
-server.listen(previewPort ? Number(previewPort) : port, previewPort ? '127.0.0.1' : '0.0.0.0');
+if (process.env.DATA_MAP_EMBEDDED !== '1') {
+  http.createServer(handleReviewPage).listen(previewPort ? Number(previewPort) : port, previewPort ? '127.0.0.1' : '0.0.0.0');
+}

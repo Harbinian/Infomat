@@ -4,6 +4,7 @@
   "description": "MDM Platform",
   "main": "server/index.js",
   "scripts": {
+    "schema:enterprise": "node scripts/manage-enterprise-schema.js",
     "migrate:department-accountability:inspect": "node scripts/manage-department-accountability.js --inspect",
     "migrate:department-accountability:apply": "node scripts/manage-department-accountability.js --apply",
     "migrate:department-accountability:compensate": "node scripts/manage-department-accountability.js --compensate",
@@ -27,7 +28,8 @@
     "migrate:rbac-raci-v2:apply": "node scripts/migrate-rbac-raci-v2.js --apply",
     "migrate:rbac-raci-v2:rollback": "node scripts/migrate-rbac-raci-v2.js --rollback",
     "migrate:rbac-raci-v2:compensate": "node scripts/migrate-rbac-raci-v2.js --compensate",
-    "init:mysql": "node scripts/init-mysql-schema.js",
+    "init:mysql": "node scripts/manage-enterprise-schema.js --init-isolated",
+    "legacy:init:mysql": "node scripts/init-mysql-schema.js",
     "dev": "nodemon server/index.js",
     "service:start": "node scripts/mdm-service.js start",
     "service:stop": "node scripts/mdm-service.js stop",

@@ -3,7 +3,10 @@ const pageSize=40;
 export function createFieldPicker(dialog,onApply) {
   const get=id=>dialog.querySelector('#'+id);
   const query=get('pick-query'), table=get('pick-table'), only=get('pick-only'), list=get('pick-options');
-  let rows=[], draft=new Set(), incident=new Map(), page=0;
+  let rows=[], draft=new Set(), original=new Set(), incident=new Map(), page=0;
+  window.addEventListener('map-workspace:dirty',event=>{
+    if (dialog.open && (draft.size!==original.size || [...draft].some(id=>!original.has(id)))) event.preventDefault();
+  });
 
   function updateCount() {
     const edges=new Set();
@@ -59,7 +62,7 @@ export function createFieldPicker(dialog,onApply) {
   get('pick-cancel').onclick=()=>dialog.close();
   get('pick-apply').onclick=()=>{const selection=new Set(draft);dialog.close();onApply(selection);};
   return (source,selected)=>{
-    rows=[]; incident=new Map(); draft=new Set(selected);
+    rows=[]; incident=new Map(); draft=new Set(selected); original=new Set(draft);
     const tables=new Map();
     for (const field of source.elements.values()) {
       if (field.type!=='field') continue;

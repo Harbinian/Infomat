@@ -31,7 +31,7 @@ function walkFields(document, kind, element, roles) {
     const value = element[field.name];
     const items = value && !choices.some(choice => choice.value === value)
       ? [...choices,{value,label:'原值保留，待核对',disabled:true}] : choices;
-    return {...field,...select(field.name,field.label,items,{required:Boolean(field.endpoint&&!value),full:true,blank:'请选择或待明确'})};
+    return {...field,...select(field.name,field.label,items,{required:Boolean(field.endpoint&&!value),full:true,blank:field.name==='walkthrough_actor_kind'?'按部门分配方式办理':'请选择或待明确'})};
   });
 }
 
@@ -95,11 +95,19 @@ function openWalkElement(c, kind, operation) {
       const changes=Object.fromEntries(fields.filter(({name})=>walkEditText(submitted[name])!==initial[name]).map(({name})=>[name,submitted[name]]));
       if(!Object.keys(changes).length){c.toast('没有字段发生变化。');return;}
       const conflicts=[];
-      for(const {name,label} of fields){
+      // A concurrent mode change can change the meaning of the same role text.
+      const actorFields=['walkthrough_actor_kind','actor_assignment_mode','current_actor_role'];
+      if(step&&actorFields.some(name=>Object.hasOwn(changes,name))){
+        for(const name of actorFields){
+          if(Object.hasOwn(initial,name)&&walkEditText(current[name])!==initial[name])changes[name]=submitted[name];
+        }
+      }
+      for(const {name,label,choices} of fields){
         if(!Object.hasOwn(changes,name))continue;
         const latest=walkEditText(current[name]);
         if(latest!==(reviewedValues[name]??initial[name])&&latest!==walkEditText(changes[name])){
-          conflicts.push(`${label}最新内容为「${latest||'空白'}」`);
+          const display=choices?.find(item=>item.value===latest)?.label??latest;
+          conflicts.push(`${label}最新内容为「${display||latest||'空白'}」`);
           reviewedValues[name]=latest;
         }
       }
@@ -139,6 +147,20 @@ function issueFields(c,issue){
 export async function runAction(action,id,c){
   if(await runBatchVersionAction(action,id,c))return;
   if(await runJointAction(action,id,c))return;
+  if(action==='respond-step-question'){
+    const question=(c.state.stepReviewQuestions||[]).find(item=>item.id===id);
+    const self=c.role('representative');
+    if(!question||(!self&&!c.role('pmo')&&!c.role('recorder')))return;
+    open(c,{key:`step-question:${id}`,title:self?'记录本部门核对结果':'代录现场部门答复',description:question.prompt,
+      fields:[...(self?[]:[text('department','现场发言部门',{required:true})]),text('speaker','实际发言人姓名',{required:true}),
+        select('outcome','本部门核对结果',[{value:'',label:'请选择'},{value:'confirmed',label:'本部门已确认'},{value:'pending',label:'仍待核对'}],{required:true}),
+        long('response','办理事实、依据或仍需核对的事项',{required:true,rows:4})],
+      submit:'保存部门答复',onSubmit:async(values,revision)=>{
+        await c.command('walk.question.respond',{...values,questionId:id,materialId:question.materialId,batchId:question.batchId},revision);
+        c.toast('部门答复已记入此步骤。');
+      }});
+    return;
+  }
   if(action==='comment-feedback'){
     if(!c.role('pmo'))return;
     const reply=c.state.issueLedgerOpinionReplies?.find(item=>item.id===id) ?? c.state.issueLedgerBatchReplies?.find(item=>item.id===id);
@@ -203,11 +225,11 @@ export async function runAction(action,id,c){
         const material=metadata.get(item.value);
         return {...item,label:`${item.label} · ${material.status==='confirmed'?'已确认':'待代表确认'} · ${c.themeName(material.themeId)}${isCurrentMaterial(c.state,material.id)?'':' · 历史快照（原选材保留）'}`};
       });
-    open(c,{key:`batch:${id||'new'}`,title:batch?'编辑评审批次计划':'创建评审批次',description:'主讲、记录员和交接部门均由本计划明确选择。冻结前可调整；冻结后参与者与材料清单不可修改。',values:{...existing},fields:[text('title','批次名称',{required:true,full:true}),...(!batch?[select('themeId','评审主题',choices(c.state.themes),{required:true,full:true})]:[]),checks('materialIds','选入材料快照',available,{help:'新增选材只列本轮尚未分入其他主批次的材料；既有历史选材原样保留。冻结要求每份材料都已确认，且主题与批次一致。'}),checks('memberIds','参与身份',userChoices(c),{help:'参与者均须能够读取本批次全部评审材料；请包含主讲、记录员和各交接部门代表。'}),select('leadId','主讲 / 主持',userChoices(c)),select('recorderId','记录员',userChoices(c,user=>array(user.roles).includes('recorder'))),checks('requiredDepartments','必须反馈的交接部门',departments(c),{help:'走查完成前，所有明确选中的部门均须对该材料快照留下反馈。'})],submit:'保存批次计划',onSubmit:async(values,revision)=>{await c.command(batch?'batch.update':'batch.create',{...(batch?{batchId:id}:{}),...values},revision);c.toast('批次计划已保存。');}});return;
+    open(c,{key:`batch:${id||'new'}`,title:batch?'编辑评审批次计划':'创建评审批次',description:'参会安排在线下办理。使用线上投屏、记录或部门反馈时，可在冻结前选填对应人员和部门。',values:{...existing},fields:[text('title','批次名称',{required:true,full:true}),...(!batch?[select('themeId','评审主题',choices(c.state.themes),{required:true,full:true})]:[]),checks('materialIds','选入材料快照',available,{help:'新增选材只列本轮尚未分入其他主批次的材料；既有历史选材原样保留。冻结要求每份材料都已确认，且主题与批次一致。'}),checks('memberIds','参与身份',userChoices(c),{help:'参与者均须能够读取本批次全部评审材料；请包含主讲、记录员和各交接部门代表。'}),select('leadId','主讲 / 主持',userChoices(c)),select('recorderId','记录员',userChoices(c,user=>array(user.roles).includes('recorder'))),checks('requiredDepartments','必须反馈的交接部门',departments(c),{help:'走查完成前，所有明确选中的部门均须对该材料快照留下反馈。'})],submit:'保存批次计划',onSubmit:async(values,revision)=>{await c.command(batch?'batch.update':'batch.create',{...(batch?{batchId:id}:{}),...values},revision);c.toast('批次计划已保存。');}});return;
   }
   if(action==='freeze-batch'){
-    if(batchFreezeBlockers(batch,c.state).length){c.render();c.toast('冻结前还有待办理事项，请核对批次卡片。');return;}
-    open(c,{key:`freeze:${id}`,title:'冻结本批次评审基线',transient:true,description:`批次：${batch.title}。冻结后保留此时的材料版本及参与清单，同一材料提交新版后由 PMO 确认切换。`,fields:[select('confirmation','确认以当前清单开展评审',[{value:'confirmed',label:'我已核对当前材料、参与者和交接部门'}],{required:true,full:true})],submit:'冻结批次',onSubmit:async(_,revision)=>{await c.command('batch.freeze',{batchId:id},revision);c.toast('批次已冻结，可以记录部门反馈与走查覆盖。');}});return;
+    if(batchFreezeBlockers(batch,c.state).length){c.render();c.toast('请先核对批次中的评审材料。');return;}
+    open(c,{key:`freeze:${id}`,title:'冻结本批次评审基线',transient:true,description:`批次：${batch.title}。冻结将记录当前选入的材料版本。同一材料提交新版后，由 PMO 确认切换。`,fields:[select('confirmation','确认以当前清单开展评审',[{value:'confirmed',label:'我已核对本批次的材料与版本'}],{required:true,full:true})],submit:'冻结批次',onSubmit:async(_,revision)=>{await c.command('batch.freeze',{batchId:id},revision);c.toast('批次已冻结，材料版本已记录。');}});return;
   }
   if(action==='batch-feedback'){
     open(c,{key:`feedback:${id}:${c.view.materialId}`,title:`记录${c.user.department}的交接反馈`,description:`针对当前材料快照：${c.materialName(c.view.materialId)}。可说明认可事项、分歧及需补充的证据；提交反馈不自动关闭问题。`,fields:[long('note','部门反馈',{required:true,rows:6})],submit:'提交部门反馈',onSubmit:async(values,revision)=>{await c.command('batch.feedback',{batchId:id,materialId:c.view.materialId,...values},revision);c.toast('本部门对当前快照的反馈已保存。');}});return;

@@ -1651,3 +1651,53 @@ dialog::backdrop {
 /* End Infomat workspace presentation */
 #excluded-field { min-height:0; overflow:auto; overflow-wrap:anywhere; }
 .json-reference-card p,.json-reference-card small,.json-reference-card button{overflow-wrap:anywhere;white-space:normal;max-width:100%}
+
+.responsibility-mode {
+  --rail-width: 272px;
+  padding-left: var(--rail-width);
+  color: #26382e;
+  background: #f6f7f4;
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.responsibility-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--rail-width);
+  padding: 34px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  background: #213a2d;
+  color: #eef4eb;
+}
+.responsibility-brand { margin: 0 12px 48px; color: inherit; text-decoration: none; }
+.responsibility-brand b, .responsibility-brand small { display: block; }
+.responsibility-brand b { font-size: 26px; line-height: 1.15; }
+.responsibility-brand small { margin-top: 8px; color: #bdccbe; letter-spacing: 2px; }
+.responsibility-sidebar nav, .responsibility-links { display: grid; gap: 5px; }
+.responsibility-sidebar nav button, .responsibility-links a {
+  justify-content: flex-start;
+  padding: 12px 15px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #dce8da;
+  text-decoration: none;
+  text-align: left;
+}
+.responsibility-sidebar nav button:hover, .responsibility-links a:hover { background: #2c4737; }
+.responsibility-sidebar nav button:first-child { background: #c7dfba; color: #203d29; }
+.responsibility-links { margin-top: auto; padding-top: 14px; border-top: 1px solid #3c5141; }
+.responsibility-mode header.top {
+  height: 76px;
+  padding: 0 40px;
+  border-color: #e3e8e0;
+  background: #fafbf8;
+  color: #455b48;
+}
+.responsibility-mode .workspace, .responsibility-mode .comparison { height: calc(100vh - 76px); }
+.responsibility-mode .workspace { grid-template-columns: 255px minmax(0,1fr); }
+.responsibility-mode .editor-layout { grid-template-columns: minmax(0,1fr) 232px; }
+.responsibility-mode .reference-list { padding-top: 16px; }
+.responsibility-mode .compare-card-body { grid-template-columns: minmax(0,1fr); }
+.responsibility-mode .compare-parents, .responsibility-mode .audit-overview,
+.responsibility-mode .editor-tabs { display: none; }

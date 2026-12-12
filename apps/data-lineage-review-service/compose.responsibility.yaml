@@ -1,0 +1,26 @@
+name: infomat-field-responsibility
+
+services:
+  api:
+    build: !reset null
+    image: infomat-data-lineage-review-api@sha256:fc5c3263748f07990c03f39163dda71b302df186bf5e2a33b4d004e9b87a1a43
+    pull_policy: never
+    environment:
+      REVIEW_RESPONSIBILITY_ONLY: "1"
+      REVIEW_DATA_MAP_PORT: "9997"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3093/api/progress').then(async r=>{const p=await r.json();if(!r.ok||p.scope!=='field-responsibility-v1'||!Number.isSafeInteger(p.total?.total)||p.total.total<=0)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+  review:
+    build: !reset null
+    image: infomat-data-lineage-review-web@sha256:0226dd4addf9f46c11783d710c51d67f963c7b96df3dc78cf88ab27f8084499d
+    pull_policy: never
+    environment:
+      REVIEW_RESPONSIBILITY_ONLY: "1"
+      REVIEW_DATA_MAP_PORT: "9997"
+    healthcheck:
+      test: ["CMD", "node", "-e", "Promise.all([fetch('http://127.0.0.1:3093/',{redirect:'manual'}),fetch('http://127.0.0.1:3093/matrix'),fetch('http://127.0.0.1:3093/api/progress')]).then(async ([home,page,api])=>{const p=await api.json();if(home.status!==302||home.headers.get('location')!=='/matrix'||!page.ok||!api.ok||p.scope!=='field-responsibility-v1')process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+
+volumes:
+  review-data:
+    external: true
+    name: infomat-data-lineage-review-data

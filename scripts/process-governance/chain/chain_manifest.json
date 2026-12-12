@@ -1,0 +1,63 @@
+{
+  "format": "chain-manifest-v1",
+  "chain_id": "purchase-order-to-receipt",
+  "basis": {
+    "status": "candidate",
+    "source": "验收节点的输入说明明确引用采购订单。验收单采购订单号、明细采购订单行号和订单数量的字段定义用作候选交接依据；尚未核定必交字段和交付保证。"
+  },
+  "registry": {"id": "purchase-pilot", "revision": "1", "sha256": "9e6df19dc0676c128e426f5a621ff91249bde842a61960ef50cac0ae1148937f"},
+  "processes": [
+    {
+      "process_ref": "process_9bd40f2c2f673178",
+      "schema_version": "process-governance-v8",
+      "path": "../../../artifacts/data-lineage-review-service/lineage-sniff-20261114/sources/week19/经营发展部/采购订单执行、跟踪与异常处理流程-process-v8-20261112.json",
+      "sha256": "ae715a4c70721882bc4f18dc58c1c5fc54b2b76fcbae78bd196138e03318c4e7"
+    },
+    {
+      "process_ref": "process_2ee3bd92413fb539",
+      "schema_version": "process-governance-v9",
+      "path": "../../../artifacts/data-lineage-review-service/lineage-sniff-20261114/sources/week19/经营发展部/采购到货验收流程.json",
+      "sha256": "61cd33e5ebe8334760c55468341ce3631bab15f00c43b5bef82225593399723a"
+    }
+  ],
+  "bindings": {
+    "order": {
+      "process_ref": "process_9bd40f2c2f673178", "data_ref": "data_purchase_order", "object": "purchase_order",
+      "fields": {"number": "data_field_purchase_order_no", "quantity": "data_field_purchase_order_qty", "execution_status": "data_field_purchase_order_status"},
+      "complete": false
+    },
+    "receipt": {
+      "process_ref": "process_2ee3bd92413fb539", "data_ref": "data_pa_acceptance_record", "object": "receipt",
+      "fields": {"order_number": "field_pa_po_no"}, "complete": false
+    },
+    "line": {
+      "process_ref": "process_2ee3bd92413fb539", "data_ref": "data_pa_acceptance_line", "object": "receipt_line",
+      "fields": {"order_line_number": "field_pa_po_line_no", "order_quantity": "field_pa_order_qty"}, "complete": false
+    }
+  },
+  "nodes": {
+    "issue_order": {"process_ref": "process_9bd40f2c2f673178", "behavior_ref": "behavior_17888349584242f1476c0aa2b28", "system": null},
+    "create_receipt": {"process_ref": "process_2ee3bd92413fb539", "behavior_ref": "behavior_pa_form_a", "system": null}
+  },
+  "handoffs": [
+    {
+      "id": "order-header", "kind": "reference",
+      "from": {"node": "issue_order", "binding": "order"}, "to": {"node": "create_receipt", "binding": "receipt"},
+      "fields": [{"from": "number", "to": "order_number", "required": true}],
+      "guaranteed_fields": null, "transfer_method": null
+    },
+    {
+      "id": "order-lines", "kind": "reference",
+      "from": {"node": "issue_order", "binding": "order"}, "to": {"node": "create_receipt", "binding": "line"},
+      "fields": [
+        {"from": "line_number", "to": "order_line_number", "required": true},
+        {"from": "quantity", "to": "order_quantity", "required": true}
+      ],
+      "guaranteed_fields": null, "transfer_method": null
+    }
+  ],
+  "transitions": [],
+  "complete_state_graphs": [],
+  "parallel_writes": [],
+  "sod_checks": []
+}

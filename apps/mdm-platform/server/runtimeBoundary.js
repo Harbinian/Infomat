@@ -15,9 +15,7 @@ function assertRuntimeConfig(env = process.env) {
     }
     return;
   }
-  for (const key of ['MDM_IDENTITY_READ_MODEL', 'PROCESS_GOVERNANCE_READ_MODEL']) {
-    if (env[key] !== 'mysql') throw new Error(`MDM_RUNTIME_CONFIG_INVALID: ${key}=mysql is required`);
-  }
+  if (env.MDM_IDENTITY_READ_MODEL !== 'mysql') throw new Error('MDM_RUNTIME_CONFIG_INVALID: MDM_IDENTITY_READ_MODEL=mysql is required');
   for (const key of ['MYSQL_HOST', 'MYSQL_PORT', 'MYSQL_USER', 'MYSQL_PASSWORD', 'MYSQL_DATABASE']) {
     if (!String(env[key] || '').trim()) throw new Error(`MDM_RUNTIME_CONFIG_INVALID: ${key} is required`);
   }
@@ -27,9 +25,7 @@ function assertRuntimeConfig(env = process.env) {
       (!Number.isInteger(Number(env.MYSQL_CONNECTION_LIMIT)) || Number(env.MYSQL_CONNECTION_LIMIT) < 1)) {
     throw new Error('MYSQL_CONNECTION_LIMIT must be a positive integer');
   }
-  for (const key of ['PROCESS_INPUT_BASELINE_REVIEW_STORE', 'PROCESS_CANDIDATE_REVIEW_STORE']) {
-    if (env[key] && env[key] !== 'mysql') throw new Error(`MDM_RUNTIME_CONFIG_INVALID: ${key} must use mysql`);
-  }
+
 }
 
 function rejectLegacyRoute(req, res) {

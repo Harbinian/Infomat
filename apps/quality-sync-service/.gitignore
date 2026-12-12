@@ -1,0 +1,4 @@
+local-data/
+node_modules/
+!tests/
+!tests/*

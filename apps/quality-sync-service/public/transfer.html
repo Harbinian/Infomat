@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>转入订单改号 · 数据中台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/session-ui.js" defer></script>
+  <script src="/kfu-check.js" defer></script>
+  <script src="/transfer.js" defer></script>
+</head>
+<body class="transfer-page">
+  <header class="masthead"><div class="masthead-inner">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>数据中台</div>
+    <nav class="environment" aria-label="工作台"><a href="/">返回质量编号工作台</a><span class="session-panel" id="session-panel" hidden><span id="session-user"></span><button type="button" id="logout">退出登录</button><span id="session-message" role="status"></span></span></nav>
+  </div></header>
+  <main>
+    <div class="intro"><h1>转入订单改号</h1><p>先按 SC 查看同图号的质量编号。本件尚未下发流转卡，且原号已被其他零件的同图号追溯页占用时，可更正 KFU 生产订单和勤哲「生产订单中间表新」。</p></div>
+    <div class="columns">
+      <div class="workspace">
+        <section class="panel query-panel" aria-label="转入订单查询">
+          <form id="transfer-form">
+            <div><label for="part">勤哲零件编号</label><input id="part" placeholder="输入完整 SC 编号" spellcheck="false" autocomplete="off" maxlength="128" required></div>
+            <button type="button" id="load-occupied" class="secondary" aria-controls="occupied" hidden disabled>查看同图号编号</button>
+            <div><label for="target">新质量编号</label><input id="target" placeholder="输入项目管理部选定的新号" spellcheck="false" autocomplete="off" required></div>
+            <button type="submit" id="preview" class="primary" disabled>预览转入订单改号</button>
+          </form>
+          <div id="transfer-kfu" aria-live="polite"></div>
+          <section id="occupied" aria-labelledby="occupied-title" hidden>
+            <h3 id="occupied-title">同图号质量编号</h3>
+            <p id="occupied-context"></p>
+            <div id="own-card"></div>
+            <div id="number-groups" role="group" aria-label="编号分类" hidden>
+              <button id="issued-group" type="button" aria-pressed="true" aria-controls="occupied-list">已下发占用</button>
+              <button id="pending-group" type="button" aria-pressed="false" aria-controls="occupied-list">待下发参考</button>
+              <span id="group-note"></span>
+            </div>
+            <p id="occupied-feedback" role="status"></p>
+            <div id="occupied-issues"></div>
+            <div id="occupied-list"></div>
+            <nav id="occupied-pages" aria-label="质量编号分页" hidden>
+              <span id="occupied-range"></span>
+              <button type="button" class="text-button" id="occupied-prev">上一页</button>
+              <button type="button" class="text-button" id="occupied-next">下一页</button>
+            </nav>
+          </section>
+        </section>
+        <p id="feedback" class="feedback" role="status" hidden></p>
+        <section id="detail" class="panel" hidden aria-labelledby="detail-title">
+          <div class="panel-heading"><div><h2 id="detail-title"></h2><p id="detail-context"></p></div><span id="detail-state" class="badge"></span></div>
+          <div id="detail-content"></div>
+          <div id="actions" class="action-bar" hidden><button type="button" id="stage" class="primary"></button></div>
+        </section>
+      </div>
+      <aside class="panel" aria-labelledby="history-title">
+        <div class="panel-heading"><h2 id="history-title">转入改号记录</h2><button type="button" class="text-button" id="load-history" disabled>查看本件记录</button></div>
+        <div id="history" aria-live="polite"><p class="empty">输入 SC 编号后可查看本件记录、续办未完成的更正。</p></div>
+      </aside>
+    </div>
+  </main>
+  <dialog id="transfer-dialog" aria-labelledby="confirm-title">
+    <form id="confirm-form"><h2 id="confirm-title">确认转入订单改号</h2>
+      <p id="intent"></p><p>本次写入范围为 KFU 生产订单和勤哲「生产订单中间表新」。</p>
+      <div class="buttons"><button type="button" id="cancel" class="secondary">取消</button><button type="submit" id="confirm" class="primary">确认更正两处订单</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
