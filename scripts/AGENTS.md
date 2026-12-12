@@ -32,8 +32,8 @@
 | Codex 入口、注册或路由 | 本机 `node scripts/test-codex-context.mjs` 与 `node scripts/check-codex-context.mjs`；不启动服务、不连库 |
 | 历史展示解析或注入 | `node scripts/check-dashboard-data.mjs` 及本机纯解析合同；隔离输出，不重造保留快照 |
 | PMO 任务生成链 | 获准更新对应输入后运行 `npm run build:pmo-task-data`，再运行 `node scripts/check-pmo-task-data.mjs` 核对六份派生输出 |
-| 固定启动配置 | 本机 `node scripts/test-infomat-services-config.mjs`；只检查配置，不启动服务 |
-| 指定服务运行 | 核对该对象的监听、健康与内容；共同开发环境的冒烟工具为本机 `scripts/smoke-infomat-services.mjs`，不扩大单服务任务范围 |
-| MDM 导入或治理链 | 进入主责应用选取隔离专项；本机聚合 `scripts/test-process-governance-mainline.mjs` 会创建夹具、隔离数据库和临时 HTTP，不是全程只读 |
+| 固定启动配置 | 对照 `infomat-services.config.json`、对应应用维护脚本和隔离检查核对目标 |
+| 指定服务运行 | 使用该应用的维护入口和健康、内容契约，只核对所选服务 |
+| 主数据与文档兼容 | 分别从 3000 企业主数据和 3001 格式兼容的专项选择，核对临时数据库、文件和 HTTP 副作用 |
 
 历史正文或指纹比较使用显式 `--legacy-source-comparison`；副本变化导致失败时核对版本和输入，不以重生成保留快照掩盖差异。技术检查不证明目标已开启或业务已验收。

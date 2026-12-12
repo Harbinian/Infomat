@@ -500,6 +500,7 @@ def build_source_manifest(tasks, plan_data, amendments=None):
         "schemaVersion": "pmo-service-source-manifest-v1",
         "snapshotDate": summary.get("snapshotDate") or plan_data.get("snapshotDate") or "2026-06-05",
         "authoritativeMode": "markdown-only",
+        "planScopeNote": plan_data.get("policy", {}).get("planScopeNote", ""),
         "deprecatedInputs": {
             "status": "历史 XLSX/MPP/CSV 任务导入文件已废弃；当前不再保留或读取 Project 导入表、旧版备份、MPP 或 CSV 文件",
         },

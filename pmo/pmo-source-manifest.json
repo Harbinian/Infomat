@@ -2,6 +2,7 @@
   "schemaVersion": "pmo-service-source-manifest-v1",
   "snapshotDate": "2026-10-27",
   "authoritativeMode": "markdown-only",
+  "planScopeNote": "沿用 2026-10-27 排程。VDI、HPC 方案已放弃，员工资料由 3130 维护，流程评审已退出 3000 本地主线。",
   "deprecatedInputs": {
     "status": "历史 XLSX/MPP/CSV 任务导入文件已废弃；当前不再保留或读取 Project 导入表、旧版备份、MPP 或 CSV 文件"
   },
@@ -11,28 +12,28 @@
       "path": "信息化项目_计划管控真源.md",
       "purpose": "维护任务排程、资源责任、风险交付、阶段门和执行管控字段",
       "exists": true,
-      "sha256_16": "f8931e68113d5eb3"
+      "sha256_16": "63260aa97468b6e7"
     },
     {
       "role": "WBS结构真源",
       "path": "信息化项目_WBS结构真源.md",
       "purpose": "维护 WBS 编号、父子层级、排序和摘要/里程碑结构",
       "exists": true,
-      "sha256_16": "22de8ca97f1a6fc6"
+      "sha256_16": "5f65a8f7f80ded38"
     },
     {
       "role": "工作平衡",
       "path": "信息化项目_工作平衡.md",
       "purpose": "维护人员分配、例会把关机制、高压窗口和调度规则",
       "exists": true,
-      "sha256_16": "aa02a4fefc363173"
+      "sha256_16": "41f16d5b0a1c51b8"
     },
     {
       "role": "工作开展原则",
       "path": "信息化项目_工作开展原则.md",
       "purpose": "维护 PMO 推进原则、协同边界、阶段确认和闭环规则",
       "exists": true,
-      "sha256_16": "bf37423679643410"
+      "sha256_16": "db3f69c96739eddb"
     },
     {
       "role": "协同工作规则",
@@ -53,7 +54,7 @@
       "path": "信息化项目_执行标准真源.md",
       "purpose": "维护执行标准卡正文、检查清单、完成判定和证据要求",
       "exists": true,
-      "sha256_16": "363600f335ff2fe7"
+      "sha256_16": "1b7197bd12ba8d16"
     },
     {
       "role": "WBS增补记录",

@@ -5,7 +5,7 @@
 //   计划投影行 = 任务 deliverable 自由文本的投影，用 projectionKey(`task:<id>`) 标识。
 //   投影行不占用 DLV 命名空间、不持久化、不可发布。
 //
-//   projectionKey 会随任务增删变化（regroup-wbs-semantic.mjs 会重排 taskId），
+//   projectionKey 取决于计划内的 taskId，重新编号时会变化，
 //   任何模块都不得把它当外键写入磁盘或跨会话引用。
 //
 // 重构前此处按 `DLV-${counter++}` 给投影行发号，counter 无条件递增，

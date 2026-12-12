@@ -4,8 +4,7 @@
   "description": "",
   "main": "scripts/analyze-layout.js",
   "directories": {
-    "doc": "docs",
-    "test": "tests"
+    "doc": "docs"
   },
   "scripts": {
     "analyze:layout": "node scripts/analyze-layout.js",
@@ -13,8 +12,6 @@
     "build:pmo-task-data": "python pmo/build_pmo_task_data.py",
     "verify:norms-source-mapping": "node scripts/verify-norms-source-mapping.mjs",
     "governance:weekly-report": "node scripts/build-project-governance-report.mjs",
-    "repair:infomat-mysql": "powershell -ExecutionPolicy Bypass -File scripts/repair-infomat-mysql-container.ps1",
-    "start:infomat-services": "cmd /c start-infomat-services.cmd",
     "review:mysql:init": "node scripts/init-input-baseline-review-mysql.mjs",
     "review:mysql:import": "node scripts/import-input-baseline-review-mysql.mjs",
     "review:mysql:serve": "node scripts/input-baseline-review-service.mjs",

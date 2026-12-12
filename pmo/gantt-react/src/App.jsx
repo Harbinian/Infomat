@@ -184,6 +184,7 @@ export default function App() {
   const [deliverableIndex, setDeliverableIndex] = useState(null);
   const [suggestedNextId, setSuggestedNextId] = useState('');
   const [roster, setRoster] = useState([]);
+  const [planScopeNote, setPlanScopeNote] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -213,17 +214,21 @@ export default function App() {
   const loadProjectData = useCallback(async ({ showLoading = false } = {}) => {
     if (showLoading) setLoading(true);
     try {
-      const [response, projectGovernanceSnapshot, ledgerPayload, rosterRows, amendmentPayload] = await Promise.all([
+      const [response, projectGovernanceSnapshot, ledgerPayload, rosterRows, amendmentPayload, manifest] = await Promise.all([
         fetch('tasks.json', { cache: 'no-store' }),
         loadProjectGovernanceSnapshot(),
         loadDeliverableLedgerSafe(),
         loadRosterSafe(),
         loadTaskAmendments(),
+        fetch('pmo-source-manifest.json', { cache: 'no-store' })
+          .then(result => result.ok ? result.json() : null)
+          .catch(() => null),
       ]);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       setProjectGovernance(projectGovernanceSnapshot);
       setRawTasks(data);
+      setPlanScopeNote(manifest?.planScopeNote || '');
       setAmendmentState(amendmentPayload);
       const normalized = normalizeTasks(data);
       computeProjectRange(normalized);
@@ -661,6 +666,7 @@ export default function App() {
           <div>
             <h1>{pageTitle}</h1>
             {headerSubtitle && <div className="subtitle">{headerSubtitle}</div>}
+            {page !== 'procedure' && planScopeNote && <div className="subtitle">{planScopeNote}</div>}
           </div>
           <div className="page-tabs">
             {TOP_LEVEL_PAGES.map(item => (

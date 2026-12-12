@@ -1,6 +1,6 @@
 # Infomat 仓库职责边界
 
-Git 分发保留源码、配置示例、运行维护入口、有效契约、技能依赖及必要生成输入。测试脚本与夹具、辅助说明和历史副本按 `.gitignore` 仅留本机，取消跟踪不删除本地文件。公开 `package.json` 不再列出这些测试命令；本机原命令清单位于被忽略的 `.local-tests/commands.json`，执行前须结合本机已有工具核对。
+Git 分发保留源码、配置示例、运行维护入口、有效契约、技能依赖及必要生成输入。本机测试和历史材料的分发范围按 .gitignore 及对应包核对。现行本机核验入口见 `.local-tests/commands.json`，旧命令清单按历史记录归档；执行前核对依赖、隔离条件与副作用。
 
 3088 U8 查询服务 `apps/u8-stock-order-query/` 整个目录仅在本机保留，由 `.gitignore` 忽略，不随 Git 分发；取消跟踪保留本地源码、配置及运行维护入口。
 
@@ -19,7 +19,7 @@ Infomat 是一个信息化治理工作仓库，不是单一源码仓库。它允
 | 资产类型 | 说明 | 主要位置 |
 |---|---|---|
 | 信息化资料库 | 制度、流程地图、数据地图、组织架构、方案文档 | `docs/` |
-| 可运行系统 | MDM平台、文档结构化输出辅助服务、信息表收集服务及其测试和维护脚本 | `apps/` |
+| 可运行系统 | [工作门户目录](apps/infomat-portal/services.json)中的用户入口及所需依赖；其他工具按所属目录另行维护 | `apps/`、`pmo/` |
 | PMO / 项目管理展示工具 | 流程地图驾驶舱、甘特图、项目管理页面、交付物工作台 | `pmo/` |
 | 仓库级脚本工具 | 跨资料、跨页面、跨 app 的解析、注入、生成、校验脚本 | `scripts/` |
 | AI 协作工作区 | 当前指令、按需执行说明、上下文架构、仓库偏好和项目技能；历史上下文按需追溯 | `AGENTS.md`、`CODEX.md`、`docs/architecture/context-management.md`、`.codex/config.toml`、`.agents/`；历史上下文在 `MEMORY.md` |
@@ -55,14 +55,14 @@ Infomat 是一个信息化治理工作仓库，不是单一源码仓库。它允
 | 数据类型 | 当前入口 | 禁止误判 |
 |---|---|---|
 | 部门到域映射 | 用户指定外部材料及明确业务确认；旧说明位置仍在 `docs/organization/` | 旧资料和展示快照只用于历史兼容，不反推当前组织事实 |
-| 组织与员工信息 | MDM平台 为唯一维护源，由行政人事维护；保存直接生效并记录前后内容、操作人和原因 | Excel 仅作明确导入材料；花名册 Markdown 和只读快照是副本，不从岗位猜任命或角色，不将未收录解释为离职 |
+| 组织与员工信息 | 行政人事在 3130 维护生效目录，3000 按类别领取权发放规定字段 | Excel 只作明确导入材料；历史花名册和只读快照不能确认人员任命、角色或在职状态 |
 | 工作角色目录与岗位映射 | 有权主体确认的目录及任命；`docs/organization/`保留旧副本 | 不从原文称谓、岗位同名、人员、RBAC角色或旧副本自动生成正式口径 |
-| 流程治理输入 | 用户指定外部原始材料、业务说明及确认；MDM平台 内编制草稿，兼容用户手工导入单流程 JSON | 导回内容不继承审核状态；`docs/norms/` 及驾驶舱不作为当前治理输入或业务确认 |
+| 流程编制与评审资料 | 依据指定外部材料、业务说明及确认，由 3001 独立编制文件；3090 的评审材料按其应用说明维护 | 3000 已退出旧流程评审；历史材料和旧驾驶舱没有当前审核效力 |
 | 工作角色只读快照 | `docs/work-role-data.json` | 只由 `scripts/build-work-role-data.mjs` 生成，不手工维护、不包含人员名单 |
 | PMO 流程地图展示 | `pmo/procedure-management/dashboard.html` 内嵌 `#sankey-data` | 不绕过 `scripts/parse-sankey-data.mjs` 手工重造数据 |
 | PMO 项目计划 | [PMO README](pmo/README.md) 路由到当前计划维护入口及生成器 | 不把 XLSX 备份或展示快照当默认维护入口 |
 | MDM平台源码 | `apps/mdm-platform/server/`、`frontend/`、`public/`、`scripts/` | 不把流程治理资料直接写进平台源码 |
-| MDM MySQL 运行配置 | [应用 README](apps/mdm-platform/README.md)、`scripts/infomat-services.config.json`及本机私有配置路径 | 配置不证明目标实例正在运行；`apps/mdm-platform/data/*.db`仅为历史或测试数据，数据库文件和凭据均不得提交 |
+| MDM MySQL 运行配置 | [应用说明](apps/mdm-platform/README.md)及对应目标的配置入口 | 配置不证明服务可用；`apps/mdm-platform/data/*.db` 为历史或测试数据，数据库及凭据均不得提交 |
 
 ## 4. 变更规则
 
@@ -70,7 +70,7 @@ Infomat 是一个信息化治理工作仓库，不是单一源码仓库。它允
 
 | 任务类型 | 应改位置 | 不应触碰 |
 |---|---|---|
-| 编制或治理流程、能力及系统关系 | 指定外部材料、业务确认、MDM平台 编制及治理记录；3001 人工文件交接和旧展示链按兼容范围维护 | 不把`docs/norms/`副本或旧parser结果当作当前业务决定 |
+| 编制或治理流程、能力及系统关系 | 指定外部材料、业务确认和对应门户工具；人工交接由实际接收方核对 | 旧 3000 记录、资料副本和 parser 结果不能确定新的审批归属 |
 | 修改流程地图驾驶舱样式或展示 | `pmo/procedure-management/` | `docs/norms/` 流程输入基线和源文件材料 |
 | 修改 MDM平台能力 | `apps/mdm-platform/` | `pmo/`、`docs/superpowers/` |
 | 修改信息表收集服务 | `apps/information-collection-service/`；根级固定启动和迁移入口在 `scripts/` | MDM 治理业务表、`docs/norms/`、PMO 真源；身份表只读复用 |

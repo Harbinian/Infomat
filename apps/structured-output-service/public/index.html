@@ -2827,7 +2827,7 @@
       {
         title: '7. 评审与交接',
         action: '编制人处理结构阻断并核对业务提示，下载最终待核对文件后重新导入；业务核对记录和结构预审问题处理记录在JSON之外分别保存。',
-        completion: '结构错误为零，往返内容和稳定引用一致，文件名及SHA-256已核对；当前v8文件由用户手工上传，是否受控接收由MDM平台核对。'
+        completion: '结构错误为零，往返内容和稳定引用一致，文件名及SHA-256已核对；未审核的流程文件由用户下载并人工交接。'
       }
     ];
     const COMPACT_TASK_HELP = Object.freeze([
@@ -2860,10 +2860,10 @@
           ['当前候选流程', '本次页面正在编制的一条流程。历史多候选文件导入后，每条候选流程分别显示、分别修改、分别下载，不形成审核状态。'],
           ['单流程结构化文件规则', 'process-governance-v9规定一份JSON只包含一个流程，明确流程入口、记录组织与条件引用，并保留行为、关系、生命周期、表单、术语和迁移归档。'],
           ['源文件', '用户从“文件”入口选择的原始JSON。3001只读取源文件并在页面内存中处理，不修改或覆盖源文件。'],
-          ['来源版本', '源文件声明的结构版本。v1至v7和历史格式导入后只在当前页面内存中迁移为v8。'],
+          ['来源版本', '源文件声明的结构版本。受支持的旧格式导入后只在当前页面内存中迁移，源文件保持原样。'],
           ['源文件SHA-256', '按源文件实际字节计算的摘要，用于确认两次核对的源文件是否相同；摘要不代表内容已经审核。'],
-          ['阶段草稿', '第一至第四轮主动下载的未审核v8文件，阶段依次为流程骨架、动作与异常、数据与表单、跨部门核对。阶段下载不是审核节点。'],
-          ['最终待核对文件', '第7步完成技术检查后下载的未审核v8文件。它仍需业务事实核对和独立结构预审，不能表述为正式流程。'],
+          ['阶段草稿', '第一至第四轮主动下载的未审核的 JSON 文件，阶段依次为流程骨架、动作与异常、数据与表单、跨部门核对。阶段下载不是审核节点。'],
+          ['最终待核对文件', '第7步完成技术检查后下载的未审核的 JSON 文件。它仍需业务事实核对和独立结构预审，不能表述为正式流程。'],
           ['文件交接摘要', '最近一次下载的文件名、时间、阶段、结构版本和SHA-256。摘要只在当前页面显示，不写入下载JSON。'],
           ['迁移归档', '旧版文件中无法作为v7活动字段继续编辑、但需要保留追溯的只读内容。迁移归档不参与当前流程计算、评分或绘图。']
         ]
@@ -2892,7 +2892,7 @@
         terms: [
           ['待治理数据对象', '3001页面简称“数据对象”，用于记录流程创建、更新或使用的信息线索。它不等于已经确认的主数据、参考数据或权威来源。'],
           ['信息类型', '数据对象在当前流程中的内容类型，包括待确认、业务信息、业务结论、业务状态、标识符、文件或附件、其他信息输出。'],
-          ['数据行为关系', '业务行为对数据对象执行创建、更新、使用或待确认操作的关系；判断节点仅允许使用数据作为判断依据，是当前v8记录数据输入输出关系的活动位置。'],
+          ['数据行为关系', '业务行为对数据对象执行创建、更新、使用或待确认操作的关系；判断节点仅允许使用数据作为判断依据，是当前版本记录数据输入输出关系的活动位置。'],
           ['创建、更新、使用、待确认', '创建表示业务行为形成数据；更新表示业务行为改变数据；使用表示业务行为读取或依赖数据；待确认表示操作和方向尚无足够事实。'],
           ['来源线索', '当前流程使用的数据来自其他流程或外部位置时记录的部门、流程、行为、数据名称和可用时间线索。来源线索不等于权威来源认定。'],
           ['表单或记录', '流程中实际使用的纸质表单、电子表单、台账或业务记录。页面只记录结构和处理关系，不据此推断数据库表。'],
@@ -2922,7 +2922,7 @@
           ['业务提示', '页面根据现有内容发现的缺项、矛盾或待核对事项。业务提示不阻止阶段草稿下载，也不等于业务结论。'],
           ['待定', '现有事实或证据不足，暂时不能可靠填写或确认。保持待定比猜测或虚构内容更符合治理要求。'],
           ['独立结构预审', '在新的核对上下文中，只依据待审JSON和对应结构规则检查必需结构、引用、字段归位和对象拆分，不判断流程事实是否正确。'],
-          ['MDM平台停止边界', '3001只负责未审核编制，不判断MDM平台的实际启用状态。用户手工上传前，由MDM平台按功能开关、权限、部门范围、修订及内容摘要核对受支持的V7/V8文件，再按审核和发布要求办理。后续数据治理工作包仅支持明确选择的已发布V7版本，不自动建立工作包，也不将V8降级。']
+          ['MDM平台停止边界', '下载未审核的单流程 JSON 后，将文件和单独保存的核对记录人工交接。当前 3000 办理企业主数据业务，已撤下流程评审入口。']
         ]
       }
     ];
@@ -5549,12 +5549,12 @@
     function renderGovernanceDrawer() {
       const phases = [
         ['工作准备', '部门负责人确认编制人和业务核对人。业务核对人确认制度、表单、台账和实际做法的核对范围。MDM工作组确认3001运行版本和结构版本。'],
-        ['选择编制路线', '编制人在3001直接新建v8文件，或导入v1至v7文件由页面在内存中迁移到v8。源文件不修改，不提供降级导出；历史版本只用于导入兼容，新建统一使用v8。'],
+        ['选择编制路线', '可直接新建流程，或导入受支持的旧文件。页面将旧文件迁移到内存中的当前版本，不修改源文件或降级导出。'],
         ['四轮编制与阶段下载', '第一轮处理流程边界和骨架；第二轮处理逐动作说明、完成标准和异常路径；第三轮处理数据对象、表单和字段；第四轮核对跨部门事实和待定事项。每轮下载阶段草稿，但不锁定后续步骤。'],
         ['部门事实初核', '业务核对人核对全部流程事实。跨部门内容由归口部门和承接部门分别确认本方事实。未确认内容保持待定，并在JSON之外记录证据、确认主体和关闭条件。'],
-        ['最终v8独立结构预审', 'MDM工作组或Codex检查最终v8的结构错误、字段归位、对象拆分和生命周期结构。编制人关闭硬性结构错误；保留建议原值时，在外部问题处理记录中说明理由。'],
-        ['重新导入、最终下载和交接', '编制人重新导入整改后的文件，核对版本、数量、内容、稳定引用和往返完整性，再分别交接最终v8、结构预审问题处理记录和部门业务核对记录。'],
-        ['当前停止边界', '3001只负责未审核编制，不判断MDM平台的实际启用状态。用户手工上传前，由MDM平台按功能开关、权限、部门范围、修订及内容摘要核对受支持的V7/V8文件，再按审核和发布要求办理。后续数据治理工作包仅支持明确选择的已发布V7版本，不自动建立工作包，也不将V8降级。']
+        ['最终文件的独立结构预审', 'MDM工作组或Codex检查最终文件的结构错误、字段归位、对象拆分和生命周期结构。编制人关闭硬性结构错误；保留建议原值时，在外部问题处理记录中说明理由。'],
+        ['重新导入、最终下载和交接', '编制人重新导入整改后的文件，核对版本、数量、内容、稳定引用和往返完整性，再分别交接最终文件、结构预审问题处理记录和部门业务核对记录。'],
+        ['当前停止边界', '下载未审核的单流程 JSON 后，将文件和单独保存的核对记录人工交接。当前 3000 办理企业主数据业务，已撤下流程评审入口。']
       ];
       governanceDrawerContent.innerHTML = `${renderRoleOperationSequence(true)}<div class="governance-drawer-list">${phases.map((phase, index) => `
         <section class="governance-drawer-card"><strong>${index + 1}. ${escapeHtml(phase[0])}</strong><p>${escapeHtml(phase[1])}</p></section>
@@ -5720,7 +5720,7 @@
               <article class="tool-help-card"><h3>使用人和责任</h3><p>编制人维护当前流程；业务核对人确认实际流程、表单、数据和跨部门事实；MDM工作组检查结构并组织后续交接。页面检查不能代替任何一方确认。</p></article>
               <article class="tool-help-card"><h3>开始前准备</h3><p>选择一条真实流程，准备可以核对的制度、表单、台账和实际做法，并明确编制人和不同人员担任的业务核对人。教学样例不能作为业务事实。</p></article>
               <article class="tool-help-card"><h3>保存和恢复</h3><p>3001不自动保存。每轮完成后由用户主动下载；关闭或刷新后，只能重新导入已下载文件继续编制。源文件不会被修改。</p></article>
-              <article class="tool-help-card"><h3>当前交接边界</h3><p>3001下载未审核的单流程v8文件，由用户手工上传MDM平台。MDM平台按实际启用状态、权限和版本规则核对受支持的V7/V8；后续数据治理工作包仍限定已发布V7。3001不自动上传、不读取企业目录，也不降级文件。</p></article>
+              <article class="tool-help-card"><h3>当前交接边界</h3><p>下载当次编制的未审核 JSON 后人工交接。3001 独立运行，不自动上传、不读取企业目录，也不降级文件。</p></article>
             </div>`
           )}
           ${section(
@@ -5737,7 +5737,7 @@
               <article class="tool-help-card"><h3>下载和继续编制</h3><p>阶段下载和最终下载都会执行技术检查。下载后继续修改不会被锁定；下次只能重新导入已下载文件恢复业务内容。</p></article>
               <article class="tool-help-card"><h3>结构错误和业务提示</h3><p>结构错误和业务提示不阻止草稿下载。下载保留当前原值，不会自动修正问题；编制人和业务核对人仍须在交接前逐项处理或记录确认责任。</p></article>
               <article class="tool-help-card"><h3>没有数据、表单或跨部门位置</h3><p>确实不适用时保持为空，不为满足检查虚构内容。页面没有识别到跨部门位置，只表示现有字段没有形成固定跨部门行为，不代表业务实际不涉及跨部门。</p></article>
-              <article class="tool-help-card"><h3>交接时核对</h3><p>交出人与接收人核对文件名、阶段、结构版本和SHA-256。最终v8、结构预审问题处理记录和业务核对记录分别保存，不嵌入同一JSON。</p></article>
+              <article class="tool-help-card"><h3>交接时核对</h3><p>交出人与接收人核对文件名、阶段、结构版本和SHA-256。最终文件、结构预审问题处理记录和业务核对记录分别保存，不嵌入同一JSON。</p></article>
             </div>`
           )}
           ${section(
@@ -5758,7 +5758,7 @@
         return `<section class="start-hero">
           <div class="eyebrow">3001 · process-governance-v9</div>
           <h2>${compactTaskUiEnabled() ? '按四项任务完成一条流程的编制、核对和交接准备' : '按七步完成一条流程的编制、核对和交接准备'}</h2>
-          <p>v8为候选版本，支持判断节点使用数据作为判断依据。编制人维护当前唯一流程文件；业务核对人确认流程事实；MDM工作组检查结构。3001不保存草稿，也不记录审核结论。</p>
+          <p>判断节点可使用流程中已有的数据作为判断依据。编制人维护当前唯一流程文件；业务核对人确认流程事实；MDM工作组检查结构。3001不保存草稿，也不记录审核结论。</p>
           ${renderRoleOperationSequence()}
           <div class="start-actions">
             <button class="button primary" data-action="start-new-process" data-global-action>新建流程</button>
@@ -5766,7 +5766,7 @@
             <button class="button" data-action="open-governance-drawer">查看完整治理流程</button>
           </div>
           <div class="governance-flow-grid">${flowCards}</div>
-          <p class="boundary"><strong>当前停止边界：</strong>3001只负责未审核编制，不判断MDM平台的实际启用状态。用户手工上传前，由MDM平台按功能开关、权限、部门范围、修订及内容摘要核对受支持的V7/V8文件，再按审核和发布要求办理。后续数据治理工作包仅支持明确选择的已发布V7版本，不自动建立工作包，也不将V8降级。</p>
+          <p class="boundary"><strong>当前停止边界：</strong>下载未审核的单流程 JSON 后，将文件和单独保存的核对记录人工交接。当前 3000 办理企业主数据业务，已撤下流程评审入口。</p>
         </section>`;
       }
       const entry = currentEntry();
@@ -6338,13 +6338,13 @@
       activeEditorSection = 'export';
       return `${compactTaskUiEnabled() ? '<div class="item-actions"><button class="button secondary small" data-action="switch-governance-step" data-step="cross-department">返回跨部门事实核对</button></div><details class="section"><summary class="button small">下载阶段草稿</summary><div class="section-body item-actions"><button class="button small" data-action="review-download-stage" data-step="skeleton">第1轮：流程骨架</button><button class="button small" data-action="review-download-stage" data-step="action">第2轮：动作与异常</button><button class="button small" data-action="review-download-stage" data-step="data">第3轮：数据与表单</button><button class="button small" data-action="review-download-stage" data-step="cross-department">第4轮：跨部门核对</button></div></details>' : ''}${renderStepIntro('handoff')}${renderExportCheck()}${section(
         '最终交接卡',
-        '最终v8、结构预审问题处理记录和部门业务核对记录必须分别保存。页面只生成并摘要当前v8文件。',
+        '最终文件、结构预审问题处理记录和部门业务核对记录必须分别保存。页面只生成并摘要当前文件。',
         `<div class="next-stage-grid">
           <section class="next-stage-card next"><h3>技术状态</h3><p>结构错误必须关闭。业务待定不阻止下载，但应在外部核对记录中写明证据、确认主体和关闭条件。</p></section>
           <section class="next-stage-card future"><h3>外部材料</h3><p>准备结构预审问题处理记录和部门业务核对记录。3001不会生成、保存或嵌入这些记录。</p></section>
         </div>
-        <p class="boundary"><strong>MDM平台停止边界：</strong>3001只负责未审核编制，不判断MDM平台的实际启用状态。用户手工上传前，由MDM平台按功能开关、权限、部门范围、修订及内容摘要核对受支持的V7/V8文件，再按审核和发布要求办理。后续数据治理工作包仅支持明确选择的已发布V7版本，不自动建立工作包，也不将V8降级。</p>
-        ${renderLastDownloadResult()}<details class="element-preview-section"><summary>MDM平台核对与发布能力预览</summary><div class="feature-preview-list">${renderFeaturePreview('department-review', '跨部门核对', '部门范围、确认记录和案例修订在MDM平台办理；此按钮尚未接通。')}${renderFeaturePreview('publish', '审核与发布', '下载仍是未审核草稿；正式审核、批准与发布在MDM平台进行。')}${renderFeaturePreview('data-governance', '数据治理工作包', 'MDM平台工作包目前限定明确选择的已发布V7；本页不生成工作包。')}</div></details>`
+        <p class="boundary"><strong>MDM平台停止边界：</strong>下载未审核的单流程 JSON 后，将文件和单独保存的核对记录人工交接。当前 3000 办理企业主数据业务，已撤下流程评审入口。</p>
+        ${renderLastDownloadResult()}<details class="element-preview-section"><summary>MDM平台核对与发布能力预览</summary><div class="feature-preview-list">${renderFeaturePreview('department-review', '跨部门核对', '此处仅展示跨部门核对的位置，不生成部门确认记录。')}${renderFeaturePreview('publish', '审核与发布', '此处只展示审核与发布的位置，下载文件仍是未审核草稿。')}${renderFeaturePreview('data-governance', '数据治理工作包', '本页只预览历史工作包的位置，不生成治理工作包。')}</div></details>`
       )}`;
     }
 
@@ -7050,7 +7050,7 @@
             ${renderLifecycleStateFields(`data_objects.${dataIndex}.lifecycle.entry_state`, '这条数据进入本流程时的状态', lifecycle.entry_state)}
             <div class="cross-department-list">${routes || '<div class="inline-note">尚未记录生命周期路径。可以先核对入口状态；没有依据的内容保留待确认。</div>'}</div>
           </details>
-          <p class="boundary"><strong>边界：</strong>当前v8文件记录未审核的单流程事实和建议，可由用户下载后手工上传MDM平台，由MDM平台按实际启用状态、权限与版本规则核对。生命周期缺口属于业务提示，不阻止草稿下载。</p>
+          <p class="boundary"><strong>边界：</strong>当前文件记录未审核的单流程事实和建议，由用户主动下载并人工交接。生命周期缺口属于业务提示，不阻止草稿下载。</p>
           ${renderFeaturePreview('lifecycle-execution', '执行归档与销毁', '3001只记录生命周期事实与建议，不执行真实归档、停用或销毁。')}
         </div>
       </section>`;
@@ -8077,7 +8077,7 @@
         ...(Array.isArray(target.focusPaths) ? target.focusPaths.map(text) : [])
       ].filter(Boolean))];
       if (focusKind === 'call') {
-        showStatus('部门内调用仅用于预览，请在MDM平台正式功能中维护。');
+        showStatus('部门内调用仅用于预览。');
         return;
       }
       diagramExpanded = false;
@@ -9944,7 +9944,7 @@
         <div class="review-readiness-actions">
           <button class="button small" data-action="refresh-structure-score"${scoreState.status === 'pending' ? ' disabled' : ''}>重新检查六方面</button>
         </div>
-        <p class="boundary"><strong>责任边界：</strong>3001只提供评审准备检查和整改定位，不保存现场确认、依据或评审结论，也不与MDM平台通信。MDM平台的V7技术链路默认关闭，真实单流程试点待验收；不得把本次下载描述为可直接导入MDM平台。</p>
+        <p class="boundary"><strong>责任边界：</strong>3001只提供评审准备检查和整改定位，不保存现场确认、依据或评审结论，也不与MDM平台通信。当前 3000 已撤下流程评审入口，业务核对记录由参与人另行保存。</p>
       </section>`;
     }
 
@@ -9964,13 +9964,13 @@
         <div class="next-stage-grid" aria-label="下载后的处理说明">
           <section class="next-stage-card next">
             <span class="next-stage-badge">下一步</span>
-            <h3>完成部门事实核对后，保存最终v8文件</h3>
-            <p>3001不记录现场核对记录。请分别保存最终v8、结构预审问题处理记录和部门业务核对记录。3001只负责未审核编制，不判断MDM平台的实际启用状态。用户手工上传前，由MDM平台按功能开关、权限、部门范围、修订及内容摘要核对受支持的V7/V8文件，再按审核和发布要求办理。后续数据治理工作包仅支持明确选择的已发布V7版本，不自动建立工作包，也不将V8降级。</p>
+            <h3>完成部门事实核对后，保存最终文件</h3>
+            <p>3001不记录现场核对记录。请分别保存最终文件、结构预审问题处理记录和部门业务核对记录。下载未审核的单流程 JSON 后，将文件和单独保存的核对记录人工交接。当前 3000 办理企业主数据业务，已撤下流程评审入口。</p>
           </section>
           <section class="next-stage-card future">
             <span class="next-stage-badge">后续规划</span>
             <h3>后续预告：系统动力学评价</h3>
-            <p>流程进入MDM平台后，后续将结合正式流程、运行数据和实际反馈，观察等待、积压、返工、资源压力及跨部门影响等动态变化。逻辑关系清楚只表示流程能够被理解，不代表当前做法就应该继续。评价结果用于寻找优化方向，不替代业务评审、审核和管理决策。</p>
+            <p>后续评审可结合经确认的流程、运行数据和实际反馈，观察等待、积压、返工、资源压力及跨部门影响等动态变化。逻辑关系清楚只表示流程能够被理解，不代表当前做法就应该继续。评价结果用于寻找优化方向，不替代业务评审、审核和管理决策。</p>
           </section>
         </div>
         <p class="boundary"><strong>下载说明：</strong>结构错误、业务提示或检查服务不可用都不阻止保留当前草稿。下载不自动修正问题，也不代表检查通过；交接前仍需核对。</p>

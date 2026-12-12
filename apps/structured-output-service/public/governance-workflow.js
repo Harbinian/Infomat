@@ -52,7 +52,7 @@
       id: 'handoff',
       number: 7,
       label: '评审与交接',
-      responsibility: '核对六方面、结构阻断、业务提示、外部材料和MDM平台停止边界',
+      responsibility: '核对六方面、结构问题、业务提示、外部材料和人工交接要求',
       primaryAction: '处理首个阻断或打开最终交接卡'
     }
   ]);
@@ -74,13 +74,13 @@
       order: 3,
       role: '编制人',
       action: '根据核对意见修改唯一草稿，重新执行技术检查，并下载最终待核对文件。',
-      handoff: '最终待核对v8文件'
+      handoff: '最终待核对文件'
     }),
     Object.freeze({
       order: 4,
       role: 'MDM工作组',
-      action: '核对结构错误、待定项、文件名和SHA-256，接收v8文件及JSON之外的核对记录。',
-      handoff: '受控接收；暂不导入MDM平台'
+      action: '核对结构错误、待定项、文件名和SHA-256，接收流程文件及单独保存的核对记录。',
+      handoff: '人工交接未审核的文件'
     })
   ]);
 

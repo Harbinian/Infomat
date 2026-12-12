@@ -1,16 +1,12 @@
 # scripts 目录说明
 
-测试脚本及夹具仅留本机，不随 Git 分发。原命令在仓库根 `.local-tests/commands.json` 按所属 `package` 查询；先核对脚本、依赖和隔离条件，再直接调用。该清单不代表当前 npm 入口；新检出缺少工具时记录未执行项。
+本机专项及隔离夹具按工作目录列在 `.local-tests/commands.json`。选择与目标服务或兼容格式对应的命令，先核对脚本及其运行条件。
 
-## 共享编制纯合同
+## 编制与格式兼容
 
-`process-governance/authoring-contracts.js`由MDM平台和3001调用，输入调用方的Ajv构造器，读取既有技术Schema，返回空白模板、兼容校验及JSON安全诊断。模块不创建HTTP应用、不读组织副本、不写文件或数据库；正文结构、旧引用校验及归档语义保持原有规则。验证入口：`node --test apps/mdm-platform/scripts/test-process-authoring-editor.js`及3001的本机 `scripts/test-workbench-controller.mjs`。MDM平台内编制候选与现有人工文件交接的适用状态见[编制实施合同](../apps/mdm-platform/PROCESS_AUTHORING.md)。
+3001 使用 `process-governance/authoring-contracts.js` 和 `process-governance/v7-validator.js` 检查文档。V9 校验入口、记录模型、实例范围和存在条件，V8、V7 保留原有校验语义。纯校验不写文件，不访问数据库。本机可运行 `node scripts/process-governance/test-v9-validator.js`。
 
-## 当前格式与历史版本兼容
-
-共享纯校验模块 `process-governance/v7-validator.js` 同时导出 V9、V8 和 V7 入口，由 3001 和 MDM平台 按文件版本分派。V9 增加显式入口、记录模型、实例范围和存在条件校验；V8 的 decision + use 及 V7 历史语义分别保留。模块不写文件、不连接数据库。本机V9专项为 `node scripts/process-governance/test-v9-validator.js`；MDM平台原生兼容范围见其README。
-
-本目录放仓库级自动化脚本。当前治理依据来自用户指定的外部原始材料、业务说明与明确确认；以 MDM平台 内编制、保存草稿、提交及核对审核为当前开发主线，保留 3001 用户下载后手动上传的兼容路径。`docs/` 输入只属于历史展示、兼容合同、技术说明或副本，不能决定现行业务事实、人员任命、职责或审批链。表中旧消费链不属于当前治理操作；其生成/同步要求显式兼容用途和目标路径。只服务单个应用的脚本应留在对应应用目录，例如 `apps/mdm-platform/scripts/`。
+3000 的企业主数据职责见[应用说明](../apps/mdm-platform/README.md)。旧流程工具及历史快照供维护对应版本使用。
 
 修改本目录脚本前先读 `AGENTS.md`。涉及命令、输入、输出、副作用、启动规则或验证口径变化时，必须同步更新本 README。
 
@@ -32,31 +28,21 @@
 | `build-project-governance-report.mjs` | 生成保留的双部门历史样板周报，不把旧待办、人员或角色工作台升为当前治理事实 | `--legacy-display`；旧输入基线待办、质量报告、可选角色工作台快照 | 仅写显式 `--out <md>` 和 `--json-out <json>`，不默认覆盖 PMO 公共快照 |
 | `test-project-governance-report.mjs` | 校验项目治理周报 Markdown、JSON快照和PMO读取规则 | 周报脚本、PMO 周会页源码、临时角色工作台夹具 | 只读校验，临时输出写入系统临时目录 |
 | `sync-process-governance-mainline.mjs` | 旧展示读模型兼容导入；不再自动解析 `docs/`、刷新驾驶舱或运行质量报告 | `--legacy-display --snapshot <json>`；应用写入另需 `--apply` 及五项显式 MySQL 环境配置 | 默认只读验证并输出计划；`--apply` 调用既有 MySQL 导入器，需目标、权限、备份和恢复授权；不使用 SQLite |
-| `test-process-governance-mainline.mjs` | 聚合现行命令边界、v2 证据、V7/V8 办理与退役保护、PMO 及保留消费结构回归 | 根/应用技术合同、合成夹具及保留快照 | 创建独立夹具、隔离数据库及临时 HTTP，不连接正式数据库；`--legacy-source-comparison` 另行比较历史副本 |
-| `test-process-governance-mainline-contract.mjs` | 校验当前命令注册与保留历史快照的消费形状、来源元数据和引用结构 | `package.json`、保留快照及仓库脚本 | 只读结构检查，不证明快照为现行治理依据 |
 | `test-root-script-safety.mjs` | 验证旧输入执行门槛、只读规划、精确导入参数、目录归属、共享成果保留、失败不覆盖与统一包日期 | 合成 map/norms/roles/report、fake 导入器、新 profile 和伪文件存在夹具 | 新夹具写 `artifacts/repo-audit/{Asia-Shanghai日期}/root-script-safety-<随机值>/`，共享目录保留哨兵/审计批次写 `artifacts/customer-file-acceptance/`；不运行真实导入器或现有浏览器 |
 | `test-parse-sankey-structure-block.mjs` | 校验流程治理结构块 v1 的 parser 优先读取、hybrid 合并、系统枚举、证据状态和 A1→L3 引用约束 | 内置临时夹具 | 只读校验 |
 | `test-document-structured-output-schema.mjs` | 校验 v2 证据草稿/历史转换技术合同、保留表注释、枚举、待确认字段与结构块 parser | v2 Schema、历史 MySQL 表定义、parser；MDM平台当前行为由应用隔离测试另行验证 | 只读，不要求恢复已退役 UI/路由，也不赋予 v2 当前办理资格 |
 | `build-work-role-data.mjs` | 按显式选定的历史角色/花名册兼容格式生成快照；完整校验角色及“部门 + 岗位”后才原子替换输出 | `--legacy-display --source <md> --roster <md> --out <json>`，可选 `--generated-at` | 只写显式输出；CLI 无默认覆写，不修改输入或数据库，不证明当前 HR 任命 |
 | `test-work-role-contract.mjs` | 校验 v2 可选角色关系、历史空目录与快照形状，隔离验证岗位核验、反例和失败不覆盖 | 技术合同、保留副本/快照及合成夹具；`--legacy-source-comparison` 才逐字比对副本 sourceHash | 夹具写系统临时目录，不覆写保留快照，不证明当前岗位和责任 |
-| `infomat-services.config.json` | MDM、PMO、MySQL固定启动配置 | 固定端口、固定MySQL用户和数据库、固定读模型 | 非敏感配置真源 |
-| `infomat-service-config.mjs` | 读取固定启动配置并合成本机运行环境 | `infomat-services.config.json`、本机 `infomat-services.local.env` | 供启动和冒烟脚本复用 |
-| `repair-infomat-mysql-container.ps1` | 将本机历史MySQL容器调整为固定启动配置 | 固定配置、本机私有env、Docker容器状态 | 只修复本机Docker运行态，不写仓库真源 |
-| `start-infomat-services.ps1` | 固定启动MDM、PMO和项目MySQL | 固定配置、本机私有env、Docker容器`infomat-input-baseline-review-mysql-3307` | 按固定环境启动服务，不修改仓库真源 |
-| `smoke-infomat-services.mjs` | 固定配置下检查MDM和PMO是否可用，并核对V7预览及旧编制入口不再注册 | 固定配置、本机私有env、运行中的服务 | 只读检查，输出会隐藏密码 |
-| `test-infomat-services-config.mjs` | 防止启动配置再次漂移 | 固定配置、启动脚本、冒烟脚本、`.gitignore` | 只读校验 |
+| `infomat-services.config.json` | Windows 版 MDM 服务管理器及显式旧版维护工具使用的本机固定参数 | 指定端口、MySQL 连接目标及读模型标识 | 保留既有调用者所需的配置；实际部署按相应应用的运行说明核对 |
 | `information-collection.config.json` | 固定信息表收集服务的监听地址、端口、数据库目标和附件限制 | 非敏感固定配置；`mdm_user`密码通过`COLLECTION_MYSQL_PASSWORD`提供 | 不保存数据库密码、会话密钥或扫描命令 |
 | `start-information-collection.ps1` | 校验端口、身份结构和信息收集表后启动 4000/4001 | 固定配置、被 Git 忽略的本机环境文件、现有 MySQL | 启动本机服务；不修改 MDM 身份和治理业务表 |
 | `smoke-information-collection.mjs` | 检查两个端口健康状态、登录边界和独立 Cookie 名 | 运行中的 4000/4001 | 只读烟测，不输出凭据 |
 | `invoke-information-collection-migration.ps1` | 执行信息表收集 schema 的 dry-run、apply 或 check | 固定配置、本机数据库凭据、现有身份表 | dry-run/check 只读；apply 仅创建或升级 `collection_*` 表 |
 
-常用命令：
+按操作范围选择命令。
 
-本机 `node scripts/test-process-governance-mainline.mjs` 验证当前技术入口和隔离行为；它会创建独立夹具/隔离数据库/临时 HTTP，不证明正式实例已开启或业务验收。历史正文和指纹比较需另加 `--legacy-source-comparison`。
 
 ```bash
-npm run start:infomat-services
-npm run repair:infomat-mysql
 npm run migrate:information-collection:dry-run
 npm run migrate:information-collection:apply
 npm run check:information-collection-schema
@@ -74,7 +60,7 @@ npm run sync:process-governance -- --legacy-display --snapshot artifacts/legacy-
 
 明确获得目标、权限、备份与恢复授权后，才在上述命令增加 `--apply`，并在进程环境配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`、`MYSQL_PASSWORD`、`MYSQL_DATABASE`。这只是历史展示读模型兼容导入，不替代 3001/MDM平台 当前办理。SQLite 历史工具只使用应用中明确的 `legacy-sqlite:` 名称和独立库；已撤销的四个初始化/同步/导入/检查命令不再恢复。
 
-历史副本变化可使带 `--legacy-source-comparison` 的检查失败。该模式用于检查有明确兼容任务的旧消费链；失败需审查版本与输入选择，不应为了得到绿灯重生成保留快照。默认聚合仍检查内嵌数据、消费结构与当前技术行为。
+历史副本变化可使带 `--legacy-source-comparison` 的检查失败。该模式用于检查有明确兼容任务的旧消费链；失败需审查版本与输入选择，不应为了得到绿灯重生成保留快照。内嵌数据和消费结构可用相应兼容专项检查。
 
 `parse-sankey-data.mjs` 支持部门渐进迁移：单个部门文件存在 `meta.parser_schema_version: 1` 且提供 `l3_catalog` 时优先解析结构块；若正文仍有旧 Markdown DCM/A1 表格，则同一 L3/A1 由结构块覆盖，legacy 中未覆盖的剩余项继续进入快照，部门记录为 `source: hybrid` 并输出覆盖 warning。未提供结构块的部门继续走旧 Markdown 表格/标题解析，并在 stderr 打印 `[WARN] {部门} 未提供结构块(schema v1)，回退旧 Markdown 解析，存在漂移风险。`。生成的 `docs/company-sankey-data.json` 保留既有 `nodes`、`links`、`stats`、`processMappings`、`evidenceRefs` 等字段，并新增 `meta.departments[]` 记录各部门 `source: structured|hybrid|legacy`。
 
@@ -99,86 +85,15 @@ npm run build:work-role-data -- --legacy-display `
 
 `confirmed` 关系必须填写原文角色文本、行政人事确认依据和证据引用；证据必须为 `verified`、能定位到源文件具体位置、包含原文摘录，且 `locate_method` 不能包含 OCR。`proposed` 只保留为候选并输出 warning。confirmed 关系若存在悬空证据、待确认/OCR 证据、无效流程或行为引用、无正式工作角色、无参与部门岗位映射、生效期不符或重复 L3 owner，解析器会聚合错误并在写入公司快照前退出非零；有效 retired 角色或岗位映射只作为历史关系保留并输出 warning。
 
-## MDM / PMO 固定启动配置
+## 3000 与 PMO 的运行入口
 
-仅操作MDM平台时，改从`apps/mdm-platform`运行`npm run service:start`、`npm run service:stop`、`npm run service:restart`或`npm run service:check`。应用专用脚本复用本目录`infomat-services.config.json`中的MDM/MySQL/readModels非敏感值，不读取私有env、不初始化数据库、不操作PMO或3001。会话、HTTPS、就绪和恢复条件见[MDM平台发布与恢复](../docs/plans/2026-09-09-mdm-3000-launch/03-发布与恢复.md)。下面的共同开发入口保持原有副作用，不作为MDM平台独立发布命令。
+3000 使用[应用运行说明](../apps/mdm-platform/README.md)中的 `service:start`、`service:check` 和 `/api/ready`。PMO 按[前端说明](../pmo/gantt-react/README.md)启动，核对页面与任务清单。选择对应服务的端口和配置。
 
-MDM 和 PMO 的仓库根目录启动入口：
+旧联合启动器会初始化结构、调用旧账号测试并结束监听进程，已退出仓库命令。原脚本以文本保留在 [历史启动器](history/retired-development-start/scripts/start-infomat-services.ps1.txt)。
 
-```powershell
-npm run start:infomat-services
-```
+## 独立的输入基线问题复核
 
-固定配置在 `scripts/infomat-services.config.json`，当前约定为：
-
-| 项 | 固定值 |
-|---|---|
-| MDM | `127.0.0.1:3000` |
-| PMO | 本机访问 `127.0.0.1:5173`，服务监听 `0.0.0.0:5173` |
-| MySQL | `localhost:3307` |
-| MySQL Docker 容器 | `infomat-input-baseline-review-mysql-3307` |
-| MySQL 用户 / 库 | `sa` / `infomat_mdm`（`sa` 为全局管理账号，具有授权权限） |
-| MySQL 连接池 | `MYSQL_CONNECTION_LIMIT=16` |
-| 读模型 | `MDM_IDENTITY_READ_MODEL=mysql`、`PROCESS_GOVERNANCE_READ_MODEL=mysql` |
-| 管理员工号 | `ADMIN001` |
-
-本机密码写入 `scripts/infomat-services.local.env`，该文件被 `.gitignore` 忽略：
-
-```text
-MYSQL_PASSWORD=你的项目 MySQL 密码
-MDM_ADMIN_PASSWORD=你的管理员密码
-```
-
-`start-infomat-services.ps1` 使用固定配置启动服务，并在启动前刷新3000和5173端口上的MDM、PMO进程。非敏感配置放在 `infomat-services.config.json`，本机密码放在 `infomat-services.local.env`。
-
-如果固定 MySQL 容器不存在，先运行：
-
-```powershell
-npm run repair:infomat-mysql
-npm run start:infomat-services
-```
-
-修复脚本只对齐本机 Docker 容器和固定端口，不改变资料真源。启动脚本会先完成 MDM MySQL schema 初始化、人员身份 live schema 校验和管理员权限校验，再启动 MDM / PMO。
-
-启动确认项：
-
-| 检查项 | 正确状态 |
-|---|---|
-| MDM | `http://127.0.0.1:3000` 可访问 |
-| PMO | 本机 `http://127.0.0.1:5173` 可访问；同事使用 `http://<本机局域网IP>:5173` |
-| MySQL | Docker 容器 `infomat-input-baseline-review-mysql-3307` 通过 `localhost:3307` 提供服务 |
-| 权限数据 | 本机 `scripts/smoke-infomat-services.mjs` 核对 `ADMIN001`有效账号、`admin`固定角色和当前治理模型版本 |
-| 私有密码 | `scripts/infomat-services.local.env` 包含 `MYSQL_PASSWORD` 和 `MDM_ADMIN_PASSWORD` |
-
-MDM平台现有身份库首次切换到固定RBAC/RACI模型前，在`apps/mdm-platform/`执行：
-
-```powershell
-npm run migrate:rbac-raci-v2:dry-run
-npm run migrate:rbac-raci-v2:apply
-```
-
-迁移只自动保留受控`ADMIN001`管理员，其他旧账号停用，旧角色不自动映射。回滚和补偿必须使用迁移返回的批次编号，完整步骤见`apps/mdm-platform/docs/RBAC-RACI-Migration-Runbook.md`。空身份库使用`npm run bootstrap:admin`，检测到已有身份数据后会拒绝重复初始化。
-
-输入基线问题复核的历史技术入口留在 MDM平台；是否在目标实例注册并启用须核对实时路由与权限，不能据此认定已开启：
-
-```bash
-cd apps/mdm-platform
-npm run init:mysql
-npm run import:process-input-baseline-review -- --review-run artifacts/process-input-baseline-review/<run-id>
-npm start
-```
-
-复核 API 固定为 `/api/process-governance/input-baseline-review/*`，复核决策写入 MDM MySQL `process_input_baseline_review_*` 表。
-
-根目录输入基线问题复核 MySQL 服务只作为迁移过渡工具保留，不作为正式 MDM 入口：
-
-```bash
-npm run review:mysql:init
-npm run review:mysql:import -- --review-run artifacts/process-input-baseline-review/<run-id>
-npm run review:mysql:serve
-```
-
-连接参数通过环境变量传入：`MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`、`MYSQL_PASSWORD`、`MYSQL_DATABASE`。临时服务只读待确认产物并把人工复核结果写入 MySQL，不自动修改正式流程映射。
+`review:mysql:init` 准备指定复核库的表。`review:mysql:import -- --review-run <批次目录>` 初始化所需表并将已有待确认问题及原文材料导入该库。`review:mysql:serve` 缺省监听 `127.0.0.1:8765`，供人工核对证据、保存判定。三条命令使用环境显式指定的 MySQL 目标，写入前核对授权与恢复条件。此工具仅维护既有输入基线复核批次。3000 企业主数据与 3090 联合评审分别使用各自的应用入口。
 
 ## 审计与质量脚本
 
@@ -216,7 +131,6 @@ npm run review:mysql:serve
 | `generate_digital_project_gantt_8k.py` | 固定 2026 年旧图表的 8K 图片导出，必须提供现存 `--source <md>`；可用 `--output`、`--font` 或 `GANTT_FONT_PATHS` | 历史渲染工具；默认输出被忽略的 `artifacts/pmo/gantt8k/`，不是当前 PMO 生成链 |
 | `render_gantt_h5_png.mjs` | 历史 H5 图片导出，必须提供现存 `--input <html>`；支持 `--output`、`--chrome`、`--port` | 默认输出 `artifacts/pmo/gantt8k/`；`--profile-dir` 指定新 profile 的父目录，仅清理本次创建的独立子目录；既有目录保留 |
 | `merge_norms.py` | 合并 norms-formatter 产物，可用 `--src` 和 `--out` 指定目录 | 默认读取 `docs/norms/` 并写入 `docs/norms/merged/` |
-| `gen_wbs_report.js`、`gen_wbs_report.py` | 生成历史WBS优化调整报告；都支持`--output <path>` | 未传`--output`时写入被忽略的`artifacts/pmo/wbs/`；不得恢复本机绝对路径，不自动覆盖根目录历史DOCX |
 | `audit-customer-file-acceptance.mjs`、`test-customer-file-acceptance-audit.mjs`、`test-customer-file-boundary.mjs`、`test-customer-file-sankey-labels.mjs` | 历史客供文件边界、标签和审计兼容工具 | 审计测试每次写新的 `artifacts/customer-file-acceptance/test-<随机值>/`，不删除共享目录或旧成果；结论不代替业务确认 |
 | `convert-u8softhelp-chm-to-md.mjs` | 将 U8 帮助 CHM 转换为 Markdown 参考材料 | 原始 CHM 须恢复后运行；全量转换替换同名生成文件并更新索引，保留其他历史文件，不删除共享输出目录 |
 | `harden-a1-cross-transfer-fields.mjs`、`normalize-norms-sankey-h5.mjs` | A1跨部门字段和部门桑基H5专项整改工具 | 写入必须使用脚本声明的显式开关；运行前确认目标文件并先执行只读检查 |
@@ -226,5 +140,5 @@ npm run review:mysql:serve
 
 - 新增或修改仓库级脚本时，遵守 `scripts/AGENTS.md`，并在脚本头部或本 README 写清用法、输入、输出、是否写文件、是否写数据库和验证命令。
 - 修改 `parse-sankey-data.mjs` 后，至少运行 `node scripts/check-dashboard-data.mjs` 及本机 `scripts/test-parse-sankey-structure-block.mjs` 的纯解析合同。
-- 修改会触碰 MDM 导入链路的脚本后，同步运行 `apps/mdm-platform` 下的流程治理相关测试。
+- 调整导入脚本时，按实际消费方验证。3000 检查企业主数据、账号授权或分类发放接口；3001 检查受影响的文件格式；旧快照导入仅运行该格式的兼容专项。
 - 不在本目录新增一次性输出、截图、数据库、日志或缓存；这些应放入本地临时目录或按边界文件先写迁移提案。
