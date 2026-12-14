@@ -19,22 +19,133 @@ function qualifyingJob(jobs, policy, deadline = Infinity) {
     })
   );
 }
-function proved(runs, { policy, workflow, head, event, pr, base }, jobs) {
+// Only GitHub's step-specific logs are read. Keep their contents out of the report.
+function stepLog(repo, job, step) {
+  const path = 'repos/' + repo + '/actions/jobs/' + job.id + '/steps/' + step.number + '/logs';
+  return execFileSync('gh', ['api', path], {
+    encoding: 'utf8',
+    windowsHide: true,
+    stdio: 'pipe',
+    timeout: 30000,
+    maxBuffer: 4 * 1024 * 1024,
+  });
+}
+
+function logLines(log) {
+  return log.split(/\r?\n/).map((line) => line.replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /, ''));
+}
+
+function checkedOutMerge(log, number) {
+  const lines = logLines(log);
+  const fetch = lines.flatMap((line, i) => {
+    const m = /^\s*\* \[new ref\]\s+([0-9a-f]{40}) -> pull\/(\d+)\/merge$/.exec(line);
+    return m ? [{ i, sha: m[1], pr: m[2] }] : [];
+  });
+  const checkout = lines.filter((line) => /^\[command\]\S*git checkout /.test(line));
+  const showHead = '[command]/usr/bin/git log -1 --format=%H';
+  const logIndex = lines.indexOf(showHead);
+  if (
+    lines[0] !== '##[group]Run actions/checkout@v4' ||
+    fetch.length !== 1 ||
+    fetch[0].pr !== String(number) ||
+    checkout.length !== 1 ||
+    checkout[0] !==
+      '[command]/usr/bin/git checkout --progress --force refs/remotes/pull/' + number + '/merge' ||
+    lines.indexOf(checkout[0]) <= fetch[0].i ||
+    logIndex <= lines.indexOf(checkout[0]) ||
+    lines.lastIndexOf(showHead) !== logIndex ||
+    lines[logIndex + 1] !== fetch[0].sha
+  )
+    return null;
+  return fetch[0].sha;
+}
+
+// GitHub can return an empty PR list after merging. Require an independent binding to
+// the tested pull ref, its ordered parents and the final tree. Missing logs fail closed.
+function checkoutProof(run, job, { pr, base, head, repo, policy }, { api, log }) {
+  const checkout = job.steps.filter((s) => s.name === 'Run actions/checkout@v4');
+  const compare = job.steps.find((s) => s.name === 'Compare against the target branch');
+  if (
+    pr.base.sha !== base ||
+    pr.head.repo?.full_name !== repo ||
+    run.head_repository?.full_name !== repo ||
+    run.head_branch !== pr.head.ref ||
+    !(when(pr.created_at) <= when(run.created_at) && when(run.created_at) <= when(job.completed_at)) ||
+    checkout.length !== 1 ||
+    !ok(checkout[0]) ||
+    checkout[0].number !== 2 ||
+    !compare ||
+    !ok(compare) ||
+    !(compare.number > checkout[0].number) ||
+    !Number.isSafeInteger(job.id) ||
+    !Number.isSafeInteger(compare.number)
+  )
+    return false;
+  try {
+    const tested = checkedOutMerge(log(repo, job, checkout[0]), pr.number);
+    if (!tested) return false;
+    const lines = logLines(log(repo, job, compare)).map((line) => line.trim());
+    const declared = lines.filter((line) => line.startsWith('BASE_SHA:'));
+    const executed = lines.filter((line) => line.startsWith('> node scripts/quality-changes.mjs'));
+    if (
+      declared.length !== 1 ||
+      declared[0] !== 'BASE_SHA: ' + base ||
+      executed.length !== 1 ||
+      executed[0] !== '> node scripts/quality-changes.mjs --base ' + base
+    )
+      return false;
+    const trial = api('/git/commits/' + tested);
+    const merged = api('/git/commits/' + pr.merge_commit_sha);
+    const sameParents = (c) =>
+      c.parents.length === 2 && c.parents[0].sha === base && c.parents[1].sha === head;
+    if (
+      trial.sha !== tested ||
+      merged.sha !== pr.merge_commit_sha ||
+      !sameParents(trial) ||
+      !sameParents(merged) ||
+      !sha.test(trial.tree.sha) ||
+      trial.tree.sha !== merged.tree.sha
+    )
+      return false;
+    // A PR that changed the workflow cannot vouch for its own checkout log.
+    const workflowBlob = (ref) => api('/contents/' + policy.workflow + '?ref=' + ref).sha;
+    const trusted = workflowBlob(base);
+    return sha.test(trusted) && trusted === workflowBlob(tested);
+  } catch {
+    return false;
+  }
+}
+
+function proved(runs, context, evidence) {
+  const { policy, workflow, head, event, pr, base } = context;
   const candidates = runs.filter(
     (r) =>
       r.workflow_id === workflow.id &&
       r.path === policy.workflow &&
       r.head_sha === head &&
       r.event === event &&
-      (pr
-        ? r.pull_requests?.some((p) => p.number === pr.number && p.base?.sha === base && p.head?.sha === head)
-        : r.head_branch === policy.branch)
+      (pr || r.head_branch === policy.branch)
   );
-  // Reruns replace their previous attempts. Jobs from canceled or superseded attempts do not qualify.
+  // Select before checking the PR binding. A newer failed or ambiguous run must never expose an older green one.
   candidates.sort((a, b) => b.run_number - a.run_number);
   const current = candidates[0];
-  if (!current || !ok(current)) return false;
-  return qualifyingJob(jobs(current), policy, pr ? when(pr.merged_at) : Infinity);
+  if (
+    !current ||
+    !ok(current) ||
+    !Number.isSafeInteger(current.run_number) ||
+    current.run_number === candidates[1]?.run_number
+  )
+    return false;
+  const jobs = evidence.jobs(current);
+  if (!qualifyingJob(jobs, policy, pr ? when(pr.merged_at) : Infinity)) return false;
+  if (!pr) return true;
+  const job = jobs.find((j) => j.name === policy.check);
+  const linked = current.pull_requests;
+  const matches = (p) => p.number === pr.number && p.base?.sha === base && p.head?.sha === head;
+  if (!Array.isArray(linked)) return false;
+  if (job.checkPulls?.length && !job.checkPulls.every(matches)) return false;
+  if (linked.length) return linked.length === 1 && matches(linked[0]);
+  return checkoutProof(current, job, context, evidence);
 }
 function assess(commit, context, evidence) {
   const { policy, repo } = context;
@@ -52,7 +163,7 @@ function assess(commit, context, evidence) {
   const after = proved(
     evidence.runs(commit.sha, 'push'),
     { ...context, event: 'push', head: commit.sha },
-    evidence.jobs
+    evidence
   );
   const before = Boolean(
     pr &&
@@ -60,7 +171,7 @@ function assess(commit, context, evidence) {
     proved(
       evidence.runs(pr.head.sha, 'pull_request'),
       { ...context, event: 'pull_request', pr, base: commit.parent, head: pr.head.sha },
-      evidence.jobs
+      evidence
     )
   );
   return { sha: commit.sha, request: pr?.number ?? null, before, after, verified: before && after };
@@ -122,6 +233,8 @@ export function reviewHistory({ api, policy, branch, workflow, repo, since }) {
     }
   };
   const evidence = {
+    api,
+    log: stepLog,
     pulls: (id) => list('/commits/' + id + '/pulls'),
     runs: (head, event) =>
       list(
@@ -136,12 +249,15 @@ export function reviewHistory({ api, policy, branch, workflow, repo, since }) {
         const check = api('/check-runs/' + id);
         const verifiedSource =
           job.run_id === r.id &&
+          job.run_attempt === r.run_attempt &&
+          job.head_sha === r.head_sha &&
+          String(check.id) === id &&
           check.check_suite?.id === r.check_suite_id &&
           check.app?.slug === 'github-actions' &&
           check.name === policy.check &&
           ok(check) &&
           check.head_sha === job.head_sha;
-        return { ...job, verifiedSource };
+        return { ...job, verifiedSource, checkPulls: check.pull_requests };
       }),
   };
   const rows = commits.map((commit) => assess(commit, { policy, repo, workflow }, evidence));
@@ -237,6 +353,135 @@ export function testHistory(policy) {
     },
   ])
     assert.equal(fixture(edit).verified, false);
+  function unlinked(edit) {
+    const data = sample();
+    const tested = '4'.repeat(40);
+    const tree = '5'.repeat(40);
+    const blob = '6'.repeat(40);
+    const graph = (id) => ({ sha: id, parents: [{ sha: base }, { sha: head }], tree: { sha: tree } });
+    data.pull.base.sha = base;
+    data.pull.created_at = '2026-01-01T09:00:00Z';
+    Object.assign(data.pull.head, { ref: 'topic', repo: { full_name: repo } });
+    Object.assign(data.run, {
+      head_branch: 'topic',
+      head_repository: { full_name: repo },
+      created_at: beforeTime,
+      pull_requests: [],
+    });
+    data.job.id = 42;
+    data.job.steps.push({ ...done, number: 2, name: 'Run actions/checkout@v4' });
+    data.job.steps.find((s) => s.name === 'Compare against the target branch').number = 5;
+    data.trial = graph(tested);
+    data.final = graph(tip);
+    data.workflowBlob = blob;
+    data.checkout = [
+      '##[group]Run actions/checkout@v4',
+      ' * [new ref]           ' + tested + ' -> pull/5/merge',
+      '[command]/usr/bin/git checkout --progress --force refs/remotes/pull/5/merge',
+      '[command]/usr/bin/git log -1 --format=%H',
+      tested,
+    ]
+      .map((line) => beforeTime + ' ' + line)
+      .join('\n');
+    data.compare =
+      beforeTime +
+      '   BASE_SHA: ' +
+      base +
+      '\n' +
+      beforeTime +
+      ' > node scripts/quality-changes.mjs --base ' +
+      base;
+    edit(data);
+    return proved(
+      [data.run, ...(data.newer ? [data.newer] : [])].map((run) => ({
+        ...run,
+        head_sha: head,
+        event: 'pull_request',
+      })),
+      { ...context, head, base, event: 'pull_request', pr: data.pull },
+      {
+        jobs: () => [data.job],
+        log: (_, job, step) => job.id === 42 && (step.number === 2 ? data.checkout : data.compare),
+        api: (path) =>
+          ({
+            ['/git/commits/' + tested]: data.trial,
+            ['/git/commits/' + tip]: data.final,
+            ['/contents/' + policy.workflow + '?ref=' + base]: { sha: blob },
+            ['/contents/' + policy.workflow + '?ref=' + tested]: { sha: data.workflowBlob },
+          })[path],
+      }
+    );
+  }
+  assert.equal(
+    unlinked(() => {}),
+    true
+  );
+  for (const edit of [
+    (d) => {
+      delete d.run.pull_requests;
+    },
+    (d) => {
+      d.run.pull_requests = [{ number: 9, base: { sha: base }, head: { sha: head } }];
+    },
+    (d) => {
+      d.job.checkPulls = [{ number: 9, base: { sha: base }, head: { sha: head } }];
+    },
+    (d) => {
+      d.newer = { ...d.run, run_number: 2, conclusion: 'failure' };
+    },
+    (d) => {
+      d.newer = { ...d.run };
+    },
+    (d) => {
+      d.pull.base.sha = head;
+    },
+    (d) => {
+      d.run.head_branch = 'other';
+    },
+    (d) => {
+      d.checkout = '';
+    },
+    (d) => {
+      d.checkout = d.checkout.replaceAll('pull/5/', 'pull/6/');
+    },
+    (d) => {
+      d.checkout += '\n' + d.checkout;
+    },
+    (d) => {
+      d.checkout = d.checkout.slice(0, -40) + head;
+    },
+    (d) => {
+      d.compare = d.compare.replace(base, head);
+    },
+    (d) => {
+      d.compare = d.compare.replace('--base ' + base, '--base ' + head);
+    },
+    (d) => {
+      d.compare += '\n' + d.compare;
+    },
+    (d) => {
+      d.trial.parents.reverse();
+    },
+    (d) => {
+      d.final.parents.pop();
+    },
+    (d) => {
+      d.final.tree.sha = base;
+    },
+    (d) => {
+      d.workflowBlob = head;
+    },
+    (d) => {
+      d.job.completed_at = '2026-01-01T11:00:01Z';
+    },
+    (d) => {
+      d.job.verifiedSource = false;
+    },
+    (d) => {
+      d.job.steps[0].conclusion = 'skipped';
+    },
+  ])
+    assert.equal(unlinked(edit), false);
   assert.equal(summarize([], {}).allProved, false);
   assert.equal(summarize([{ verified: true }, { verified: false }], {}).proved, 1);
   assert.equal(reviewHistory({ branch: { commit: { sha: tip } } }).allProved, false);
