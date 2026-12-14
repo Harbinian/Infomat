@@ -67,7 +67,17 @@
 
 网关使用前须隔离后端直接访问、核验现有登录和上下文跳转。旧版 `/api/services` 为公开兼容清单，仍列出 13 个入口。它不授予访问权限。代码地图须同时限制直接访问。网关不会替代目标应用的业务权限。更正模块仅在已有模块和配置齐全且 `CHANGE_ENABLED=1` 时启动。
 
-[代码地图隔离提案](../../architecture/decisions/portal-private-code-map.md)适用于本机核对过的查看器版本。旧镜像在隔离测试中允许匿名读取。仅配置门户变量不能关闭旧源站。候选在隔离构建目录运行 [准备脚本](scripts/prepare-code-map-socket.mjs)，核对固定源文件摘要后生成 `private-viewer.mjs`。候选进程仅使用私有套接字，运行目录须独占且仅供同一受控 UID 访问。工程角色以可信签名为准，只有开发人员和管理员可读。正式部署未变更。
+### 本机代码地图
+
+本机原 18080 容器保持停止，保留兼容编号、镜像和只读快照挂载。旧镜像允许匿名直读，不能直接重启。普通 8080 继续展示 12 个入口。已获准的 Windows 开发人员从开始菜单打开 **Infomat 代码地图**，在专用 Edge 窗口查阅。关闭窗口后结束本次会话。地址仅在该窗口内有效，不能复制给其他浏览器使用。查看的是已有程序快照，页面不证明当前发布状态。
+
+[本机启动器](scripts/code-map-local/open.mjs)只接受已登记的 Windows SID，启动时核对目录访问权限、原容器状态、镜像和挂载。每次会话以临时 Ed25519 密钥签署短期身份断言，由[门户网关](ingress.mjs)和[本机适配器](scripts/code-map-local/gateway.mjs)验签。仅允许该账号以单一 `developer` 角色只读访问。普通、运维、管理员和其他账号均不自动获得本机权限。查看器和网关在同一断网容器中经私有套接字通信，不开放 TCP 端口。原门户的全站身份网关保持关闭。
+
+运维人员可在 PowerShell 7 中用 [install.ps1](scripts/code-map-local/install.ps1) 安装到本用户的 `%LOCALAPPDATA%\Infomat\CodeMap`。先核准用户 SID、停止的原容器完整 ID、镜像摘要、只读挂载路径的 UTF-8 SHA-256 和新版本名。安装目录与专用快照目录仅允许该账号和 SYSTEM，禁止重解析点。需要 Windows 的 Docker Desktop `desktop-linux`、本机镜像、Node.js 24、Edge 和用户目录已安装的 Playwright CLI。安装器运行 `Open-CodeMap.cmd --verify`，验证身份、实际渲染和退出清理后才可将个人快捷方式指向该版本。新版本验证失败时保持原快捷方式不变。
+
+合成验证运行 `node apps/infomat-portal/scripts/code-map-local/verify.mjs <已核准的本机镜像摘要>`，不挂载正式快照。停用时先关窗，核对无会话容器后将该版 `runtime/policy.json` 改名为 `policy.json.disabled`，复查启动被拒和 18080 无监听。恢复前复核权限、原件摘要和当前授权，恢复同版文件名并重新执行验证。故障时保持入口关闭，禁止改回 TCP。详见[隔离决策提案](../../architecture/decisions/portal-private-code-map.md)。
+
+### 全站网关候选
 
 候选网关仅为 `authoring` 上游保留响应头 `X-Infomat-Schema-Digest`。当前内部转发使用 HTTP 和回环 Host。3000 配置为仅接受可信 HTTPS 反向代理，或 3130 要求特定 TLS 来源时，须先验证部署与上游约束相符。不要为接入网关关闭源站校验。
 
