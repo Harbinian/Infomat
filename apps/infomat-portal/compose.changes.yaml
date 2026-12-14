@@ -1,0 +1,32 @@
+# Use after compose.yaml and compose.gateway.yaml. Keep the existing LAN service untouched until cutover.
+services:
+  portal:
+    image: ${CHANGE_IMAGE:?Set the rehearsed immutable portal image}
+    build: !reset null
+    pull_policy: never
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    stop_grace_period: 45s
+    environment:
+      CHANGE_ENABLED: "1"
+      CHANGE_MODE: ${CHANGE_MODE:-preview}
+      CHANGE_AUTH_MODE: portal
+      CHANGE_REQUIRE_TLS: "1"
+      CHANGE_DB_HOST: ${CHANGE_DB_HOST:?Set the dedicated MySQL DNS name}
+      CHANGE_DB_PORT: ${CHANGE_DB_PORT:-3306}
+      CHANGE_DB_INSTANCE: ${CHANGE_DB_INSTANCE:?Pin the dedicated MySQL server UUID}
+      CHANGE_DB_CA_FILE: /run/changes/db-ca.pem
+      CHANGE_DAAS_ORIGIN: ${CHANGE_DAAS_ORIGIN:?Set the approved DaaS HTTPS origin}
+      CHANGE_DB_PASSWORD_FILE: /run/changes/db-password
+      CHANGE_DAAS_TOKEN_FILE: /run/changes/daas-token
+      CHANGE_ENCRYPTION_KEY_FILE: /run/changes/encryption-key
+      CHANGE_WEBHOOK_SECRET_FILE: /run/changes/webhook-secret
+      CHANGE_ASSIGNMENTS_FILE: /run/changes/assignments.json
+      NODE_EXTRA_CA_CERTS: /run/changes/daas-ca.pem
+    volumes:
+      - type: bind
+        source: ${CHANGE_SETTINGS_DIR:?Set an external directory containing only change settings}
+        target: /run/changes
+        read_only: true
+        bind:
+          create_host_path: false

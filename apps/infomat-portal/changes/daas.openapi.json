@@ -1,0 +1,336 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "info": {
+    "title": "数据更正中台接口",
+    "version": "1.0.0",
+    "description": "8080 控制面与数据面的服务间契约。服务地址和凭据由部署端提供，正式来源使用 HTTPS。仓库中的中台实现仅支持本机合成数据联测。浏览器不直接调用这些接口。"
+  },
+  "security": [{ "ServiceBearer": [] }],
+  "paths": {
+    "/v1/catalog": {
+      "get": {
+        "operationId": "readCorrectionCatalog",
+        "summary": "取得可更正目录、归口、类型与原因选项",
+        "description": "更新表、字段、枚举、归口或敏感策略时同步更新目录版本。控制面使用 ETag 验证缓存。",
+        "parameters": [
+          { "$ref": "#/components/parameters/Trace" },
+          { "in": "header", "name": "If-None-Match", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "当前目录",
+            "headers": { "ETag": { "$ref": "#/components/headers/ETag" }, "X-Trace-Id": { "$ref": "#/components/headers/Trace" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Catalog" } } }
+          },
+          "304": {
+            "description": "目录未变，沿用已有缓存，无响应正文",
+            "headers": { "ETag": { "$ref": "#/components/headers/ETag" }, "X-Trace-Id": { "$ref": "#/components/headers/Trace" } }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/records": {
+      "get": {
+        "operationId": "searchCorrectionRecords",
+        "summary": "按业务主键片段分页检索",
+        "description": "仅返回可展示的记录标识和标签，标签不得包含敏感字段值。",
+        "parameters": [
+          { "$ref": "#/components/parameters/Trace" },
+          { "$ref": "#/components/parameters/Table" },
+          { "name": "q", "in": "query", "allowEmptyValue": true, "schema": { "type": "string", "maxLength": 256, "default": "" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 1000000, "default": 1 } },
+          { "name": "size", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "记录列表和命中总数",
+            "headers": { "X-Trace-Id": { "$ref": "#/components/headers/Trace" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecordPage" } } }
+          },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/snapshot": {
+      "get": {
+        "operationId": "readCorrectionSnapshot",
+        "summary": "取得单条记录的只读快照",
+        "description": "原始值只提供给获准的控制面。控制面按字段敏感标记脱敏展示并封存快照，提交时禁止浏览器另报原值。",
+        "parameters": [
+          { "$ref": "#/components/parameters/Trace" },
+          { "$ref": "#/components/parameters/Table" },
+          { "name": "record_id", "in": "query", "required": true, "schema": { "$ref": "#/components/schemas/Text" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "原值及记录版本",
+            "headers": { "X-Trace-Id": { "$ref": "#/components/headers/Trace" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Snapshot" } } }
+          },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/commands": {
+      "post": {
+        "operationId": "submitCorrection",
+        "summary": "下发已授权的单记录、单字段更正",
+        "description": "正文不得超过 64 KiB。头部与正文的幂等键、追踪编号必须分别相同。相同命令按原键重放结果。中台在事务内复核目录、类型、边界、枚举、记录版本、原值与执行截止时间。成功更正和终局回执一并提交。网络异常时先按原键查询。",
+        "parameters": [
+          { "$ref": "#/components/parameters/Trace" },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "$ref": "#/components/schemas/Key" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Command" } } }
+        },
+        "responses": {
+          "202": {
+            "description": "命令已受理，等待签名回调或按键对账",
+            "headers": { "X-Trace-Id": { "$ref": "#/components/headers/Trace" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Accepted" } } }
+          },
+          "409": {
+            "description": "目录、记录版本或原值冲突，未更正记录",
+            "headers": { "X-Trace-Id": { "$ref": "#/components/headers/Trace" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ConflictReceipt" } } }
+          },
+          "200": {
+            "description": "执行窗口已关闭，返回已保存的失败回执，未更正记录",
+            "headers": { "X-Trace-Id": { "$ref": "#/components/headers/Trace" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SystemReceipt" } } }
+          },
+          "400": {
+            "description": "命令标识、字段集合、请求格式或请求头无效",
+            "content": { "application/json": { "schema": {
+              "$ref": "#/components/schemas/Error", "properties": { "error": { "enum": ["INVALID_COMMAND", "INVALID_REQUEST"] } }
+            } } }
+          },
+          "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "422": {
+            "description": "同键命令内容不一致、新值不合法或原值与新值相同。KEY_REUSED 需要核对历史执行结果，禁止按新报文再次写入。",
+            "content": { "application/json": { "schema": {
+              "$ref": "#/components/schemas/Error", "properties": { "error": { "enum": ["KEY_REUSED", "INVALID_FIELD_VALUE", "UNCHANGED_VALUE"] } }
+            } } }
+          },
+          "503": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/commands/{key}": {
+      "get": {
+        "operationId": "readCorrectionReceipt",
+        "summary": "按原幂等键读取终局回执",
+        "parameters": [
+          { "$ref": "#/components/parameters/Trace" },
+          { "name": "key", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Key" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "已保存的终局回执，执行时间保持不变",
+            "headers": { "X-Trace-Id": { "$ref": "#/components/headers/Trace" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Receipt" } } }
+          },
+          "404": {
+            "description": "中台尚未查到该命令。普通网页或其他接口的 404 不能证明命令未受理。已获受理应答时只查询，不重复下发。",
+            "content": { "application/json": { "schema": {
+              "$ref": "#/components/schemas/Error", "properties": { "error": { "const": "UNKNOWN_COMMAND" } }
+            } } }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "/api/changes/webhook": {
+      "post": {
+        "operationId": "receiveCorrectionReceipt",
+        "summary": "数据面向控制面发送签名回执",
+        "description": "回调地址由部署端固定。正文上限 16 KiB。追踪编号与正文一致，工单号、追踪编号和幂等键须匹配同一执行任务。重复发送相同终局不重复执行或流转。",
+        "security": [{ "ReceiptSignature": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/Trace" },
+          {
+            "in": "header", "name": "X-Change-Timestamp", "required": true,
+            "description": "13 位 Unix 毫秒时间戳，与控制面时钟相差不得超过 5 分钟。",
+            "schema": { "type": "string", "pattern": "^[0-9]{13}$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Receipt" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "回执已接受",
+            "content": { "application/json": { "schema": {
+              "type": "object", "properties": { "accepted": { "const": true } }, "required": ["accepted"], "additionalProperties": false
+            } } }
+          },
+          "401": { "$ref": "#/components/responses/Error", "description": "签名无效或时间戳超出允许时差" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error", "description": "标识、状态或已有终局与回执不符" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ServiceBearer": { "type": "http", "scheme": "bearer", "description": "控制面专用服务身份" },
+      "ReceiptSignature": {
+        "type": "apiKey", "in": "header", "name": "X-Change-Signature",
+        "description": "使用独立回调密钥，依次对 X-Change-Timestamp 的十进制文本、英文句点和未经重新序列化的原始正文字节计算 HMAC-SHA256。仅发送 64 位小写十六进制摘要。"
+      }
+    },
+    "parameters": {
+      "Trace": { "name": "X-Trace-Id", "in": "header", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+      "Table": { "name": "table", "in": "query", "required": true, "schema": { "$ref": "#/components/schemas/Name" } }
+    },
+    "headers": {
+      "Trace": { "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+      "ETag": { "required": true, "schema": { "type": "string", "minLength": 1 } }
+    },
+    "responses": {
+      "Error": {
+        "description": "请求、认证、授权或服务错误。仅返回错误码。",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object", "required": ["error"], "additionalProperties": false,
+        "properties": { "error": { "type": "string", "pattern": "^[A-Z_]{1,64}$" } }
+      },
+      "Uuid": {
+        "type": "string", "pattern": "^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$"
+      },
+      "Key": {
+        "type": "string", "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_.:-]{1,160}$",
+        "description": "每个工单执行批次使用唯一键，重试时不变。"
+      },
+      "Millis": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳" },
+      "Text": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$" },
+      "Name": { "$ref": "#/components/schemas/Text", "maxLength": 128 },
+      "Value": { "type": ["string", "number", "null"] },
+      "Choice": {
+        "type": "object", "required": ["value", "label"],
+        "properties": { "value": { "$ref": "#/components/schemas/Text" }, "label": { "type": "string" } }
+      },
+      "Field": {
+        "type": "object", "required": ["id", "name", "data_type"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Name" },
+          "name": { "$ref": "#/components/schemas/Text" },
+          "data_type": { "enum": ["number", "integer", "date", "enum", "reference"] },
+          "enum_ref": { "$ref": "#/components/schemas/Text", "maxLength": 100 },
+          "min": { "type": ["number", "string"] },
+          "max": { "type": ["number", "string"] },
+          "sensitive": { "type": "boolean", "description": "原值和新值按敏感字段策略脱敏。" },
+          "core": { "type": "boolean", "description": "核心主数据标记" }
+        },
+        "if": { "properties": { "data_type": { "enum": ["enum", "reference"] } } },
+        "then": { "required": ["enum_ref"] }
+      },
+      "Table": {
+        "type": "object", "required": ["id", "name", "domain", "owners", "fields"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Name" },
+          "name": { "$ref": "#/components/schemas/Text" },
+          "domain": { "$ref": "#/components/schemas/Text" },
+          "owners": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/components/schemas/Text", "maxLength": 100 } },
+          "fields": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/Field" } }
+        }
+      },
+      "Catalog": {
+        "type": "object", "required": ["version", "tables", "enums", "reasons"],
+        "description": "表标识、各表内字段标识、每组可选值及原因编码分别唯一。enum_ref 须引用 enums 中的有效选项组。",
+        "properties": {
+          "version": { "$ref": "#/components/schemas/Text" },
+          "tables": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/Table" } },
+          "enums": { "type": "object", "additionalProperties": {
+            "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/Choice" }
+          } },
+          "reasons": { "type": "array", "minItems": 1, "items": {
+            "$ref": "#/components/schemas/Choice", "properties": { "value": { "maxLength": 64 } }
+          } }
+        }
+      },
+      "RecordPage": {
+        "type": "object", "required": ["total", "items"],
+        "properties": {
+          "total": { "type": "integer", "minimum": 0 },
+          "items": { "type": "array", "maxItems": 100, "items": {
+            "type": "object", "required": ["record_id", "label"], "additionalProperties": false,
+            "properties": { "record_id": { "$ref": "#/components/schemas/Text" }, "label": { "type": "string" } }
+          } }
+        }
+      },
+      "Snapshot": {
+        "type": "object", "required": ["record_id", "row_version", "values"],
+        "properties": {
+          "record_id": { "$ref": "#/components/schemas/Text" },
+          "row_version": { "$ref": "#/components/schemas/Text" },
+          "values": { "type": "object", "additionalProperties": { "$ref": "#/components/schemas/Value" } }
+        }
+      },
+      "Command": {
+        "type": "object", "additionalProperties": false,
+        "required": [
+          "idempotency_key", "ticket_id", "trace_id", "operator_id", "table", "field", "record_id",
+          "row_version", "before_value", "after_value", "catalog_version", "window_end"
+        ],
+        "properties": {
+          "idempotency_key": { "$ref": "#/components/schemas/Key" },
+          "ticket_id": { "$ref": "#/components/schemas/Uuid" },
+          "trace_id": { "$ref": "#/components/schemas/Uuid" },
+          "operator_id": { "$ref": "#/components/schemas/Text", "description": "授权下发的主体。三档审批记录总经理终审身份，事务由中台执行。" },
+          "table": { "$ref": "#/components/schemas/Name" },
+          "field": { "$ref": "#/components/schemas/Name" },
+          "record_id": { "$ref": "#/components/schemas/Text" },
+          "row_version": { "$ref": "#/components/schemas/Text" },
+          "before_value": { "$ref": "#/components/schemas/Value" },
+          "after_value": {
+            "type": ["number", "string"],
+            "description": "依目录类型传数值、安全整数、有效的 YYYY-MM-DD 日期或枚举及关联值编码。须满足边界约束且与原值不同。"
+          },
+          "catalog_version": { "$ref": "#/components/schemas/Text" },
+          "window_end": { "$ref": "#/components/schemas/Millis", "description": "授权截止时间，达到该时刻不得再更正。" }
+        }
+      },
+      "Accepted": {
+        "type": "object", "additionalProperties": false, "required": ["status", "idempotency_key"],
+        "properties": { "status": { "const": "EXECUTING" }, "idempotency_key": { "$ref": "#/components/schemas/Key" } }
+      },
+      "Receipt": {
+        "type": "object", "additionalProperties": false,
+        "required": ["idempotency_key", "ticket_id", "trace_id", "status", "affected_rows", "row_version", "executed_at"],
+        "properties": {
+          "idempotency_key": { "$ref": "#/components/schemas/Key" },
+          "ticket_id": { "$ref": "#/components/schemas/Uuid" },
+          "trace_id": { "$ref": "#/components/schemas/Uuid" },
+          "status": { "enum": ["COMPLETED", "FAILED_CONFLICT", "FAILED_SYSTEM"] },
+          "affected_rows": { "type": "integer", "enum": [0, 1] },
+          "row_version": { "$ref": "#/components/schemas/Text" },
+          "executed_at": { "$ref": "#/components/schemas/Millis", "description": "实际完成写入或判定失败的时间。" }
+        },
+        "if": { "properties": { "status": { "const": "COMPLETED" } } },
+        "then": { "properties": { "affected_rows": { "const": 1 } } },
+        "else": { "properties": { "affected_rows": { "const": 0 } } }
+      },
+      "ConflictReceipt": { "$ref": "#/components/schemas/Receipt", "properties": { "status": { "const": "FAILED_CONFLICT" } } },
+      "SystemReceipt": { "$ref": "#/components/schemas/Receipt", "properties": { "status": { "const": "FAILED_SYSTEM" } } }
+    }
+  }
+}

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>数据库数据更正 | Infomat 工作门户</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/foundation/tokens.css" />
+    <link rel="stylesheet" href="/foundation/components.css" />
+    <link rel="stylesheet" href="/workspace-ui.css" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body class="ui-shell">
+    <header class="top">
+      <a href="/" class="brand"
+        ><img src="/favicon.svg" alt="" width="30" height="30" /><strong>Infomat</strong>工作门户</a
+      >
+      <span class="divider"></span><span>数据库数据更正</span> <span class="spacer"></span
+      ><span id="identity"></span><a href="/">返回门户 ↗</a>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <h1>数据更正</h1>
+          <p>常规功能无法修复时，申请部门核实错误事实、原始凭证和影响范围后再申请。</p>
+        </div>
+        <span class="spacer"></span>
+        <p class="route">新单审批　申请人提交 → 数字工程室审核 → 总经理终审</p>
+        <button type="button" id="create" class="ui-button primary" hidden>＋ 新建更正申请</button>
+      </div>
+      <div class="load-state" id="loading">
+        <span role="status">正在核对身份和数据目录…</span
+        ><button id="retry" hidden class="ui-button">重新加载</button>
+      </div>
+      <p class="message" role="status" id="message" hidden></p>
+      <section id="ledger" hidden>
+        <div class="ui-toolbar bar">
+          <nav aria-label="工单范围" class="ui-nav">
+            <button id="all" aria-pressed="true" class="ui-button">更正台账</button>
+            <button id="mine" aria-pressed="false" class="ui-button">我的待办</button>
+          </nav>
+          <span class="spacer"></span>
+          <button id="export" class="ui-button">导出脱敏台账 ↓</button>
+        </div>
+        <form id="filters" autocomplete="off" class="ui-form ui-toolbar">
+          <label
+            >申请编号<input
+              type="search"
+              id="ticket-id"
+              name="id"
+              placeholder="输入申请编号"
+              aria-keyshortcuts="/"
+              class="ui-input"
+          /></label>
+          <label>业务表<select id="filter-table" name="table" class="ui-input"></select></label>
+          <label>工单状态<select id="filter-state" name="state" class="ui-input"></select></label>
+          <label>原因分类<select id="filter-reason" name="reason" class="ui-input"></select></label>
+          <label>申请时间起<input type="datetime-local" name="from" class="ui-input" /></label>
+          <label>申请时间止<input type="datetime-local" name="to" class="ui-input" /></label>
+          <button type="submit" class="ui-button primary">查询</button>
+          <button type="button" id="clear" class="ui-button">重置</button>
+        </form>
+        <div class="ui-panel panel results">
+          <table aria-label="数据更正工单" class="ui-list">
+            <thead>
+              <tr>
+                <th>申请编号</th>
+                <th>申请人 / 部门</th>
+                <th>业务表 / 记录</th>
+                <th>更正字段</th>
+                <th>原因分类</th>
+                <th>工单状态</th>
+                <th>办理环节</th>
+                <th>申请时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div id="empty" class="ui-empty" role="status"></div>
+          <div class="pager" id="pages"></div>
+        </div>
+      </section>
+      <section id="editor" hidden>
+        <div class="ui-toolbar bar">
+          <h2 id="form-title">新建更正申请</h2>
+          <span id="draft-id" class="identifier"></span> <span class="spacer"></span
+          ><span id="version"></span>
+          <button type="button" id="back" class="ui-button">返回台账</button>
+        </div>
+        <form id="application" autocomplete="off" class="ui-form">
+          <div class="columns">
+            <section class="ui-panel panel">
+              <h3><span>01</span>定位业务记录</h3>
+              <div class="find-table">
+                <label>业务域<select id="domain" class="ui-input"></select></label>
+                <label
+                  >查找业务表<input
+                    id="table-query"
+                    type="search"
+                    placeholder="中文业务名或物理表名"
+                    aria-keyshortcuts="/"
+                    class="ui-input"
+                /></label>
+              </div>
+              <label>业务表<select id="table" required class="ui-input"></select></label>
+              <label
+                >检索业务主键<input
+                  id="record-query"
+                  type="search"
+                  placeholder="输入单据编号等关键词"
+                  disabled
+                  class="ui-input"
+              /></label>
+              <p id="record-notice" role="status"></p>
+              <div id="records"></div>
+              <div class="pager" id="record-pages"></div>
+            </section>
+            <section class="ui-panel panel">
+              <h3><span>02</span>核对更正内容</h3>
+              <div class="snapshot">
+                <span>已选记录</span><strong id="record">请从左侧选择</strong>
+                <button type="button" id="refresh" disabled class="ui-button">重新读取</button>
+              </div>
+              <label>更正字段<select id="field" disabled required class="ui-input"></select></label>
+              <label>当前值（只读）<output id="before">—</output></label>
+              <div id="new-value"></div>
+              <p id="constraints"></p>
+              <label>原因分类<select id="reason" required class="ui-input"></select></label>
+              <div id="extra"></div>
+            </section>
+            <section class="ui-panel panel">
+              <h3><span>03</span>填写申请材料</h3>
+              <p class="hint">
+                按 GLTX-JY-27-01-01-A 提供事实、依据、责任、影响和验证方案。单个文件不超过 5 MiB。
+              </p>
+              <div id="application-fields" class="dynamic"></div>
+            </section>
+          </div>
+          <div class="save-bar">
+            <span id="save-guide"></span>
+            <button type="submit" class="ui-button primary">保存草稿</button>
+          </div>
+        </form>
+      </section>
+      <footer>
+        <span>GLTX-JY-27-A · 数据库数据更正申请与责任考核管理制度</span><span>时间均为北京时间</span>
+      </footer>
+    </main>
+    <dialog id="detail" aria-labelledby="detail-title" class="ui-dialog">
+      <div class="ui-toolbar bar">
+        <h2 id="detail-title">工单详情</h2>
+        <span id="detail-id" class="identifier"></span>
+        <span class="spacer"></span>
+        <ol id="approval" aria-label="审批进度" hidden></ol>
+        <span class="spacer"></span>
+        <button id="reload-detail" class="ui-button">刷新工单</button
+        ><button id="close" class="ui-button">关闭详情</button>
+      </div>
+      <p class="message" role="status" id="detail-message" hidden></p>
+      <div class="detail-body">
+        <section id="facts"></section>
+        <section id="handling"></section>
+      </div>
+    </dialog>
+  </body>
+</html>
