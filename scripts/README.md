@@ -6,7 +6,7 @@
 
 以下门户、质量检查及文末工作空间命令使用当前工作区的工具。新检出先核对根脚本及配套文件，未跟踪的入口不会随 Git 分发。本机工作流 `.github/workflows/quality.yml` 使用 Node.js 24.22.1，按仓库根、`apps/order-reconciliation-service`、`apps/mdm-platform`、`apps/mdm-platform/frontend`、`apps/process-review-service`、`pmo/gantt-react`、`apps/structured-output-service` 各自的锁文件安装依赖。已有开发环境先核对依赖，避免覆盖在用目录。
 
-新检出在以上目录分别运行 `npm ci --ignore-scripts --no-audit --no-fund`，再从仓库根运行 `npm run hooks:install`。安装器只在本仓库的私有钩子目录写入转发器。遇到自定义目录或已有不同内容的钩子时停止。Windows 检出由根目录 `.gitattributes` 保证 `.githooks/pre-commit` 使用 LF。安装不会修改 Git 配置或其他开发者的检出。
+新检出在以上目录分别运行 `npm ci --ignore-scripts --no-audit --no-fund`，再从仓库根运行 `npm run hooks:install`。安装器只在独立检出的私有 Git 目录中写入转发器。空模板检出缺少默认 `hooks` 目录时，安装器会创建该目录。遇到关联工作树、其他钩子目录或不同内容的已有钩子时停止。相同内容可重复安装。在 POSIX 系统上，转发器不可执行时安装会报错，不会自动更改权限。Windows 检出由根目录 `.gitattributes` 保证 `.githooks/pre-commit` 使用 LF。安装不会修改 Git 配置或其他开发者的检出。
 
 暂存检查比较 HEAD 与 Git 索引。非空暂存区依次执行架构、前端项目、契约兼容和应用接口契约检查，任一步失败即停止。架构检查从索引读取 `architecture/domains.json` 与 `apps/infomat-portal/portal-catalog.json`。TypeScript 从索引读取 `tsconfig.json` 和项目源码，从本机已安装的 `node_modules` 解析依赖。空暂存区直接退出。用 `git diff --cached --check` 和 `git hook run pre-commit` 复核选定的非空候选，另在干净检出核对依赖及提交比较模式。工作树预演、单项检查与完整钩子的结果分别报告。
 
