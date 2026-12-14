@@ -2,7 +2,14 @@ name: infomat-portal
 services:
   portal:
     build: .
-    image: infomat-lan/portal:20261127
+    image: infomat-lan/portal:catalog-v2-candidate
+    volumes:
+      - type: bind
+        source: ./portal-catalog.json
+        target: /app/portal-catalog.json
+        read_only: true
+        bind:
+          create_host_path: false
     restart: unless-stopped
     init: true
     read_only: true

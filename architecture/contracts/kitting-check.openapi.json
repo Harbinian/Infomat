@@ -1,0 +1,177 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "kitting-check",
+    "version": "1.1.0"
+  },
+  "x-port": 9998,
+  "x-sources": [
+    "apps/order-reconciliation-service/server.mjs",
+    "apps/order-reconciliation-service/material-readiness.mjs"
+  ],
+  "x-signature": "bed934747820ab8bcdc54f5dd6bb0791bd787e2c74415c6e9db2d51e2722a448",
+  "paths": {
+    "/api/material-readiness/check": {
+      "post": {
+        "operationId": "postApiMaterialReadinessCheck",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "order-reconciliation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string"
+                    },
+                    "inputCount": {
+                      "type": "integer"
+                    },
+                    "startedAt": {
+                      "type": "string"
+                    },
+                    "checkedAt": {
+                      "type": "string"
+                    },
+                    "summaries": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "counts": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["mode", "inputCount", "startedAt", "checkedAt", "summaries", "rows", "counts"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "403": {
+            "$ref": "#/components/responses/OriginDenied"
+          },
+          "415": {
+            "$ref": "#/components/responses/InvalidRequestHeader"
+          },
+          "503": {
+            "$ref": "#/components/responses/SourceUnavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": ["part", "order"]
+                  },
+                  "codes": {
+                    "type": "string"
+                  }
+                },
+                "required": ["mode", "codes"]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "InvalidInput": {
+        "description": "Invalid mode or input codes",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["error"]
+            }
+          }
+        }
+      },
+      "OriginDenied": {
+        "description": "Cross-origin checks are denied",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "error": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["ok", "error"]
+            }
+          }
+        }
+      },
+      "InvalidRequestHeader": {
+        "description": "Missing caller header or unsupported media type",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["error"]
+            }
+          }
+        }
+      },
+      "SourceUnavailable": {
+        "description": "Material data could not be read",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["error"]
+            }
+          }
+        }
+      }
+    }
+  }
+}

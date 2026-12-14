@@ -1,135 +1,102 @@
 // Inputs: the fixed application catalog and PORTAL_* runtime settings.
-// Serves portal assets and read-only webpage probes. No database, Docker API or file writes.
+// Navigation and probes stay read-only. The optional change BFF has its own control store.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { Readable } from 'node:stream';
-import { isIPv4 } from 'node:net';
+import { portalSettings, validateManifest, legacyCatalog } from './catalog.mjs';
+import { registry, defaultCatalog } from './registry.mjs';
+import { configuredIngress } from './ingress.mjs';
+import { validators } from './public/contracts.js';
+import { requestId, audit } from './shared-kernel.mjs';
+import { createPublicKey } from 'node:crypto';
+import { createStatusReader as makeReader } from './webpage-status.mjs';
+export { fetchWebpage, probeService } from './webpage-status.mjs';
 
-const catalog = JSON.parse(await readFile(new URL('./services.json', import.meta.url), 'utf8'));
-const ids = new Set();
-for (const item of catalog) {
-  if (!/^[a-z][a-z0-9-]+$/.test(item.id) || ids.has(item.id) ||
-      !Number.isInteger(item.port) || item.port < 1 || item.port > 65535 ||
-      !/^\/(?!\/)/.test(item.path) || /[\\\r\n?#]/.test(item.path) ||
-      !['host', 'loopback', 'fixed', 'portal'].includes(item.access) || !item.pageMarker ||
-      (item.access === 'portal' && item.path !== '/reference-data/') ||
-      (item.access === 'fixed' && !isIPv4(item.host))) {
-    throw new Error('Invalid portal catalog');
-  }
-  ids.add(item.id);
-}
+const catalog = legacyCatalog(validateManifest(JSON.parse(await readFile(defaultCatalog, 'utf8'))));
+export const services = catalog.map(({ pageMarker: _marker, ...item }) => item);
 
-export const services = catalog.map(({ pageMarker, ...item }) => item);
-
-export function fetchWebpage(url, { signal, headers, authority = `127.0.0.1:${url.port}` }) {
-  return new Promise((resolve, reject) => {
-    // The Docker gateway is transport only; preserve the host-side entry authority for Host validation.
-    const request = http.request(url, { method: 'GET', signal, headers: { ...headers, host: authority } }, incoming => {
-      try {
-        const empty = [204, 205, 304].includes(incoming.statusCode);
-        if (empty) incoming.resume();
-        resolve(new Response(empty ? null : Readable.toWeb(incoming), { status: incoming.statusCode, headers: incoming.headers }));
-      } catch (error) {
-        incoming.destroy();
-        reject(error);
-      }
-    });
-    request.on('error', reject);
-    request.on('upgrade', (_response, socket) => { socket.destroy(); reject(new Error('Unexpected protocol upgrade')); });
-    request.end();
-  });
-}
-
-export async function probeService(item, { host = '127.0.0.1', portalPort = 8080, fetcher = fetchWebpage, timeout = 3000 } = {}) {
-  const start = performance.now();
-  const targetHost = item.access === 'fixed' ? item.host : item.access === 'portal' ? '127.0.0.1' : host;
-  const targetPort = item.access === 'portal' ? (typeof portalPort === 'function' ? portalPort() : portalPort) : item.port;
-  const origin = `http://${targetHost.includes(':') ? `[${targetHost}]` : targetHost}:${targetPort}`;
-  let url = new URL(item.path, origin);
-  const signal = AbortSignal.timeout(timeout);
-  try {
-    for (let redirects = 0; redirects <= 3; redirects++) {
-      const authority = item.access === 'fixed' ? url.host : undefined;
-      const response = await fetcher(url, { signal, redirect: 'manual', authority, headers: { Accept: 'text/html' } });
-      if ([301, 302, 303, 307, 308].includes(response.status)) {
-        const location = response.headers.get('location');
-        await response.body?.cancel();
-        if (!location) break;
-        const next = new URL(location, url);
-        // A webpage probe must never become a request to another service or an external site.
-        if (next.origin !== url.origin) break;
-        url = next;
-        continue;
-      }
-      if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) {
-        await response.body?.cancel();
-        return { id: item.id, state: 'unexpected', httpStatus: response.status };
-      }
-      const reader = response.body?.getReader();
-      let prefix = '';
-      let bytes = 0;
-      const decoder = new TextDecoder();
-      try {
-        while (reader && bytes < 65536) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          bytes += value.byteLength;
-          prefix += decoder.decode(value.subarray(0, 65536 - (bytes - value.byteLength)), { stream: true });
-          if (prefix.includes(item.pageMarker)) break;
-        }
-      } finally {
-        await reader?.cancel();
-      }
-      return {
-        id: item.id, state: prefix.includes(item.pageMarker) ? 'reachable' : 'unexpected',
-        httpStatus: response.status, durationMs: Math.round(performance.now() - start)
-      };
-    }
-    return { id: item.id, state: 'unexpected' };
-  } catch {
-    return { id: item.id, state: 'unreachable' };
-  }
-}
-
-export function createStatusReader({ items = catalog, host, portalPort, fetcher, ttl = 30000 } = {}) {
-  let cached;
-  let pending;
-  let checkedAt = 0;
-  return async () => {
-    if (cached && Date.now() - checkedAt < ttl) return cached;
-    if (!pending) {
-      pending = Promise.all(items.map(item => probeService(item, { host, portalPort, fetcher })))
-        .then(results => {
-          checkedAt = Date.now();
-          cached = { checkedAt: new Date(checkedAt).toISOString(), scope: 'webpage', services: results };
-          return cached;
-        }).finally(() => { pending = undefined; });
-    }
-    return pending;
-  };
+export function createStatusReader({ items = catalog, ...settings } = {}) {
+  return makeReader({ items, ...settings });
 }
 
 const staticFiles = new Map([
+  ['/directory.js', ['directory.js', 'text/javascript; charset=utf-8']],
+  ['/contracts.js', ['contracts.js', 'text/javascript; charset=utf-8']],
+  ['/foundation/ui.js', ['foundation/ui.js', 'text/javascript; charset=utf-8']],
+  ['/foundation/components.css', ['foundation/components.css', 'text/css; charset=utf-8']],
+  ['/foundation/tokens.css', ['foundation/tokens.css', 'text/css; charset=utf-8']],
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
+  ['/workspace-ui.css', ['workspace-ui.css', 'text/css; charset=utf-8']],
+  ['/workspace-ui.js', ['workspace-ui.js', 'text/javascript; charset=utf-8']],
   ['/favicon.svg', ['favicon.svg', 'image/svg+xml']],
+  ['/changes/', ['changes/index.html', 'text/html; charset=utf-8']],
+  ['/changes/app.js', ['changes/app.js', 'text/javascript; charset=utf-8']],
+  ['/changes/styles.css', ['changes/styles.css', 'text/css; charset=utf-8']],
   ['/reference-data/', ['reference-data/index.html', 'text/html; charset=utf-8']],
   ['/reference-data/app.js', ['reference-data/app.js', 'text/javascript; charset=utf-8']],
   ['/reference-data/charts.js', ['reference-data/charts.js', 'text/javascript; charset=utf-8']],
   ['/reference-data/model.js', ['reference-data/model.js', 'text/javascript; charset=utf-8']],
   ['/reference-data/styles.css', ['reference-data/styles.css', 'text/css; charset=utf-8']],
-  ['/reference-data/snapshot.json', ['reference-data/snapshot.json', 'application/json; charset=utf-8']]
+  ['/reference-data/snapshot.json', ['reference-data/snapshot.json', 'application/json; charset=utf-8']],
 ]);
 
-export function createPortalServer({ probeHost = '127.0.0.1', statusReader } = {}) {
-  const readStatus = statusReader || createStatusReader({ host: probeHost, portalPort: () => server.address().port });
+export function createPortalServer({
+  probeHost = '127.0.0.1',
+  statusReader,
+  changes,
+  catalogFile,
+  identity,
+  gateway,
+} = {}) {
+  const { readDirectory, load } = registry({
+    catalogFile,
+    probeHost,
+    portalPort: () => server.address().port,
+    statusReader,
+    identity,
+    origins: gateway?.origins,
+    portalAuthority: gateway?.portalAuthority,
+    codeMapSocket: gateway?.codeMapSocket,
+    checkRoutes: gateway?.checkRoutes,
+  });
   const server = http.createServer(async (request, response) => {
+    const trace = requestId(request);
+    response.setHeader('X-Request-Id', trace);
+    const localProbe =
+      request.url === '/api/health' &&
+      /^127\.0\.0\.1(?::\d+)?$/.test(request.headers.host || '') &&
+      ['127.0.0.1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
+    if (gateway && !localProbe) {
+      try {
+        await load();
+      } catch {
+        audit('portal.error', { requestId: trace, result: 'GATEWAY_CATALOG_UNAVAILABLE' });
+        response.writeHead(503, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        response.end(JSON.stringify({ error: 'GATEWAY_CATALOG_UNAVAILABLE' }));
+        return;
+      }
+      if (await gateway.handle(request, response, trace)) return;
+    }
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
-    response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    response.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    );
     response.setHeader('Cache-Control', 'no-store');
+    if (request.url.startsWith('/api/changes/')) {
+      if (!changes) {
+        response.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+        response.end(JSON.stringify({ error: 'CHANGE_DISABLED' }));
+        return;
+      }
+      return changes.handle(request, response, new URL(request.url, 'http://portal.local'));
+    }
     if (!['GET', 'HEAD'].includes(request.method)) {
       response.writeHead(405, { Allow: 'GET, HEAD' });
       response.end();
@@ -139,12 +106,23 @@ export function createPortalServer({ probeHost = '127.0.0.1', statusReader } = {
       const path = new URL(request.url, 'http://portal.local').pathname;
       let body;
       let contentType = 'application/json; charset=utf-8';
-      if (path === '/api/health') body = JSON.stringify({ status: 'ok', service: 'infomat-portal', version: '1.0.0' });
-      else if (path === '/api/services') body = JSON.stringify({ services });
-      else if (path === '/api/status') body = JSON.stringify(await readStatus());
-      else if (staticFiles.has(path)) {
+      if (Object.hasOwn(validators, path)) {
+        const data = await readDirectory(request, path, response);
+        if (!validators[path](data)) throw Error('INVALID_RESPONSE');
+        body = JSON.stringify(data);
+      } else if (
+        staticFiles.has(path) &&
+        (!path.startsWith('/changes/') || (await changes?.visible?.(request.headers)))
+      ) {
         const [filename, type] = staticFiles.get(path);
         body = await readFile(new URL(`./public/${filename}`, import.meta.url));
+        if (path === '/' && (await changes?.visible?.(request.headers)))
+          body = body
+            .toString()
+            .replace(
+              '<!-- change-control -->',
+              '<a class="change-entry" href="/changes/">数据更正申请与审批 ↗</a>'
+            );
         contentType = type;
       } else {
         response.writeHead(404);
@@ -153,18 +131,39 @@ export function createPortalServer({ probeHost = '127.0.0.1', statusReader } = {
       }
       response.writeHead(200, { 'Content-Type': contentType });
       response.end(request.method === 'HEAD' ? undefined : body);
-    } catch {
-      response.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
-      response.end(JSON.stringify({ error: 'PORTAL_UNAVAILABLE' }));
+    } catch (error) {
+      const rejected = error.code === 'INVALID_ASSERTION';
+      audit('portal.error', {
+        requestId: trace,
+        result: rejected ? 'INVALID_ASSERTION' : 'PORTAL_UNAVAILABLE',
+      });
+      response.writeHead(rejected ? 401 : 503, { 'Content-Type': 'application/json; charset=utf-8' });
+      response.end(JSON.stringify({ error: rejected ? 'INVALID_ASSERTION' : 'PORTAL_UNAVAILABLE' }));
     }
   });
   return server;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const port = Number(process.env.PORTAL_PORT || 8080);
-  const bindHost = process.env.PORTAL_BIND_HOST || '127.0.0.1';
-  const server = createPortalServer({ probeHost: process.env.PORTAL_PROBE_HOST || '127.0.0.1' });
+  const { port, bindHost, probeHost } = portalSettings(process.env);
+  const changes =
+    process.env.CHANGE_ENABLED !== '1'
+      ? undefined
+      : await import('./changes/api.mjs')
+          .then(({ configuredControl }) => configuredControl(process.env))
+          .catch(() => {
+            throw new Error('CHANGE_CONTROL_STARTUP_FAILED');
+          });
+  const identity = process.env.PORTAL_IDENTITY_KEY_FILE
+    ? {
+        key: createPublicKey(await readFile(process.env.PORTAL_IDENTITY_KEY_FILE)),
+        issuer: process.env.PORTAL_IDENTITY_ISSUER,
+      }
+    : undefined;
+  const gateway = await configuredIngress(process.env, { identity, items: catalog, host: probeHost });
+  const server = createPortalServer({ probeHost, changes, identity, gateway });
+  server.once('listening', () => changes?.start());
+  server.once('close', () => changes?.close().catch(() => console.error('CHANGE_CONTROL_CLOSE_FAILED')));
   server.listen(port, bindHost, () => console.log(`Infomat portal listening on http://${bindHost}:${port}`));
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close());
 }

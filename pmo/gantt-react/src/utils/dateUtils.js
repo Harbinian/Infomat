@@ -264,25 +264,20 @@ export function buildTaskTree(tasks) {
   return { roots, map };
 }
 
-// 根据 WBS 收起/展开状态过滤任务 — 让甘特图进度条与左侧任务树联动
-export function filterTasksByExpansion(tasks, treeMap) {
-  if (!tasks || !tasks.length) return tasks || [];
-  if (!treeMap) return tasks;
-  const nodeByWbs = new Map();
-  Object.values(treeMap).forEach(node => {
-    if (node.wbs) nodeByWbs.set(String(node.wbs), node);
-    if (node.normalizedWbs) nodeByWbs.set(String(node.normalizedWbs), node);
-  });
-  return tasks.filter(task => {
-    let parentWbs = task.parentWbs;
-    while (parentWbs) {
-      const parent = nodeByWbs.get(String(parentWbs));
-      if (!parent) break;
-      if (parent._expanded === false) return false;
-      parentWbs = parent.parentWbs;
-    }
-    return true;
-  });
+// Walk the actual tree once. A collapsed branch with a matching descendant
+// still needs its own row, and a shared WBS number does not identify a task.
+export function visibleGanttRows(matches, roots) {
+  const selected = new Set(matches.map(task => task.nodeKey));
+  const rows = [];
+  function visit(node) {
+    const start = rows.length;
+    rows.push(node);
+    node.children.forEach(visit);
+    if (rows.length === start + 1 && !selected.has(node.nodeKey)) rows.pop();
+    else if (node._expanded === false) rows.length = start + 1;
+  }
+  roots.forEach(visit);
+  return rows;
 }
 
 // ===== 筛选 =====

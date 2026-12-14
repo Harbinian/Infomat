@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:infomat:paired-storage:1.1.0",
+  "title": "Verified isolated storage handoff",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["database", "stream", "digest", "version"],
+  "properties": {
+    "version": { "const": "1.1.0" },
+    "database": { "type": "string", "pattern": "^stage[0-9]{2}_isolated_[a-f0-9]{32}$" },
+    "stream": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  },
+  "definitions": {
+    "readInterfaces": {
+      "const": {
+        "master": {
+          "person": [
+            "directory_identity_v1",
+            "person_id,employee_no,person_name,current_department_id,employment_status,status"
+          ],
+          "departments": [
+            "directory_departments_v1",
+            "id,name,code,parent_id,path,sort_order,department_type,manager_user_id,data_owner_user_id,final_responsible_person_id,data_owner_person_id,source_system,external_id,status,effective_from,effective_to,created_by,created_at,updated_by,updated_at"
+          ]
+        },
+        "directory": {
+          "user_accounts": [
+            "identity_accounts_v1",
+            "account_id,person_id,login_name,account_status,must_change_password,auth_version"
+          ],
+          "person_roles": [
+            "identity_assignments_v1",
+            "person_role_id,person_id,role_id,scope_type,scope_department_id,authorization_basis,effective_from,effective_to,assignment_status"
+          ],
+          "roles": [
+            "identity_roles_v1",
+            "role_id,role_code,role_name,role_group,parent_role_id,status,model_version"
+          ],
+          "permissions": ["identity_permissions_v1", "perm_id,perm_code,field_constraints"],
+          "role_permissions": ["identity_effects_v1", "role_id,perm_id,effect"],
+          "mdm_todo_office_assignments": [
+            "identity_pending_offices_v1",
+            "todo_id,office_id,assignee_person_id"
+          ],
+          "mdm_todos": ["identity_pending_tasks_v1", "id,status"]
+        }
+      }
+    }
+  }
+}

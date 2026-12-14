@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {fieldId, fieldsAt, lineageTarget, ReviewError} from './store.mjs';
+import {fieldId, fieldsAt, lineageTarget, ReviewError} from './catalog-reader.mjs';
 
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);

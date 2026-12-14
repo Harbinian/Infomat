@@ -1,0 +1,1790 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "data-map",
+    "version": "1.2.0"
+  },
+  "x-port": 9997,
+  "x-sources": [
+    "apps/data-map-service/server.mjs",
+    "apps/data-map-service/desktop-atlas.mjs",
+    "apps/data-map-service/field-governance.mjs",
+    "apps/data-lineage-review-service/server.mjs",
+    "apps/data-lineage-review-service/store.mjs",
+    "apps/data-lineage-review-service/catalog-reader.mjs",
+    "apps/data-lineage-review-service/architecture-review.mjs",
+    "apps/data-lineage-review-service/lineage-review.mjs",
+    "apps/data-lineage-review-service/candidates.mjs",
+    "apps/data-lineage-review-service/presentation.mjs",
+    "apps/data-lineage-review-service/review-context.mjs",
+    "apps/data-lineage-review-service/json-catalog.mjs",
+    "apps/data-lineage-review-service/batch-report.mjs",
+    "apps/data-lineage-review-service/catalog-audit.mjs",
+    "apps/data-lineage-review-service/web.mjs",
+    "apps/data-map-service/config.mjs",
+    "apps/data-lineage-review-service/lineage-graph.mjs"
+  ],
+  "x-signature": "05f87823c2075dbc94866c171ed8ff0c6548667d911a725d0517fc4a89280ba2",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getApiHealth",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "storage": {
+                      "type": "string"
+                    },
+                    "catalogDigest": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "scope",
+                    "storage",
+                    "catalogDigest"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fields": {
+      "get": {
+        "operationId": "getApiFields",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "catalogDigest": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "collection": {
+                      "type": "object"
+                    },
+                    "positionCatalog": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "catalogDigest",
+                    "fields",
+                    "collection",
+                    "positionCatalog"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fields/{id}/name-reference": {
+      "get": {
+        "operationId": "getApiFieldsIdNameReference",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "system": {
+                      "type": "string"
+                    },
+                    "table": {},
+                    "name": {
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "evidence": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "tableLabel": {
+                      "type": "string"
+                    },
+                    "labelStatus": {
+                      "type": "string"
+                    },
+                    "labelSource": {
+                      "type": "string"
+                    },
+                    "jsonKind": {
+                      "type": "string"
+                    },
+                    "sourceFile": {
+                      "type": "string"
+                    },
+                    "sourcePointer": {
+                      "type": "string"
+                    },
+                    "sourceLocation": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "system",
+                    "table",
+                    "name",
+                    "displayName",
+                    "evidence"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/RequestError"
+          }
+        }
+      }
+    },
+    "/api/catalog": {
+      "get": {
+        "operationId": "getApiCatalog",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "catalogDigest": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "current": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "catalogDigest",
+                    "items",
+                    "current"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog-audit": {
+      "get": {
+        "operationId": "getApiCatalogAudit",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "available"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "auditDigest": {
+                          "type": "string"
+                        },
+                        "pendingNameCount": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "auditDigest",
+                        "pendingNameCount"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog-audit/pending-names.csv": {
+      "get": {
+        "operationId": "getApiCatalogAuditPendingNamesCsv",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lineage/summary": {
+      "get": {
+        "operationId": "getApiLineageSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "basisDigest": {
+                      "type": "string"
+                    },
+                    "relations": {
+                      "type": "integer"
+                    },
+                    "historicalRelations": {
+                      "type": "integer"
+                    },
+                    "confirmed": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "basisDigest",
+                    "relations",
+                    "historicalRelations",
+                    "confirmed"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lineage/search": {
+      "get": {
+        "operationId": "getApiLineageSearch",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "system",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "fields"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lineage/trace": {
+      "get": {
+        "operationId": "getApiLineageTrace",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "field",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "depth",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "references",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "summary": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "summary"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lineage/export": {
+      "get": {
+        "operationId": "getApiLineageExport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "format": {
+                      "type": "string"
+                    },
+                    "exportedAt": {
+                      "type": "string"
+                    },
+                    "basisDigest": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "object"
+                    },
+                    "edges": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "nodes": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "format",
+                    "exportedAt",
+                    "basisDigest",
+                    "summary",
+                    "edges",
+                    "nodes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lineage-candidates": {
+      "get": {
+        "operationId": "getApiLineageCandidates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {},
+                    "targets": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "targets"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lineage/relations/{id}": {
+      "get": {
+        "operationId": "getApiLineageRelationsId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "basisDigest": {
+                      "type": "string"
+                    },
+                    "edge": {
+                      "type": "object"
+                    },
+                    "readOnly": {
+                      "type": "boolean"
+                    },
+                    "source": {},
+                    "target": {},
+                    "history": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "basisDigest",
+                    "edge",
+                    "readOnly",
+                    "source",
+                    "target",
+                    "history"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiLineageRelationsId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "review": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "review"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/RequestError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "basisDigest": {
+                    "type": "string"
+                  },
+                  "submissionId": {
+                    "type": "string"
+                  },
+                  "expectedVersion": {
+                    "type": "integer"
+                  },
+                  "reviewer": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "edgeFingerprint": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "nature": {
+                    "type": "string"
+                  },
+                  "direction": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "basisDigest",
+                  "submissionId",
+                  "expectedVersion",
+                  "reviewer",
+                  "evidence",
+                  "reason",
+                  "edgeFingerprint",
+                  "status",
+                  "nature",
+                  "direction"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/architecture/reviews": {
+      "get": {
+        "operationId": "getApiArchitectureReviews",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "matrixField": {},
+                    "history": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "matrixField",
+                    "history"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/RequestError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "digest",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postApiArchitectureReviews",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "review": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "review"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/RequestError"
+          },
+          "403": {
+            "$ref": "#/components/responses/RequestError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer"
+                  },
+                  "submissionId": {
+                    "type": "string"
+                  },
+                  "reviewer": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "question": {
+                    "type": "string"
+                  },
+                  "decision": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "submissionId",
+                  "reviewer",
+                  "evidence",
+                  "question",
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "digest",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/items/{id}/reviews": {
+      "get": {
+        "operationId": "getApiItemsIdReviews",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "history": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "history"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiItemsIdReviews",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "review": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "review"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "catalogDigest": {
+                    "type": "string"
+                  },
+                  "expectedVersion": {
+                    "type": "integer"
+                  },
+                  "submissionId": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "recorder": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "catalogDigest",
+                  "expectedVersion",
+                  "submissionId",
+                  "status",
+                  "recorder"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "getHealthz",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "files": {
+                      "type": "integer"
+                    },
+                    "current_database_verified": {
+                      "type": "boolean"
+                    },
+                    "business_accepted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "service",
+                    "files",
+                    "current_database_verified",
+                    "business_accepted"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/architecture/dataset": {
+      "get": {
+        "operationId": "getArchitectureDataset",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mes-process": {
+      "get": {
+        "operationId": "getApiMesProcess",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "field",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {}
+                  },
+                  "required": [
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/RequestError"
+          }
+        }
+      }
+    },
+    "/api/governance/export": {
+      "get": {
+        "operationId": "getApiGovernanceExport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "format": {
+                      "type": "string"
+                    },
+                    "exportedAt": {
+                      "type": "string"
+                    },
+                    "architectureHistory": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "relationHistory": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "fieldHistory": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "itemHistory": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "legacyFieldHistory": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "format",
+                    "exportedAt",
+                    "architectureHistory",
+                    "relationHistory",
+                    "fieldHistory",
+                    "itemHistory",
+                    "legacyFieldHistory"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export": {
+      "get": {
+        "operationId": "getApiExport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "format": {
+                      "type": "string"
+                    },
+                    "exportedAt": {
+                      "type": "string"
+                    },
+                    "architectureHistory": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "relationHistory": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "fieldHistory": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "itemHistory": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "legacyFieldHistory": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "format",
+                    "exportedAt",
+                    "architectureHistory",
+                    "relationHistory",
+                    "fieldHistory",
+                    "itemHistory",
+                    "legacyFieldHistory"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fields/{id}/governance": {
+      "get": {
+        "operationId": "getApiFieldsIdGovernance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "catalogDigest": {
+                      "type": "string"
+                    },
+                    "field": {
+                      "type": "object"
+                    },
+                    "references": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "excluded": {
+                      "type": "boolean"
+                    },
+                    "review": {},
+                    "history": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "legacyHistory": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "catalogDigest",
+                    "field",
+                    "references",
+                    "excluded",
+                    "review",
+                    "history",
+                    "legacyHistory"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/RequestError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiFieldsIdGovernance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "review": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "review"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/RequestError"
+          },
+          "403": {
+            "$ref": "#/components/responses/RequestError"
+          },
+          "404": {
+            "$ref": "#/components/responses/RequestError"
+          },
+          "409": {
+            "$ref": "#/components/responses/RequestError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "catalogDigest": {
+                    "type": "string"
+                  },
+                  "expectedVersion": {
+                    "type": "integer"
+                  },
+                  "submissionId": {
+                    "type": "string"
+                  },
+                  "reviewer": {
+                    "type": "string"
+                  },
+                  "masterData": {
+                    "type": "boolean"
+                  },
+                  "lineageNotes": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "catalogDigest",
+                  "expectedVersion",
+                  "submissionId",
+                  "reviewer",
+                  "masterData",
+                  "lineageNotes"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/atlas/search": {
+      "get": {
+        "operationId": "getApiAtlasSearch",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "systems",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "digest": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "digest",
+                    "total",
+                    "offset",
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/RequestError"
+          }
+        }
+      }
+    },
+    "/api/atlas/item": {
+      "get": {
+        "operationId": "getApiAtlasItem",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subject",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "systems",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "digest": {
+                      "type": "string"
+                    },
+                    "source": {},
+                    "subject": {
+                      "type": "object"
+                    },
+                    "details": {},
+                    "parent": {},
+                    "relations": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "digest",
+                    "source",
+                    "subject",
+                    "details",
+                    "parent",
+                    "relations"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/RequestError"
+          }
+        }
+      }
+    },
+    "/api/atlas/reviews": {
+      "get": {
+        "operationId": "getApiAtlasReviews",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subject",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "digest": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "source": {},
+                    "history": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "digest",
+                    "subject",
+                    "label",
+                    "kind",
+                    "source",
+                    "history"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiAtlasReviews",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subject",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "review": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "review"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/RequestError"
+          },
+          "403": {
+            "$ref": "#/components/responses/RequestError"
+          },
+          "409": {
+            "$ref": "#/components/responses/RequestError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer"
+                  },
+                  "submissionId": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string"
+                  },
+                  "reviewer": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "digest": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "submissionId",
+                  "action",
+                  "reviewer",
+                  "digest",
+                  "note",
+                  "evidence"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/atlas/export": {
+      "get": {
+        "operationId": "getApiAtlasExport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "format": {
+                      "type": "string"
+                    },
+                    "digest": {
+                      "type": "string"
+                    },
+                    "source": {},
+                    "history": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "format",
+                    "digest",
+                    "source",
+                    "history"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lineage/relations": {
+      "post": {
+        "operationId": "postApiLineageRelations",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "review": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "review"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "basisDigest": {
+                    "type": "string"
+                  },
+                  "submissionId": {
+                    "type": "string"
+                  },
+                  "expectedVersion": {
+                    "type": "integer"
+                  },
+                  "reviewer": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "sourceFieldId": {
+                    "type": "string"
+                  },
+                  "targetFieldId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "basisDigest",
+                  "submissionId",
+                  "expectedVersion",
+                  "reviewer",
+                  "evidence",
+                  "reason",
+                  "sourceFieldId",
+                  "targetFieldId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lineage-candidates/validate": {
+      "post": {
+        "operationId": "postApiLineageCandidatesValidate",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {},
+                    "targets": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "excludedTargets": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "targets"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/RequestError"
+          },
+          "409": {
+            "$ref": "#/components/responses/RequestError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "targets": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "format": {
+                    "type": "string",
+                    "const": "field-review-batch-draft-v1"
+                  },
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "sha256": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sha256"
+                    ]
+                  }
+                },
+                "required": [
+                  "targets",
+                  "format",
+                  "source"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "RequestError": {
+        "description": "Field request rejected",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "message"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

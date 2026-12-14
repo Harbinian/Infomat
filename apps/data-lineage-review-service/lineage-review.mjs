@@ -1,4 +1,4 @@
-import {ReviewError} from './store.mjs';
+import {ReviewError} from './catalog-reader.mjs';
 import {fingerprint,natureLabels,traceGraph} from './lineage-graph.mjs';
 
 const registry={format:'field-relation-reviews-v1',scope:'isolated-review',identity:'edge-fingerprint',version:1};

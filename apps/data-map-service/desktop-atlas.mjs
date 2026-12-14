@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Store, ReviewError } from '../data-lineage-review-service/store.mjs';
 
-export const atlasDigest = 'e8feaa790e8d3333c4a96c6f88c22b517ba14a4a54049e2f434024e25d450976';
+import { atlasDigest } from './config.mjs';
+export { atlasDigest };
 const defaultSource = fileURLToPath(new URL('../../artifacts/data-map-service/source/desktop-atlas-20261128.html', import.meta.url));
 const examplePath = '/atlas/examples/material';
 const isExampleItem = id => /^(?:case|case-edge):/.test(id || '');
@@ -93,9 +94,7 @@ function readAtlas(mesModel) {
     'if(!drag||ev.button!==0)return;const moved=drag.moved||Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)>=4;enddrag();');
   script = insertOnce(script,'const all=optionsAt(ev);if(all.length)choose(all[0],all.slice(1).map(id=>edge.get(id)).filter(Boolean));',
     'const all=optionsAt(ev);if(all.length)choose(all[0],all.slice(1).map(id=>edge.get(id)).filter(Boolean));else if(state.key)index(state.tab);');
-  const lifecycleButton = script.match(/if\(n\.id==='mat'\)head\.append\(button\('查看 \d+ 的生命周期','lcOpen','yes','lc-context-link'\)\);/g);
-  if (lifecycleButton?.length !== 1) throw new Error('地图适配位置未唯一定位');
-  script = insertOnce(script,lifecycleButton[0],'');
+  script = insertOnce(script,"if(n.id==='mat')head.append(button('查看 26112702 的生命周期','lcOpen','yes','lc-context-link'));",'');
   script = insertOnce(script,"n.f.forEach(f=>list.append(elem('li',f)))",
     "n.f.forEach((f,i)=>{const li=elem('li');li.append(button(f,'atlasField','field:'+n.id+':'+i));list.append(li)})");
   script = insertOnce(script,'function zoom(mult){',

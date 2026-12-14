@@ -198,6 +198,71 @@ function isEffectiveWorkRoleRecord(record, today = new Date().toISOString().slic
   return true;
 }
 
+function withRoleEffectivity(item, fields) {
+  const record = {
+    ...fields,
+    status: normalizeLine(item.status) || 'draft',
+    effective_from: item.effective_from || null,
+    effective_to: item.effective_to || null
+  };
+  return { ...record, is_effective: isEffectiveWorkRoleRecord(record) };
+}
+
+function buildWorkRoleCatalog(source) {
+  const workRoles = (Array.isArray(source.workRoles) ? source.workRoles : [])
+    .filter(item => item && item.work_role_code && item.work_role_name)
+    .map(item => withRoleEffectivity(item, {
+      work_role_code: normalizeLine(item.work_role_code),
+      work_role_name: normalizeLine(item.work_role_name),
+      definition: normalizeLine(item.definition) || null
+    }));
+  const roleByCode = new Map(workRoles.map(item => [item.work_role_code, item]));
+  const mappings = (Array.isArray(source.workRolePositionMappings) ? source.workRolePositionMappings : [])
+    .filter(item => item && roleByCode.has(normalizeLine(item.work_role_code)))
+    .map(item => withRoleEffectivity(item, {
+      work_role_code: normalizeLine(item.work_role_code),
+      department_name: normalizeLine(item.department_name),
+      position_name: normalizeLine(item.position_name)
+    }));
+  const aliases = (Array.isArray(source.workRoleAliases) ? source.workRoleAliases : [])
+    .filter(item => item && roleByCode.has(normalizeLine(item.work_role_code)))
+    .map(item => ({
+      source_role_text: normalizeLine(item.source_role_text),
+      work_role_code: normalizeLine(item.work_role_code),
+      department_name: normalizeLine(item.department_name),
+      status: normalizeLine(item.status) || 'active'
+    }));
+  const byDepartment = new Map();
+  for (const mapping of mappings) {
+    const role = roleByCode.get(mapping.work_role_code);
+    if (!role?.is_effective || !mapping.is_effective || !mapping.department_name) continue;
+    if (!byDepartment.has(mapping.department_name)) byDepartment.set(mapping.department_name, new Map());
+    const departmentRoles = byDepartment.get(mapping.department_name);
+    if (!departmentRoles.has(role.work_role_code)) {
+      departmentRoles.set(role.work_role_code, { ...role, position_names: [] });
+    }
+    const item = departmentRoles.get(role.work_role_code);
+    if (mapping.position_name && !item.position_names.includes(mapping.position_name)) item.position_names.push(mapping.position_name);
+  }
+  const workRolesByDepartment = Object.fromEntries(
+    Array.from(byDepartment.entries())
+      .sort(([left], [right]) => left.localeCompare(right, 'zh-CN'))
+      .map(([department, roles]) => [
+        department,
+        Array.from(roles.values()).sort((left, right) => left.work_role_code.localeCompare(right.work_role_code))
+      ])
+  );
+  return {
+    available: workRoles.some(item => item.is_effective),
+    schemaVersion: source.schemaVersion || 'work-role-data-v1',
+    workRoles,
+    workRolePositionMappings: mappings,
+    workRoleAliases: aliases,
+    workRolesByDepartment,
+    roleByCode
+  };
+}
+
 function loadWorkRoleCatalog() {
   if (workRoleCatalogCache) return workRoleCatalogCache;
   const empty = {
@@ -216,70 +281,7 @@ function loadWorkRoleCatalog() {
 
   try {
     const source = JSON.parse(fs.readFileSync(WORK_ROLE_DATA_PATH, 'utf8'));
-    const workRoles = (Array.isArray(source.workRoles) ? source.workRoles : [])
-      .filter(item => item && item.work_role_code && item.work_role_name)
-      .map(item => {
-        const role = {
-          work_role_code: normalizeLine(item.work_role_code),
-          work_role_name: normalizeLine(item.work_role_name),
-          definition: normalizeLine(item.definition) || null,
-          status: normalizeLine(item.status) || 'draft',
-          effective_from: item.effective_from || null,
-          effective_to: item.effective_to || null
-        };
-        return { ...role, is_effective: isEffectiveWorkRoleRecord(role) };
-      });
-    const roleByCode = new Map(workRoles.map(item => [item.work_role_code, item]));
-    const mappings = (Array.isArray(source.workRolePositionMappings) ? source.workRolePositionMappings : [])
-      .filter(item => item && roleByCode.has(normalizeLine(item.work_role_code)))
-      .map(item => {
-        const mapping = {
-          work_role_code: normalizeLine(item.work_role_code),
-          department_name: normalizeLine(item.department_name),
-          position_name: normalizeLine(item.position_name),
-          status: normalizeLine(item.status) || 'draft',
-          effective_from: item.effective_from || null,
-          effective_to: item.effective_to || null
-        };
-        return { ...mapping, is_effective: isEffectiveWorkRoleRecord(mapping) };
-      });
-    const aliases = (Array.isArray(source.workRoleAliases) ? source.workRoleAliases : [])
-      .filter(item => item && roleByCode.has(normalizeLine(item.work_role_code)))
-      .map(item => ({
-        source_role_text: normalizeLine(item.source_role_text),
-        work_role_code: normalizeLine(item.work_role_code),
-        department_name: normalizeLine(item.department_name),
-        status: normalizeLine(item.status) || 'active'
-      }));
-    const byDepartment = new Map();
-    for (const mapping of mappings) {
-      const role = roleByCode.get(mapping.work_role_code);
-      if (!role?.is_effective || !mapping.is_effective || !mapping.department_name) continue;
-      if (!byDepartment.has(mapping.department_name)) byDepartment.set(mapping.department_name, new Map());
-      const departmentRoles = byDepartment.get(mapping.department_name);
-      if (!departmentRoles.has(role.work_role_code)) {
-        departmentRoles.set(role.work_role_code, { ...role, position_names: [] });
-      }
-      const item = departmentRoles.get(role.work_role_code);
-      if (mapping.position_name && !item.position_names.includes(mapping.position_name)) item.position_names.push(mapping.position_name);
-    }
-    const workRolesByDepartment = Object.fromEntries(
-      Array.from(byDepartment.entries())
-        .sort(([left], [right]) => left.localeCompare(right, 'zh-CN'))
-        .map(([department, roles]) => [
-          department,
-          Array.from(roles.values()).sort((left, right) => left.work_role_code.localeCompare(right.work_role_code))
-        ])
-    );
-    workRoleCatalogCache = {
-      available: workRoles.some(item => item.is_effective),
-      schemaVersion: source.schemaVersion || 'work-role-data-v1',
-      workRoles,
-      workRolePositionMappings: mappings,
-      workRoleAliases: aliases,
-      workRolesByDepartment,
-      roleByCode
-    };
+    workRoleCatalogCache = buildWorkRoleCatalog(source);
     return workRoleCatalogCache;
   } catch (_) {
     workRoleCatalogCache = empty;

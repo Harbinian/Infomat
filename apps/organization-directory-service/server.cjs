@@ -49,7 +49,7 @@ function directoryRequestOrigin(req, formal) {
   return null;
 }
 
-function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {} }) {
+function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {}, retainedStream }) {
   const lockAuthority = db => lockDirectoryAuthority(db,formal,formal?.directoryDatabase);
   const peerCookies = new WeakMap();
   const repository = makeDirectoryRepository(pool, { lockAuthority, verifyActor:verifyMaintenance, source, personnelDetails:true });
@@ -74,8 +74,10 @@ function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {} }) 
     if (!origin || (!['GET','HEAD'].includes(req.method) && req.get('Origin') !== origin)) return res.sendStatus(403);
     next();
   });
-  for (const [route, filename] of [['/','index.html'], ['/app.js','app.js'], ['/batch-import.js','batch-import.js'], ['/style.css','style.css']]) {
-    app.get(route, (req,res) => res.sendFile(join(__dirname,'public',filename)));
+  const { paths } = require('./public/directory-navigation.mjs');
+  app.get(['/',...Object.values(paths)], (_req,res) => res.sendFile(join(__dirname,'public','index.html')));
+  for (const filename of ['app.js','batch-import.js','directory-navigation.mjs','style.css','foundation/tokens.css','foundation/components.css']) {
+    app.get('/'+filename, (_req,res) => res.sendFile(join(__dirname,'public',filename)));
   }
   const attendanceRoot = join(__dirname,'../research-attendance-tool');
   app.get('/research-attendance', (req,res) => req.path.endsWith('/')
@@ -98,7 +100,7 @@ function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {} }) 
   }));
   app.use('/api/integration/v1', createDirectoryIntegrationRouter({
     readSnapshot: () => repository.snapshot({ includeContacts:false }),
-    readEmployees: after => require('../mdm-platform/server/directoryEmployeeFeed').readEmployeeFeed(pool,after),
+    readEmployees: after => require('../mdm-platform/server/directoryEmployeeFeed').readEmployeeFeed(pool,after,retainedStream),
     env: integrationEnv,
   }));
   app.use('/api', express.json({ limit:'64kb' }));
@@ -245,7 +247,7 @@ function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {} }) 
     const id = identityInteger(req.params.id);
     if (!id) throw error('未找到该条变更记录','DIRECTORY_AUDIT_NOT_FOUND',404);
     const record = await readPrivate(user, db => makePublicationRepository(db).get(String(id)));
-    if (!record || record.kind === 'master_data') throw error('未找到该条变更记录','DIRECTORY_AUDIT_NOT_FOUND',404);
+    if (!record || !['organization','roster'].includes(record.kind)) throw error('未找到该条变更记录','DIRECTORY_AUDIT_NOT_FOUND',404);
     res.json(record);
   }));
   app.use((req,res) => res.sendStatus(404));
@@ -283,9 +285,12 @@ function formalServiceConfig(env) {
     tls:tls ? {cert:readFileSync(env.DIRECTORY_TLS_CERT_FILE),key:readFileSync(env.DIRECTORY_TLS_KEY_FILE),minVersion:'TLSv1.2'} : null };
 }
 
-async function startDirectory(env = process.env) {
+async function startDirectory(env = process.env, pairedStorage = null) {
   const formal = formalServiceConfig(env);
   if (!formal) assertIsolatedDirectoryTarget(env);
+  if (pairedStorage && (formal || env.NODE_ENV !== 'test' || pairedStorage.database !== env.MYSQL_DATABASE)) {
+    throw new Error('Paired storage requires the verified isolated target');
+  }
   const port = Number(env.DIRECTORY_PORT ?? 0);
   if (!Number.isInteger(port) || port < 0 || port > 65535 || [3000,3001,3090,5173,8080,9992,9998].includes(port) ||
       (formal && port !== Number(formal.origin.port || (formal.tls ? 443 : 80)))) {
@@ -294,7 +299,7 @@ async function startDirectory(env = process.env) {
   if (!env.DIRECTORY_MYSQL_USER || !env.DIRECTORY_MYSQL_PASSWORD) throw new Error('Directory database account is required');
   const mdm = createMdmSessionClient(env.DIRECTORY_MDM_ORIGIN,env.MYSQL_DATABASE,formal);
   await mdm.verifyPeer();
-  const pool = mysql.createPool({ host:env.MYSQL_HOST, port:Number(env.MYSQL_PORT), database:formal?.directoryDatabase || directoryDatabase(env.MYSQL_DATABASE),
+  const pool = mysql.createPool({ host:env.MYSQL_HOST, port:Number(env.MYSQL_PORT), database:formal?.directoryDatabase || pairedStorage?.database || directoryDatabase(env.MYSQL_DATABASE),
     user:env.DIRECTORY_MYSQL_USER, password:env.DIRECTORY_MYSQL_PASSWORD, connectionLimit:6, queueLimit:12, connectTimeout:3000,
     supportBigNumbers:true, bigNumberStrings:true });
   try {
@@ -304,7 +309,8 @@ async function startDirectory(env = process.env) {
       if (!gate) throw new Error('Directory schema not prepared');
     }
     await verifyPersonnelColumns(pool);
-    const {app,clearSessions} = createDirectoryApp({pool,mdm,secret:randomBytes(32).toString('hex'),formal,integrationEnv:env});
+    const {app,clearSessions} = createDirectoryApp({pool,mdm,secret:randomBytes(32).toString('hex'),formal,integrationEnv:env,
+      retainedStream:pairedStorage?.stream});
     let server;
     await new Promise((resolve,reject) => {
       server = formal?.tls ? createServer(formal.tls,app).listen(port,formal.bindHost,resolve)

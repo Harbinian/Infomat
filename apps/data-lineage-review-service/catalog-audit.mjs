@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { reportCsv } from './report-csv.mjs';
 
 export function loadCatalogAudit(file, fields, presentation) {
   if (!file) return null;
@@ -23,15 +24,9 @@ export function loadCatalogAudit(file, fields, presentation) {
   return { catalog, pendingFields, digest: createHash('sha256').update(bytes).digest('hex') };
 }
 
-function cell(value) {
-  const text = String(value ?? '');
-  const literal = /^[\s\uFEFF]*[=+\-@＝＋－＠]|^[\t\r\n]/u.test(text) ? "'" + text : text;
-  return '"' + literal.replaceAll('"', '""') + '"';
-}
-
 export function pendingNamesCsv(audit) {
   const rows = [['系统', '表中文名', '字段中文显示', '缺口说明', '字典参考名称', '技术表名', '技术字段名', '字段标识']];
   for (const field of audit.pendingFields) rows.push([field.system, field.tableLabel, field.displayName, field.labelSource,
     [...new Set(field.evidence.map(item => item.caption))].join('；'), field.table, field.name, field.id]);
-  return '\uFEFF' + rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+  return reportCsv(rows);
 }

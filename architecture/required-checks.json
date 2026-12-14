@@ -1,0 +1,14 @@
+{
+  "branch": "master",
+  "workflow": ".github/workflows/quality.yml",
+  "check": "Infomat quality",
+  "steps": [
+    "Reproduce locked toolchain and application builds",
+    "Compare against the target branch",
+    "Contracts, architecture, lint, strict types, builds and isolated regressions",
+    "Check packaged gateway and maintenance recovery without published ports"
+  ],
+  "requirePullRequest": true,
+  "requireUpToDate": true,
+  "allowBypass": false
+}

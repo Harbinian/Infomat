@@ -3,7 +3,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { mdmMysqlSchemaSql, splitSqlStatements } = require('./mysqlSchema');
-const { normalizeProcessGovernanceDocument } = require('./processGovernanceV2');
 
 const FORMAL_TABLES = Object.freeze([
   'process_design_documents',
@@ -248,6 +247,8 @@ function jsonHashEvidence(row, tableName) {
   if (require('./processNativeFormats').supports(text(row.schema_version))) {
     calculatedHash = digest(candidate);
   } else {
+    // Only historical process records need the archived schemas. Schema comparison is also used by the current directory.
+    const { normalizeProcessGovernanceDocument } = require('./processGovernanceV2');
     const normalized = normalizeProcessGovernanceDocument(candidate);
     if (normalized.errors.length) {
       return {

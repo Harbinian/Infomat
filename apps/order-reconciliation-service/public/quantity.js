@@ -1,7 +1,17 @@
 const $=id=>document.getElementById(id);
 const number=value=>Number(value||0).toLocaleString('zh-CN');
 const element=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=String(text);if(className)node.className=className;return node;};
-let report=null,request=0,batches=[],selected=new URLSearchParams(location.search).get('batch')||'',controller=null;
+const initial=new URLSearchParams(location.search);
+let report=null,request=0,batches=[],selected=initial.get('batch')||'',controller=null;
+function topicParams(){
+ const params=new URLSearchParams({batch:selected});
+ if(initial.get('batch')===selected && selected!=='legacy'){
+  for(const key of ['classification','salesOrder','productionOrder','page','pageSize']){
+   if(initial.has(key))params.set(key,initial.get(key));
+  }
+ }
+ return params;
+}
 const date=value=>new Date(value).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'});
 const batchLabel=batch=>`${date(batch.startedAt)} · ${{succeeded:'已完成',running:'盘点中',failed:'失败'}[batch.status]||batch.status}${batch.quantityStatus==='available'?' · 含数量核查':''}`;
 const traceOnly=new Set(['销售明细编号','生产明细编号','用料明细编号','BOM子件行编号','子件物料编号','用友生产明细编号','计算路径','理论用量分数','需求数量分数','记录编号','明细编号','勤哲记录编号','订单采用BOM编号','记录更新计数（不代表业务变更次数）','原始资料（追溯用）','来源记录编号','关联BOM编号']);
@@ -10,7 +20,17 @@ function samples(){
  const key=$('sample-kind').value,rows=report.examples[key]||[];
  $('sample-note').textContent=`本项目展示 ${rows.length} 条已保留样例；全部 ${number(report.files[key].rows)} 条请下载完整明细。样例顺序不表示风险排序。`;
  $('sample-list').replaceChildren();
- for(const row of rows){const article=element('article',undefined,'sample-card'),list=element('dl');for(const [label,value] of Object.entries(row)){if(traceOnly.has(label))continue;const item=element('div');if(['说明','限制','更改描述','核查结论','核查结果'].includes(label))item.className='wide';item.append(element('dt',label),element('dd',value===null||value===''?'未填写':value));list.append(item);}article.append(list);$('sample-list').append(article);}
+ for(const row of rows){const article=element('article',undefined,'sample-card'),list=element('dl');for(const [label,value] of Object.entries(row)){if(traceOnly.has(label))continue;const item=element('div');if(['说明','限制','更改描述','核查结论','核查结果'].includes(label))item.className='wide';item.append(element('dt',label),element('dd',value===null||value===''?'未填写':value));list.append(item);}article.append(list);
+ const salesOrder=row['销售订单'],productionOrder=row['生产订单'];
+ if(selected!=='legacy' && (salesOrder||productionOrder)) {
+   const link=element('a','查看本批订单复核','ui-button');
+   const query=new URLSearchParams({view:'orders',batch:selected});
+   if(salesOrder) query.set('salesOrder',salesOrder);
+   if(productionOrder) query.set('productionOrder',productionOrder);
+   link.href='/quantity-review?'+query;
+   article.append(link);
+ }
+ $('sample-list').append(article);}
  if(!rows.length)$('sample-list').append(element('p','本项目没有保留差异样例；请结合完整明细及核查限制判断。'));
 }
 function render(){
@@ -41,15 +61,30 @@ function render(){
  $('coverage').textContent=`范围：${number(s.sales)} 条销售明细、${number(s.production)} 条生产明细、${number(s.orderAllocations)} 条生产用料明细。数值差异、变更线索和待核查记录可能重叠，不能相加为错单总数。`;
  samples();$('review-content').hidden=false;
 }
+function clearReport(){
+ report=null;$('review-content').hidden=true;$('load-error').hidden=true;$('retry').disabled=true;$('read-window').textContent='正在读取核查记录…';
+ $('review-rows').replaceChildren();$('sample-list').replaceChildren();
+}
 async function load(){
- const current=++request;controller?.abort();controller=new AbortController();report=null;
- $('review-content').hidden=true;$('load-error').hidden=true;$('retry').disabled=true;$('read-window').textContent='正在读取核查记录…';
+ const current=++request;controller?.abort();controller=new AbortController();clearReport();
  const suffix=selected&&selected!=='legacy'?`?batch=${encodeURIComponent(selected)}`:'';
  $('ledger-link').href='/'+suffix;$('statistics-link').href='/statistics'+suffix;
- $('checks-link').href='/order-checks'+(selected==='legacy'?'':suffix);
+ $('quantity-link').href=$('summary-link').href='/quantity-review?'+topicParams();
+ const available=batches.some(batch=>batch.id===selected && batch.status==='succeeded');
+ $('order-drilldown').hidden=!available;
+ for (const [id,classification] of [['checks-link','all'],['confirmed-link','confirmed_numeric_difference'],['pending-link','pending_evidence']]) {
+   const link=$(id);
+   if(available){
+     const params=classification==='all'?topicParams():new URLSearchParams({batch:selected,classification});
+     link.href='/quantity-review?view=orders&'+params;
+   }
+   else link.removeAttribute('href');
+   link.setAttribute('aria-disabled',String(!available));
+ }
+ $('batch-select').disabled=false;
  $('materials-link').href='/material-checks'+(selected==='legacy'?'':suffix);
- history.replaceState(null,'','/quantity-review?batch='+encodeURIComponent(selected));
- $('selection-note').textContent=selected==='legacy'?'原独立报告保留；没有补写到历史盘点。':'从订单数据核对明细“开始全量盘点”，每次一起只读重查。';
+ history.replaceState(null,'','/quantity-review?'+topicParams());
+ $('selection-note').textContent=selected==='legacy'?'原独立报告不属于盘点批次，不能联查逐单复核。':'汇总和逐单复核沿用所选盘点，历史数据单独保留。';
  try{
   const response=await fetch('/api/quantity-review?batch='+encodeURIComponent(selected),{signal:controller.signal});const value=await response.json();if(current!==request)return;
   if(!response.ok)throw new Error(value.error||'读取失败');
@@ -60,7 +95,7 @@ async function load(){
  finally{if(current===request)$('retry').disabled=false;}
 }
 async function refresh(){
- const current=++request;controller?.abort();$('review-content').hidden=true;$('load-error').hidden=true;$('retry').disabled=true;
+ const current=++request;controller?.abort();clearReport();
  try{const response=await fetch('/api/batches');if(!response.ok)throw new Error('盘点记录读取失败');const data=await response.json();if(current!==request)return;batches=data.batches||[];
   if(!selected)selected=batches.find(b=>b.status==='succeeded')?.id||'legacy';
   const select=$('batch-select');select.replaceChildren();for(const batch of batches){const option=element('option',batchLabel(batch));option.value=batch.id;select.append(option);}
@@ -71,6 +106,6 @@ async function refresh(){
 }
 $('retry').addEventListener('click',refresh);$('sample-kind').addEventListener('change',samples);$('batch-select').addEventListener('change',event=>{selected=event.target.value;load();});refresh();
 
-const chainLink=document.getElementById("chain-link"),chainAnchor=document.getElementById("checks-link")||document.getElementById("quantity-link");
+const chainLink=document.getElementById("chain-link"),chainAnchor=document.getElementById("ledger-link");
 function syncChainLink(){const batch=new URL(chainAnchor.href).searchParams.get("batch");chainLink.href="/chain-checks"+(batch?"?batch="+encodeURIComponent(batch):"");document.getElementById("processing-link").href="/processing-checks"+(batch?"?batch="+encodeURIComponent(batch):"");}
 new MutationObserver(syncChainLink).observe(chainAnchor,{attributes:true,attributeFilter:["href"]});syncChainLink();

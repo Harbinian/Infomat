@@ -9,6 +9,8 @@ const standalonePreview = !!previewPort && !process.env.REVIEW_API_ORIGIN;
 if (api.protocol !== 'http:' || api.href !== api.origin + '/') throw new Error('Invalid review API origin');
 
 export const assets = new Map([
+  ['/foundation/tokens.css', ['text/css; charset=utf-8', 'foundation/tokens.css']],
+  ['/foundation/components.css', ['text/css; charset=utf-8', 'foundation/components.css']],
   ['/', ['text/html; charset=utf-8', 'index.html']],
   ['/matrix', ['text/html; charset=utf-8', 'matrix.html']],
   ['/trace', ['text/html; charset=utf-8', 'trace.html']],

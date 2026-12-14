@@ -9,7 +9,9 @@ import {pages, navigationGroups, canVisit} from './protocol.js';
 import {EnterpriseRegistry} from './EnterpriseRegistry.jsx';
 import {EnterpriseAccounts, EnterprisePermissions, DirectoryAccess} from './EnterpriseAccounts.jsx';
 import {EnterpriseEditions, EnterpriseInventory} from './EnterpriseEditions.jsx';
-import {Loading, categoryNames, display, useResource} from './EnterpriseShared.jsx';
+import {Loading, display, useResource} from './EnterpriseShared.jsx';
+import './foundation/tokens.css';
+import './foundation/components.css';
 import './enterprise.css';
 
 function Login({ api, expired, notice, onLoggedIn }) {
@@ -70,10 +72,12 @@ const routeDescriptions = {
   inventory:'3000 首次建档并生成正式编码，确认保存即发布。各用友账套分别登记对应编码。',
   editions:'按授权类别领取主数据。可下载当前完整员工名录，也可单独领取员工变更记录。',
   accounts:'办理人员账号，维护每个账号可领取的主数据类别。',
-  'directory-access':'行政人事部为员工账号办理 3130 目录只读权、维护权及撤销。',
-  permissions:'查看平台职责、当前办理权限和已获授权的主数据类别。'
+  'directory-access':'行政人事部为员工账号办理 3130 目录只读权、维护权及撤销。'
 };
-function getPath() { const path = window.location.pathname.replace(/\/$/, ''); return path === '/app' ? home : path; }
+function getPath() {
+  const path = window.location.pathname.replace(/\/$/, '');
+  return path === '/app' || path === '/app/permissions' ? home : path;
+}
 
 function Workspace({api, user, onLogout, onPasswordChanged, logoutError, loggingOut}) {
   const who = useResource(api, '/api/master/accounts/me', {retainWhileLoading:true});
@@ -112,6 +116,7 @@ function Workspace({api, user, onLogout, onPasswordChanged, logoutError, logging
   const page = path.slice('/app/'.length);
   const me = who.data;
   const groups = navigationGroups.map(group => ({...group,items:group.items.filter(item => me && canVisit(item.serverPath.slice(1),me,setup))})).filter(group => group.items.length);
+  const shortcuts = groups.map(group => ({...group,items:group.items.filter(item => item.serverPath!=='/editions')})).filter(group => group.items.length);
   function link(target, title, className) {
     return <a key={target} href={target} onClick={e=>navigate(e,target)} aria-current={path===target?'page':undefined} className={className}>{title}</a>;
   }
@@ -126,15 +131,16 @@ function Workspace({api, user, onLogout, onPasswordChanged, logoutError, logging
     if (page==='editions') return <EnterpriseEditions api={api} me={me} onRefreshAccess={who.reload}/>;
     if (page==='accounts') return <EnterpriseAccounts api={api} me={me} onRightsChanged={who.reload}/>;
     if (page==='directory-access') return <DirectoryAccess api={api}/>;
-    if (page==='permissions') return <EnterprisePermissions me={me} setup={setup}/>;
-    const grants=me.categoryGrants.map(key=>me.categories?.find(c=>c.key===key)?.label || categoryNames[key]).filter(Boolean);
-    return <><section className="welcome"><div><h2>我的主数据工作台</h2><p>已获领取授权　<strong>{grants.join('、') || '暂无授权类别'}</strong></p></div>{link('/app/editions','查看已发布版本','primary')}</section>
+    return <>
       {inventorySetup.error && <Loading resource={inventorySetup}/>}
-      <div className="home-grid">{groups.map(group=><section key={group.code} className="panel"><h2>{group.title}</h2>{group.items.map(item=><div className="home-link" key={item.href}>{link(item.href,item.title)}<p>{routeDescriptions[item.serverPath.slice(1)]}</p></div>)}</section>)}</div></>;
+      <EnterprisePermissions me={me} setup={setup} action={link('/app/editions','查看已发布版本','primary ui-button')}>
+        {shortcuts.length>0 && <div className="home-grid">{shortcuts.map(group=><section key={group.code} className="panel ui-panel"><h2>{group.title}</h2>{group.items.map(item=><div className="home-link" key={item.href}>{link(item.href,item.title)}<p>{routeDescriptions[item.serverPath.slice(1)]}</p></div>)}</section>)}</div>}
+      </EnterprisePermissions>
+    </>;
   }
-  return <div className="mdm-shell"><a className="skip-link" href="#main">跳到主要内容</a>
+  return <div className="mdm-shell ui-shell"><a className="skip-link" href="#main">跳到主要内容</a>
     <header className="topbar"><div className="brand"><img alt="" src="/logo.png"/><span>企业主数据管理平台</span></div><div className="identity"><strong>{display(user.personName || user.name || user.employeeNo || '当前账号')}</strong>{user.departmentName && <span>{display(user.departmentName)}</span>}{link('/app/password','修改密码')}<button disabled={loggingOut} onClick={onLogout}>退出登录</button></div></header>
-    <aside className="side"><nav aria-label="功能导航">{link(home,'工作台','home-nav')}{groups.map(group=><section key={group.code}><h2>{group.title}</h2>{group.items.map(item=>link(item.href,item.title))}</section>)}</nav></aside>
+    <aside className="side"><nav aria-label="功能导航">{link(home,'工作台与权限','home-nav')}{groups.map(group=><section key={group.code}><h2>{group.title}</h2>{group.items.map(item=>link(item.href,item.title))}</section>)}</nav></aside>
     <main className="content" id="main" key={path}><header className="page-head"><h1 ref={heading} tabIndex={-1}>{pages[path] || '页面不可用'}</h1>{routeDescriptions[page] && <p>{routeDescriptions[page]}</p>}</header>
       {logoutError && <p className="notice danger" role="alert">{userMessage(logoutError)}</p>}{body()}</main></div>;
 }

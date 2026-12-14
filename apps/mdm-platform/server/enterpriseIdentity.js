@@ -1,5 +1,6 @@
 const { identityInteger, sameIdentityInteger, sessionSubject } = require('./sessionSubject');
 const { grantedCategories } = require('./enterpriseCategories');
+const directory = require('./pairedRelations').relations('master');
 
 function identityError(statusCode, code, message) {
   return Object.assign(new Error(message), { statusCode, code });
@@ -51,8 +52,8 @@ async function readEnterpriseAccess(db, session, { lock = false, env = process.e
          FROM system_admin_accounts WHERE account_id=CAST(? AS SIGNED) AND login_name='admin'`
     : `SELECT a.account_status, a.must_change_password, CAST(a.auth_version AS CHAR) auth_version, p.status person_status,
               CAST(p.current_department_id AS CHAR) department_id, p.employment_status, d.status department_status
-         FROM user_accounts a JOIN person p ON p.person_id=a.person_id
-         LEFT JOIN departments d ON d.id=p.current_department_id
+         FROM user_accounts a JOIN ${directory.person} p ON p.person_id=a.person_id
+         LEFT JOIN ${directory.departments} d ON d.id=p.current_department_id
          WHERE a.account_id=CAST(? AS SIGNED) AND a.person_id=CAST(? AS SIGNED)`;
   const [rows] = await db.execute(sql + suffix, system ? [String(accountId)] : [String(accountId), String(personId)]);
   const user = rows[0];

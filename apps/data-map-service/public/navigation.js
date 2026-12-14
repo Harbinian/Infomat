@@ -4,7 +4,12 @@
   const sidebar = document.getElementById('map-sidebar');
   const region = document.getElementById('map-views');
   const loading = document.getElementById('map-loading');
-  const links = [...sidebar.querySelectorAll('a')];
+  const links = [...sidebar.querySelectorAll('a[href]')];
+  const population = document.getElementById('population-analysis');
+  const snapshot = new URL('/reference-data/', location.origin);
+  if (snapshot.protocol === 'https:' && snapshot.hostname.startsWith('data-map.')) {
+    snapshot.hostname = snapshot.hostname.replace(/^data-map\./, 'portal.');
+  } else snapshot.port = '8080';
   const entries = new Map();
   const recent = new Map();
   let active = null;
@@ -35,6 +40,7 @@
 
   function updateBar() {
     const field = active.url.searchParams.get('field');
+    population.href = field && field === active.snapshotField ? active.snapshotHref : snapshot.href;
     let currentGroup = active.group === 'field-model' ? '/trace' : active.group;
     if (mesProcess && ['/atlas','/mes-process','/'].includes(active.url.pathname)) {
       currentGroup=active.url.pathname==='/mes-process'||active.url.searchParams.get('mes')==='1'?'/mes-process':'/atlas';
@@ -51,7 +57,8 @@
       } else link.removeAttribute('aria-current');
       if (['/trace','/governance','/matrix'].includes(href)) {
         const saved = recent.get(group);
-        link.href = saved ? saved.url.href : field ? href + '?' + new URLSearchParams({field}) : href;
+        link.href = field && saved?.url.searchParams.get('field') !== field
+          ? href + '?' + new URLSearchParams({field}) : saved?.url.href || href;
       }
     }
     if (active.group === 'field-model') title = '字段关系模型';
@@ -133,6 +140,15 @@
     trim();
   }
   window.mapWorkspace = Object.freeze({
+    setSnapshot(source, field, href) {
+      const entry = [...entries.values()].find(row => row.frame.contentWindow === source);
+      const target = new URL(href);
+      if (!entry || entry.url.searchParams.get('field') !== field ||
+          target.origin !== snapshot.origin || target.pathname !== snapshot.pathname) return;
+      entry.snapshotField = field;
+      entry.snapshotHref = target.href;
+      if (active === entry) population.href = target.href;
+    },
     rememberFocus(source, element) {
       if (active?.frame.contentWindow === source) active.focus = element;
     },
@@ -172,7 +188,9 @@
     const saved=recent.get(target.group)?.url;
     const savedMes=saved && (saved.pathname==='/mes-process'||saved.searchParams.get('mes')==='1');
     const switchedMap=saved && ['/atlas','/mes-process'].includes(target.group) && (target.group==='/mes-process')!==savedMes;
-    open(target, {restore:!switchedMap});
+    const requestedField=target.url.searchParams.get('field');
+    const switchedField=requestedField && requestedField!==saved?.searchParams.get('field');
+    open(target, {restore:!switchedMap&&!switchedField});
   });
   window.addEventListener('popstate', event => {
     const target = route(location.href);

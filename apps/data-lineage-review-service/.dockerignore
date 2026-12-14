@@ -5,8 +5,10 @@
 !package-lock.json
 !server.mjs
 !store.mjs
+!catalog-reader.mjs
 !candidates.mjs
 !batch-report.mjs
+!report-csv.mjs
 !presentation.mjs
 !catalog-audit.mjs
 !field-usage.mjs

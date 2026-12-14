@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+git diff --cached --quiet --exit-code && exit 0
+exec node scripts/quality-changes.mjs --staged

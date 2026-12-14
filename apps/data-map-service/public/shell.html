@@ -5,25 +5,30 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="在三维数据地图中查询对象、字段与流转关系，办理治理事项，查阅用友、勤哲与KFU专题。">
   <title>三维数据地图 · Infomat</title>
+  <link rel="stylesheet" href="/foundation/tokens.css">
+  <link rel="stylesheet" href="/foundation/components.css">
   <link rel="stylesheet" href="/workspace.css">
   <script type="application/json" id="map-routes">__MAP_ROUTES__</script>
   <script defer src="/navigation.js"></script>
 </head>
-<body class="map-workspace map-shell">
+<body class="map-workspace map-shell ui-shell">
   <aside id="map-sidebar" aria-label="数据地图导航">
     <a class="map-brand" href="/atlas"><span class="map-brand-mark" aria-hidden="true"></span><span>Infomat<small>信息化工作空间</small></span></a>
     <nav aria-label="工作空间">
-      <p class="map-group">数据地图</p>
-      <div class="map-links">
+      <p class="map-group" id="perspective-title">地图视角</p>
+      <div class="map-links map-perspectives ui-nav" role="group" aria-labelledby="perspective-title">
         <a class="map-nav-link" href="/atlas">三维数据地图</a>
-        __MES_NAV__
         <a class="map-nav-link" href="/overview">企业总览</a>
         <a class="map-nav-link" href="/legacy-map">三系统专题</a>
+        __MES_NAV__
       </div>
-      <p class="map-group">查询与治理</p>
-      <div class="map-links"><a class="map-nav-link" href="/trace">字段血缘</a><a class="map-nav-link" href="/governance">治理底册</a></div>
-      <p class="map-group">字段职责</p>
-      <div class="map-links"><a class="map-nav-link" href="/matrix" target="_blank" rel="noopener">CRUD × RACI 评审<span class="map-out">↗</span></a></div>
+      <p class="map-group" id="governance-title">数据治理专题</p>
+      <div class="map-links" role="group" aria-labelledby="governance-title">
+        <a class="map-nav-link" href="/trace">字段血缘</a>
+        <a class="map-nav-link" href="/governance">治理底册</a>
+        <a class="map-nav-link" href="/matrix" target="_blank" rel="noopener">字段职责评审<span class="map-out">↗</span></a>
+        <a class="map-nav-link" id="population-analysis" target="_blank" rel="noopener">字段有值分析<span class="map-out">↗</span></a>
+      </div>
       <details class="map-examples"><summary class="map-group">范例资料</summary>
         <div class="map-links">
           <a class="map-nav-link" href="/atlas/examples/material">物料生命周期范例</a>
@@ -33,7 +38,7 @@
       </details>
     </nav>
   </aside>
-  <header id="map-topbar"><div class="map-crumb">工作空间<span>/</span><strong id="map-title"></strong></div></header>
+  <header id="map-topbar"><div class="map-crumb ui-breadcrumb">数据地图<span>/</span><strong id="map-title"></strong></div></header>
   <main id="map-views" aria-label="工作区域">
     <noscript>请启用 JavaScript 以打开数据地图与治理工作区。</noscript>
     <div id="map-loading" hidden><span role="status"></span> <button type="button" hidden>重试</button></div>

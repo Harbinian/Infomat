@@ -34,12 +34,16 @@ const protocol = 'employee-directory-changes-v1';
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const cursorPattern = new RegExp('^[0-9a-f]{64}\\.(?:0|' + uuid + ')$');
 const kinds = "p.kind IN ('roster','organization')";
-async function readEmployeeFeed(pool, after) {
+async function readEmployeeFeed(pool, after, retainedStream) {
   const db = await pool.getConnection();
   try {
     await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     await db.beginTransaction();
-    const [[{stream}]] = await db.query("SELECT SHA2(CONCAT_WS('/',DATABASE(),@@server_uuid),256) stream");
+    const [[source]] = await db.query("SELECT SHA2(CONCAT_WS('/',DATABASE(),@@server_uuid),256) stream");
+    // An isolated, verified copy keeps the source stream so existing consumers
+    // can continue from their last publication, including an empty baseline.
+    const stream = retainedStream ?? source.stream;
+    if (!/^[a-f0-9]{64}$/.test(stream)) throw new Error('Invalid directory stream');
     let result;
     if (after === undefined) {
       const [[last]] = await db.execute('SELECT publication_ref ref FROM mdm_publications p WHERE '+kinds+' ORDER BY p.id DESC LIMIT 1');

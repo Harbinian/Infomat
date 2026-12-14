@@ -18,7 +18,7 @@ export default function FilterBar({ tasks, filters, view, onFilterChange, onView
   const update = (key, value) => onFilterChange({ ...filters, [key]: value });
 
   return (
-    <div className="filter-bar">
+    <div className="filter-bar ui-toolbar" role="group" aria-label="任务筛选">
       <select value={filters.year} onChange={e => { update('year', e.target.value); }}>
         <option value="all">全部年份</option>
         <option value="2026">2026年</option>
@@ -59,6 +59,16 @@ export default function FilterBar({ tasks, filters, view, onFilterChange, onView
       <select value={filters.milestone} onChange={e => update('milestone', e.target.value)}>
         <option value="all">全部任务</option>
         <option value="yes">仅里程碑</option>
+      </select>
+
+      <select aria-label="任务类别" value={filters.taskKind} onChange={e => update('taskKind', e.target.value)}>
+        <option value="all">全部类别</option>
+        <option value="normal">普通任务</option>
+        <option value="summary">摘要任务</option>
+      </select>
+      <select aria-label="执行标准" value={filters.standardGap} onChange={e => update('standardGap', e.target.value)}>
+        <option value="all">全部标准状态</option>
+        <option value="yes">执行标准缺口</option>
       </select>
 
       <input type="text" placeholder="搜索任务名称/WBS..." value={filters.search}

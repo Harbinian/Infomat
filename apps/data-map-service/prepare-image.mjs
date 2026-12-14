@@ -15,13 +15,14 @@ const files=new Set();
 function add(dir,names){for(const name of names)files.add(dir+'/'+name);}
 add(mapApp,['server.mjs','config.mjs','desktop-atlas.mjs','field-governance.mjs','frozen-site.mjs','healthcheck.mjs','migrate-history.mjs','prepare-storage.mjs']);
 add(mapApp,['mes-process.mjs']);
+for (const app of [mapApp, reviewApp]) add(app+'/public/foundation',['tokens.css','components.css']);
 add(mapApp+'/public',['mes-atlas.js','mes-trace.js','mes-process.css','mes-process.html','mes-process.js','mes-process-scene.mjs']);
 const mesSnapshot='artifacts/data-map-service/mes-process/2026-12-02.v1/snapshot.json';
 files.add(mesSnapshot);
 add(mapApp+'/public',['atlas-controls.html','atlas-layers.js','atlas-names.js','atlas-ui.css','atlas-ui.js','catalog.html','catalog.js','workspace.css','workspace.js','shell.html','navigation.js','view-bridge.js']);
-add(reviewApp,['architecture-catalog.mjs','architecture-review.mjs','batch-report.mjs','candidates.mjs','catalog-audit.mjs',
+add(reviewApp,['architecture-catalog.mjs','architecture-review.mjs','batch-report.mjs','report-csv.mjs','candidates.mjs','catalog-audit.mjs',
   'field-usage.mjs','http-interface.mjs','json-catalog.mjs','lineage-graph.mjs','lineage-review.mjs','presentation.mjs','review-context.mjs',
-  'server.mjs','store.mjs','web.mjs','joint-review-preparation-batch.json']);
+  'server.mjs','store.mjs','catalog-reader.mjs','web.mjs','joint-review-preparation-batch.json']);
 add(reviewApp+'/public',['index.html','matrix.html','trace.html','app.js','audit-ui.js','candidates.js','comparison.js',
   'field-presentation.js','review-model.js','style.css','trace.js','trace.css']);
 add(reviewApp+'/public/architecture',['app.mjs','scene.mjs','model.mjs','rollup.mjs','business-view.mjs','field-picker.mjs',

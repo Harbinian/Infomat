@@ -1,6 +1,13 @@
 *
 !package.json
+!package-lock.json
+!changes/*.mjs
 !server.mjs
-!services.json
+!catalog.mjs
+!webpage-status.mjs
+!portal-catalog.json
+!registry.mjs
+!ingress.mjs
+!shared-kernel.mjs
 !public/
 !public/**

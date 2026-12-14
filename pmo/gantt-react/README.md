@@ -1,6 +1,6 @@
 # 数字化底座项目 PMO 管控看板
 
-本机具备 `verify-workspace.mjs` 且已安装仓库根和本目录的锁定依赖时，在仓库根运行 `node pmo/gantt-react/verify-workspace.mjs`。
+本机具备 `verify-workspace.mjs` 且已安装仓库根和本目录的锁定依赖时，在仓库根运行 `node pmo/gantt-react/verify-workspace.mjs`。脚本核对旧链接与快捷入口，用合成任务检查甘特图两侧行序、同号任务、父级折叠和清单计数。脚本还用合成数据渲染交付物台账、本周交付物和延期交付物组件，检查受控正本与任务投影的显示范围。检查还在本机随机回环端口加载两个 Vite 插件，验证原文下载、快照、凭证缺失时的拒绝、部门范围、周会状态、历史和并发冲突。只在 `artifacts/pmo-workspace/` 新建合成台账，不发送通知。具备配套契约工具与输入并获准生成客户端时，从仓库根运行 `node scripts/check-app-contracts.mjs --generate` 后，可给检查命令加 `--contracts`，一并核对交付、周会和里程碑演练的 38 个操作与 46 种响应组合。演练代理只使用本次临时目录下的合成数据库，正式结算关闭。
 
 本机专项按所属 `package` 查仓库根 `.local-tests/commands.json`。新检出先核对脚本、锁文件、依赖和隔离条件。缺少未分发的工具时记录未执行项，不能把清单中的别名当成 npm 命令。
 
@@ -26,7 +26,7 @@
 
 [compose.yaml](compose.yaml) 定义默认镜像和挂载项。启动已有镜像使用 `up -d --no-build`。实际运行版本须核对目标容器。
 
-顶部「里程碑考核（演练）」及`/project-rewards/`打开合成数据工具，支持独立成果、计划分工、截止时点评分、实际贡献及验收、批准的事件及资格、异议、演练审批和版本化结算。奖金按已验收贡献分配，不采用均分或承接系数；调出积分保留分母，PMO取全部有效非PMO角色平均分再扣本人责任，每角色向下取整到分。健康元数据为`/project-rewards/api/deployment`，返回计算版本和规则确认状态，`formalSettlementEnabled`固定为`false`。独立演练库挂载在`artifacts/pmo/project-rewards-demo/`，不连接正式数据库或写入员工目录；演练审批不构成正式审批和真实支付。
+「更多」中的「里程碑考核（演练）」及`/project-rewards/`打开合成数据工具，支持独立成果、计划分工、截止时点评分、实际贡献及验收、批准的事件及资格、异议、演练审批和版本化结算。奖金按已验收贡献分配，不采用均分或承接系数；调出积分保留分母，PMO取全部有效非PMO角色平均分再扣本人责任，每角色向下取整到分。健康元数据为`/project-rewards/api/deployment`，返回计算版本和规则确认状态，`formalSettlementEnabled`固定为`false`。独立演练库挂载在`artifacts/pmo/project-rewards-demo/`，不连接正式数据库或写入员工目录；演练审批不构成正式审批和真实支付。
 
 `Dockerfile.rewards` 供指定基镜像的奖励工具增量构建使用，`Dockerfile` 用于完整构建。回退时按发布记录恢复原镜像并重建 PMO 容器，保留期间的数据目录。
 
@@ -120,7 +120,7 @@ docker compose -f pmo/gantt-react/compose.yaml up -d --no-build
 |---|---|---|
 | GET | `/api/pmo/deliverables/:id` | 详情（frontmatter + 正文） |
 | GET | `/api/pmo/deliverables/:id/raw` | 正本 Markdown 原文 |
-| PUT | `/api/pmo/deliverables/:id` | 覆盖写回（`If-Match` mtime 校验；不携带 `action` 时保留磁盘上的行动项记录） |
+| PUT | `/api/pmo/deliverables/:id` | 按 `If-Match` 核对修改时间。省略 `action` 或 `workflowHistory` 时保留正本对应内容。传入的历史截短或改写已有记录时返回 409，重新读取正本后再保存 |
 | POST | `/api/pmo/deliverables/:id/upload` | 上传凭证（.md / .docx / .xlsx） |
 
 行动项：
@@ -179,12 +179,20 @@ action:
 
 ## 功能视图
 
-具备本机测试脚本时，在本目录运行 `node --test scripts/workspace-routes.test.mjs` 核对本机入口与旧链接。
+门户动作路径由 Vite 的单页入口承接。部署静态构建时，须将这三个前端路径回退到本应用的 `index.html`。原有 `#/gantt`、`#/pmo` 和 `#/procedure-dashboard` 链接继续有效。
+
+| 入口 | 可办理的工作 |
+|---|---|
+| `/tasks` 任务工作区 | 甘特图和任务清单共用任务筛选、搜索和增补批次。筛选普通任务、执行标准缺口或本次增补时，任务树和时间条按相同行序保留上级任务，同步收起和展开。清单只列出并统计匹配任务。可用「重置筛选」恢复全部任务。 |
+| `/weekly-meeting` 周会事项 | 直接登记并跟踪事项。「PMO 周会」仍按观察日期汇总重点交付物、阶段门和风险。 |
+| `/deliverables` 交付跟踪 | 默认查看本周交付物，可切换到延期交付物或交付物台账。本周和延期视图包含各等级的受控交付物与计划候选。台账分列受控交付物和计划候选池，原有证据与办理权限不变。 |
+
+「更多」收纳流程地图历史参考和里程碑考核演练。流程地图是历史展示副本，当前职责和流程仍以业务确认为准。里程碑考核仅在挂载演练插件的开发或容器模式开放。具备本机测试脚本时，在本目录运行 `node --test scripts/workspace-routes.test.mjs` 核对本机入口与旧链接。
 
 | 视图 | 说明 |
 |------|------|
 | 全部任务 | 甘特图 + 任务树 (收起 WBS 时进度条联动隐藏) |
-| 任务清单 | PMO 看板内的任务明细表,按 WBS 排序,展示责任部门和责任人,支持任务类型/里程碑/风险筛选 |
+| 任务清单 | 在任务工作区按 WBS 排序查看责任部门和责任人，支持类型、里程碑、风险和执行标准筛选 |
 | 交付物台账 | 受控交付物表格（等级/类型/部门/月份/状态筛选）；「计划候选池」子页签列出未纳管的计划投影行，可提升为受控 |
 | 阶段门 | 8个阶段门卡片，区分已满足/疑似匹配/缺失 |
 | 标准治理 | 执行标准覆盖率快照、缺口分桶和高风险缺标准优先队列 |

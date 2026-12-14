@@ -2,6 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { ReviewError } from './domain.mjs';
 import { materialWalkEdits, projectWalkDocument } from './public/walk-edits.js';
+import { changedPaths, overlaps, removedPaths } from './review-paths.mjs';
+
+export { changedPaths };
 
 // Joint review is additive to legacy batches. No legacy status establishes these gates.
 const need = (ok, message, code = 'JOINT_REVIEW_GATE', status = 400) => { if (!ok) throw new ReviewError(message, code, status); };
@@ -20,21 +23,6 @@ const session = item => get(item.sessions, item.currentSessionId);
 const prep = item => get(item.preparations, item.currentPreparationId);
 const pathText = value => { need(typeof value === 'string' && (value === '' || /^\/(?:[^~]|~[01])*$/.test(value)), '范围必须为有效JSON Pointer'); return value; };
 const paths = values => { need(Array.isArray(values) && values.length > 0 && values.length <= 1000 && new Set(values).size === values.length, '请明确范围位置且不可重复'); return values.map(pathText); };
-const overlaps = (a, b) => a === '' || b === '' || a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
-const escapePointer = key => key.replace(/~/g, '~0').replace(/\//g, '~1');
-
-export function changedPaths(before, after, pointer = '') {
-  if (isDeepStrictEqual(before, after)) return [];
-  if (!before || !after || typeof before !== 'object' || typeof after !== 'object' || Array.isArray(before) !== Array.isArray(after)) return [pointer];
-  return unique([...Object.keys(before), ...Object.keys(after)]).flatMap(key => {
-    const at = `${pointer}/${escapePointer(key)}`;
-    return !Object.hasOwn(before, key) || !Object.hasOwn(after, key) ? [at] : changedPaths(before[key], after[key], at);
-  });
-}
-const removedPaths = (before, after, pointer = '') => {
-  if (!before || typeof before !== 'object' || !after || typeof after !== 'object') return before && typeof before === 'object' ? [pointer] : [];
-  return Object.keys(before).flatMap(key => !Object.hasOwn(after, key) ? [`${pointer}/${escapePointer(key)}`] : removedPaths(before[key], after[key], `${pointer}/${escapePointer(key)}`));
-};
 function unaffected(item, fromId, scopePaths) {
   const changes = changedPaths(get(item.versions, fromId).document, current(item).document);
   return !changes.some(change => scopePaths.some(scope => overlaps(change, scope)));

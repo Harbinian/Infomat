@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { fieldId } from './store.mjs';
+import { fieldId } from './catalog-reader.mjs';
 
 export function loadPresentation(file, fields) {
   if (!file) return null;

@@ -132,4 +132,4 @@ export function businessText(value) {
   return text;
 }
 export const batchState = status => ({running:'盘点中',succeeded:'已完成',failed:'盘点失败'})[status] || '状态待核实';
-export const batchFailure = '读取、核对或保存未全部完成，本次没有可用结果。可重新盘点；如仍失败，请联系维护人员查看运行记录。';
+export const batchFailure = '读取、核对或保存未全部完成，本次没有可用结果。请联系维护人员查看运行记录。';

@@ -94,9 +94,12 @@ const responsibilities = [
   ['账套登记人员','按账套登记存货与用友编码的一一对应关系。','3000 建档后登记，发布后可补登账套映射。'],
   ['已获类别领取权的账号','查看和领取授权类别的已发布版本。','账号启用且类别授权有效时可领取。']
 ];
-export function EnterprisePermissions({me, setup}) {
+export function EnterprisePermissions({me, setup, action, children}) {
   const names = me.categoryGrants.map(k => me.categories?.find(c=>c.key===k)?.label || categoryNames[k]).filter(Boolean);
   const scopes = [me.canManageAccounts && '账号办理',me.canGrantCategories && '主数据类别领取授权',me.canGrantDirectoryAccess && '组织与员工目录授权', me.canRecognizeObjects && '目录认定', me.canRecordRegistry && '治理台账登记', me.canConfirmInventory && '存货建档与更正', setup?.canRegisterMapping && '账套映射登记', setup?.canMaintainRules && '存货编码规则登记'].filter(Boolean);
-  return <><section className="panel"><h2>本人当前权限</h2><dl className="facts"><dt>可办理事项</dt><dd>{scopes.join('、') || '暂无专项办理权限'}</dd><dt>可领取类别</dt><dd>{names.join('、') || '尚未获得类别领取权'}</dd></dl></section>
-    <section className="panel matrix"><h2>平台职责矩阵</h2><Table label="平台职责矩阵" rows={responsibilities} rowKey={r=>r[0]} columns={ [['岗位或身份',r=>r[0]],['可办理事项',r=>r[1]],['生效与适用范围',r=>r[2]]] }/></section></>;
+  return <><section className="panel ui-panel">
+    <div className="section-head ui-toolbar"><h2>本人当前权限</h2>{action}</div>
+    <dl className="facts"><dt>可办理事项</dt><dd>{scopes.join('、') || '暂无专项办理权限'}</dd><dt>可领取类别</dt><dd>{names.join('、') || '尚未获得类别领取权'}</dd></dl></section>
+    {children}
+    <section className="panel matrix ui-panel"><h2>平台职责矩阵</h2><Table label="平台职责矩阵" rows={responsibilities} rowKey={r=>r[0]} columns={ [['岗位或身份',r=>r[0]],['可办理事项',r=>r[1]],['生效与适用范围',r=>r[2]]] }/></section></>;
 }

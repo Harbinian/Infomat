@@ -1,4 +1,7 @@
+import { bindPrimaryShortcut, loadWorkspace } from '/workspace-ui.js';
 import { makeView, normalizeState, PAGE_SIZE } from './model.js';
+import { destination, fieldAction } from '/directory.js';
+import { validateCatalog } from '/contracts.js';
 import { renderDistribution, renderExactCounts, renderFunnel, fieldCaption } from './charts.js';
 
 const root=document.getElementById('reference-data');
@@ -9,6 +12,20 @@ const sources={mes:'勤哲',u8:'用友 U8',kfu:'接口库'};
 const objectControl=$('#object-control');
 const anchorControl=$('#anchor-control');
 const pageControl=$('#page-control');
+let sourceFieldId = new URLSearchParams(location.search).get('fieldId');
+// Forget the original selection even if the optional directory is still loading.
+for (const control of [objectControl,anchorControl,pageControl]) {
+  control.addEventListener('change', () => {
+    sourceFieldId = null;
+    $('#field-context').hidden = true;
+    for (const link of document.querySelectorAll('#related a[title]')) {
+      const url = new URL(link.href);
+      url.searchParams.delete('field');
+      link.href = url.href;
+      link.removeAttribute('title');
+    }
+  }, { once:true });
+}
 let data;
 let state;
 let cleanDistribution;
@@ -56,19 +73,65 @@ $('#distribution-chart').addEventListener('pointerover',event=>{
   const label=event.target.closest('.field-name[data-tooltip]');
   if(label)$('#selection-detail').textContent=label.getAttribute('data-tooltip');
 });
-try{
-  const response=await fetch('./snapshot.json');if(!response.ok)throw new Error('snapshot');
-  data=await response.json();
-  if(!Array.isArray(data.datasets)||!data.datasets.length)throw new Error('datasets');
-  $('#snapshot-date').textContent=data.snapshotDate;
-  $('#scope-count').textContent=`${data.datasets.length} 个采集对象 · ${data.datasets.reduce((n,d)=>n+d.fields.length,0)} 个字段`;
-  for(const kind of ['form','reference','history','copy','technical']){
-    const group=document.createElement('optgroup');group.label=kinds[kind];
-    for(const dataset of data.datasets.filter(d=>d.kind===kind))option(group,dataset.id,`${dataset.label}（${number.format(dataset.rows)} 条）`);
-    if(group.children.length)objectControl.append(group);
+bindPrimaryShortcut(objectControl);
+async function loadSnapshot() {
+  const response = await fetch('./snapshot.json');
+  if (!response.ok) throw new Error('snapshot');
+  data = await response.json();
+  if (!Array.isArray(data.datasets) || !data.datasets.length) throw new Error('datasets');
+  objectControl.replaceChildren();
+  for (const [kind, label] of Object.entries(kinds)) {
+    const group = document.createElement('optgroup');
+    group.label = label;
+    for (const dataset of data.datasets.filter(d => d.kind === kind)) {
+      option(group, dataset.id, `${dataset.label}（${number.format(dataset.rows)} 条）`);
+    }
+    if (group.children.length) objectControl.append(group);
   }
-  state=normalizeState(data,null);$('#reference-content').hidden=false;render();
-}catch{
-  $('#reference-content').hidden=true;$('#load-error').hidden=false;
-  $('#load-error').textContent='未能读取字段统计快照，请联系门户维护人员核对本机快照。';
+  const params=new URLSearchParams(location.search);
+  const target=params.get('field');
+  const source=params.get('object');
+  const matches=target?data.datasets.filter(d=>(!source||[d.id,d.object].includes(source))&&d.fields.some(f=>f.name===target)):[];
+  state=normalizeState(data, matches.length===1?{version:2,dataset:matches[0].id}:null);
+  const queryNote=$('#field-context');
+  if(target){
+    const i=matches.length===1?makeView(matches[0],state.anchor,0).fields.findIndex(x=>x.field.name===target):-1;
+    if(i>=0)state.page=Math.floor(i/PAGE_SIZE);
+    queryNote.hidden=false;
+    queryNote.textContent=i>=0?'已定位到字段所在页 · '+target:'快照中未找到唯一、可展示的同名字段，请核对采集对象和原字段名。';
+  }
+  const content = $('#reference-content');
+  // The chart needs visible geometry. Hide partial content again if the snapshot is invalid.
+  content.hidden = false;
+  try {
+    render();
+    $('#snapshot-date').textContent = data.snapshotDate;
+    $('#scope-count').textContent = `${data.datasets.length} 个采集对象 · ${data.datasets.reduce((n,d) => n + d.fields.length, 0)} 个字段`;
+  } catch (error) {
+    cleanDistribution?.();
+    cleanFunnel?.();
+    content.hidden = true;
+    throw error;
+  }
 }
+await loadWorkspace({
+  panel: $('#load-error'), primary: objectControl, load: loadSnapshot,
+  loading: '正在加载字段统计快照…',
+  failure: '未能读取字段统计快照。若重试后仍无法加载，请联系门户维护人员核对本机快照。'
+});
+// Related applications are optional. A catalog failure must not block the offline snapshot.
+try {
+  const catalog=await fetch('/api/catalog').then(r=>r.json());
+  if(validateCatalog(catalog))for(const e of catalog.entries.filter(e=>e.theme_group==='data_governance'&&e.access!=='portal')){
+    const action=fieldAction(e);
+    if (!action) continue;
+    const link=document.createElement('a');
+    const url=new URL(destination(e,action.route));
+    if (/^FIELD-[a-f0-9]{64}$/.test(sourceFieldId || '')) {
+      url.searchParams.set('field', sourceFieldId);
+      link.title='返回来源字段';
+    }
+    link.href=url.href;link.textContent=action.label+' ↗';
+    link.target='_blank';link.rel='noopener noreferrer';document.getElementById('related').append(link);
+  }
+} catch { document.getElementById('related').hidden=true; }

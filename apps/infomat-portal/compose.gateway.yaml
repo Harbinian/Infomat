@@ -1,0 +1,17 @@
+# Optional host gateway for an already authorized TLS/identity proxy.
+# This overlay replaces the public binding, never adds another listener.
+services:
+  portal:
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    environment:
+      PORTAL_GATEWAY_DOMAIN: ${PORTAL_GATEWAY_DOMAIN:?Set the controlled parent domain}
+      PORTAL_IDENTITY_ISSUER: ${PORTAL_IDENTITY_ISSUER:?Set the trusted identity issuer}
+      PORTAL_IDENTITY_KEY_FILE: /run/portal/identity-public.pem
+    volumes:
+      - type: bind
+        source: ${PORTAL_IDENTITY_KEY_FILE:?Provide the verified public key file}
+        target: /run/portal/identity-public.pem
+        read_only: true
+        bind:
+          create_host_path: false

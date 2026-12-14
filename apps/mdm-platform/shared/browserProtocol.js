@@ -6,8 +6,8 @@
     {code: 'administration', title: '账号与权限'}
   ].map(Object.freeze));
   const pages = Object.freeze([
-    ['/', '工作台', null],
-    ['/workbench', '工作台', null],
+    ['/', '工作台与权限', null],
+    ['/workbench', '工作台与权限', null],
     ['/catalog', '主数据目录', 'registry'],
     ['/standards', '标准版本', 'registry'],
     ['/quality', '质量台账', 'registry'],
@@ -15,7 +15,7 @@
     ['/editions', '版本领取', 'distribution'],
     ['/accounts', '账号与领取授权', 'administration'],
     ['/directory-access', '组织与员工目录授权', 'administration'],
-    ['/permissions', '职责与权限', 'administration'],
+    ['/permissions', '工作台与权限', null],
     ['/password', '修改本人密码', null]
   ].map(([serverPath, title, group], index) => Object.freeze({
     href: '/app' + serverPath, serverPath, title, group, navigation: group ? index : null

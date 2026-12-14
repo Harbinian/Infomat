@@ -13,18 +13,18 @@ services:
       REVIEW_HOST_PORT: "9992"
       REVIEW_NETWORK: all-ip
       REVIEW_API_ORIGIN: http://api:3093
-      REVIEW_ARCHITECTURE_PATH: /architecture-data/architecture.json
-      REVIEW_MATERIAL_ARCHITECTURE_PATH: /architecture-data/material.json
+      REVIEW_ARCHITECTURE_PATH: /architecture-data/sp2608280001.json
+      REVIEW_MATERIAL_ARCHITECTURE_PATH: /architecture-data/material-26112702.json
     volumes:
       - type: bind
-        source: "${REVIEW_ARCHITECTURE_FILE:?Set REVIEW_ARCHITECTURE_FILE to a local model file}"
-        target: /architecture-data/architecture.json
+        source: ../../artifacts/data-lineage-review-service/architecture/sp2608280001-review.json
+        target: /architecture-data/sp2608280001.json
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: "${REVIEW_MATERIAL_ARCHITECTURE_FILE:?Set REVIEW_MATERIAL_ARCHITECTURE_FILE to a local model file}"
-        target: /architecture-data/material.json
+        source: ../../artifacts/data-lineage-review-service/architecture/material-26112702.json
+        target: /architecture-data/material-26112702.json
         read_only: true
         bind: { create_host_path: false }
     ports:
@@ -48,8 +48,8 @@ services:
     environment:
       REVIEW_HOST_PORT: "9992"
       REVIEW_NETWORK: all-ip
-      REVIEW_ARCHITECTURE_PATH: /architecture-data/architecture.json
-      REVIEW_MATERIAL_ARCHITECTURE_PATH: /architecture-data/material.json
+      REVIEW_ARCHITECTURE_PATH: /architecture-data/sp2608280001.json
+      REVIEW_MATERIAL_ARCHITECTURE_PATH: /architecture-data/material-26112702.json
       REVIEW_POSITION_CATALOG_PATH: /catalog/position-catalog.json
       REVIEW_FIELD_CATALOG_PATH: /catalog/field-catalog.json
       REVIEW_FIELD_ADDENDUM_PATH: /catalog/field-addendum.json
@@ -68,13 +68,13 @@ services:
     networks: [review-api]
     volumes:
       - type: bind
-        source: "${REVIEW_ARCHITECTURE_FILE:?Set REVIEW_ARCHITECTURE_FILE to a local model file}"
-        target: /architecture-data/architecture.json
+        source: ../../artifacts/data-lineage-review-service/architecture/sp2608280001-review.json
+        target: /architecture-data/sp2608280001.json
         read_only: true
         bind: { create_host_path: false }
       - type: bind
-        source: "${REVIEW_MATERIAL_ARCHITECTURE_FILE:?Set REVIEW_MATERIAL_ARCHITECTURE_FILE to a local model file}"
-        target: /architecture-data/material.json
+        source: ../../artifacts/data-lineage-review-service/architecture/material-26112702.json
+        target: /architecture-data/material-26112702.json
         read_only: true
         bind: { create_host_path: false }
       - type: bind

@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { sessionSubject, identityInteger, sameIdentityInteger } = require('./sessionSubject');
 const { readPersonAuthority } = require('./identityMysqlRepository');
+const identity = require('./pairedRelations').relations('directory');
 const { failure, normalizePublication } = require('./publicationSpreadsheet');
 const { officePublicationState, exactColumns, splitIdentityRows, identityParam, planOffice, planMembership, applyOffices, applyMemberships } = require('./officePublication');
 const { detailFields, detailSelect, storedEmployment, directoryEmployment } = require('./directoryPersonnel');
@@ -125,11 +126,11 @@ async function directoryPlan(db, normalized, lock = false, {personnelDetails = f
     }
   } else {
     const authorityLock = lock ? ' FOR SHARE' : '';
-    const [accountRows] = await db.query('SELECT person_id,account_status,' + exactColumns(['person_id']) + ' FROM user_accounts ORDER BY person_id' + authorityLock);
-    const [assignmentRows] = await db.query("SELECT person_id,scope_department_id," + exactColumns(['person_id','scope_department_id']) + " FROM person_roles WHERE assignment_status='active' AND scope_type='department' ORDER BY person_id,role_id" + authorityLock);
+    const [accountRows] = await db.query('SELECT person_id,account_status,' + exactColumns(['person_id']) + ` FROM ${identity.user_accounts} ORDER BY person_id` + authorityLock);
+    const [assignmentRows] = await db.query("SELECT person_id,scope_department_id," + exactColumns(['person_id','scope_department_id']) + ` FROM ${identity.person_roles} WHERE assignment_status='active' AND scope_type='department' ORDER BY person_id,role_id` + authorityLock);
     // publish's request-id read can establish an earlier RR snapshot. Keep this
     // target qualification current and locked on the same transaction connection.
-    const [adminRows] = await db.query("SELECT DISTINCT pr.person_id," + exactColumns(['person_id'],'pr.') + " FROM person_roles pr JOIN roles r ON r.role_id=pr.role_id WHERE pr.assignment_status='active' AND r.role_code='admin' AND r.status='active'" + (lock ? ' FOR SHARE' : ''));
+    const [adminRows] = await db.query("SELECT DISTINCT pr.person_id," + exactColumns(['person_id'],'pr.') + ` FROM ${identity.person_roles} pr JOIN ${identity.roles} r ON r.role_id=pr.role_id WHERE pr.assignment_status='active' AND r.role_code='admin' AND r.status='active'` + (lock ? ' FOR SHARE' : ''));
     const accountState = splitIdentityRows(accountRows, ['person_id']), assignmentState = splitIdentityRows(assignmentRows, ['person_id','scope_department_id']), adminState = splitIdentityRows(adminRows, ['person_id']);
     const accounts = accountState.identities, assignments = assignmentState.identities;
     const adminIds = new Set(adminState.identities.map(row => String(row.person_id)));

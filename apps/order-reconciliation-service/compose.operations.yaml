@@ -1,0 +1,19 @@
+# Explicit opt-in overlay for the existing inventory service.
+services:
+  inventory:
+    environment:
+      ORDER_OPS_ISSUER: ${ORDER_OPS_ISSUER:?Set the trusted operations issuer}
+      ORDER_OPS_PUBLIC_KEY_FILE: /run/ops/public.pem
+      ORDER_OPS_RECOVERY_DIR: /recovery
+    volumes:
+      - type: bind
+        source: ${ORDER_OPS_PUBLIC_KEY_FILE:?Set an existing Ed25519 public key path}
+        target: /run/ops/public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${ORDER_OPS_RECOVERY_DIR:?Set an independent writable recovery directory}
+        target: /recovery
+        bind:
+          create_host_path: false

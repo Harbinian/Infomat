@@ -1,0 +1,868 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Infomat portal directory",
+    "version": "2.0.0"
+  },
+  "paths": {
+    "/api/catalog": {
+      "get": {
+        "operationId": "getCatalog",
+        "responses": {
+          "200": {
+            "description": "Catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Portal-Catalog": {
+                "$ref": "#/components/headers/CatalogDigest"
+              },
+              "X-Portal-View": {
+                "$ref": "#/components/headers/VisibleTiers"
+              }
+            }
+          },
+          "401": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "portalIdentity": []
+          },
+          {
+            "portalBearer": []
+          }
+        ]
+      },
+      "head": {
+        "operationId": "headCatalog",
+        "responses": {
+          "200": {
+            "description": "Headers only",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Portal-Catalog": {
+                "$ref": "#/components/headers/CatalogDigest"
+              },
+              "X-Portal-View": {
+                "$ref": "#/components/headers/VisibleTiers"
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid identity",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "portalIdentity": []
+          },
+          {
+            "portalBearer": []
+          }
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Health",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Portal-Catalog": {
+                "$ref": "#/components/headers/CatalogDigest"
+              }
+            }
+          },
+          "503": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headHealth",
+        "responses": {
+          "200": {
+            "description": "Headers only",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Portal-Catalog": {
+                "$ref": "#/components/headers/CatalogDigest"
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/status": {
+      "get": {
+        "operationId": "getStatus",
+        "responses": {
+          "200": {
+            "description": "Status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Portal-Catalog": {
+                "$ref": "#/components/headers/CatalogDigest"
+              },
+              "X-Portal-View": {
+                "$ref": "#/components/headers/VisibleTiers"
+              }
+            }
+          },
+          "401": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "portalIdentity": []
+          },
+          {
+            "portalBearer": []
+          }
+        ]
+      },
+      "head": {
+        "operationId": "headStatus",
+        "responses": {
+          "200": {
+            "description": "Headers only",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Portal-Catalog": {
+                "$ref": "#/components/headers/CatalogDigest"
+              },
+              "X-Portal-View": {
+                "$ref": "#/components/headers/VisibleTiers"
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid identity",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "portalIdentity": []
+          },
+          {
+            "portalBearer": []
+          }
+        ]
+      }
+    },
+    "/api/services": {
+      "get": {
+        "operationId": "getServices",
+        "responses": {
+          "200": {
+            "description": "Services",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Services"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Portal-Catalog": {
+                "$ref": "#/components/headers/CatalogDigest"
+              }
+            }
+          },
+          "503": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headServices",
+        "responses": {
+          "200": {
+            "description": "Headers only",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Portal-Catalog": {
+                "$ref": "#/components/headers/CatalogDigest"
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Action": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "route": {
+            "type": "string",
+            "pattern": "^/(?!/)"
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "label",
+          "route",
+          "keywords"
+        ],
+        "additionalProperties": false
+      },
+      "Tier": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "label": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "order": {
+            "type": "integer"
+          },
+          "visible_roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 1
+          },
+          "collapse_by_default": {
+            "type": "boolean"
+          },
+          "default_visible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "order",
+          "visible_roles",
+          "collapse_by_default",
+          "default_visible"
+        ],
+        "additionalProperties": false
+      },
+      "Theme": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "label": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "description": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description"
+        ],
+        "additionalProperties": false
+      },
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "category": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "path": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "access": {
+            "enum": [
+              "host",
+              "portal",
+              "loopback",
+              "fixed"
+            ]
+          },
+          "icon": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "color": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "note": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "host": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "legacy_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "base_url": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "summary": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "tier": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "boundary": {
+            "type": "object",
+            "properties": {
+              "owns": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1
+              },
+              "not_owns": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "owns",
+              "not_owns"
+            ],
+            "additionalProperties": false
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "minItems": 1
+          },
+          "theme_group": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "ops_isolation": {
+            "type": "object",
+            "properties": {
+              "restricted_features": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1
+              },
+              "required_role": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "restricted_features",
+              "required_role"
+            ],
+            "additionalProperties": false
+          },
+          "snapshot_meta": {
+            "type": "object",
+            "properties": {
+              "captured_at": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "object_count": {
+                "type": "integer"
+              },
+              "field_count": {
+                "type": "integer"
+              },
+              "is_static": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "captured_at",
+              "object_count",
+              "field_count",
+              "is_static"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "port",
+          "category",
+          "path",
+          "access",
+          "icon",
+          "color",
+          "legacy_id",
+          "base_url",
+          "summary",
+          "tier",
+          "boundary",
+          "actions"
+        ],
+        "additionalProperties": false
+      },
+      "Catalog": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": "2.0.0"
+          },
+          "updated_at": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tier"
+            }
+          },
+          "themes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Theme"
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "updated_at",
+          "tiers",
+          "themes",
+          "entries"
+        ],
+        "additionalProperties": false
+      },
+      "Service": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "category": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "path": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "access": {
+            "enum": [
+              "host",
+              "portal",
+              "loopback",
+              "fixed"
+            ]
+          },
+          "icon": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "color": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "note": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "host": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "label": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "description": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "port",
+          "category",
+          "path",
+          "access",
+          "icon",
+          "color",
+          "label",
+          "description",
+          "tags"
+        ],
+        "additionalProperties": false
+      },
+      "Services": {
+        "type": "object",
+        "properties": {
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Service"
+            }
+          }
+        },
+        "required": [
+          "services"
+        ],
+        "additionalProperties": false
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "const": "ok"
+          },
+          "service": {
+            "const": "infomat-portal"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "status",
+          "service",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "Status": {
+        "type": "object",
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "scope": {
+            "const": "webpage"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "state": {
+                  "enum": [
+                    "reachable",
+                    "unreachable",
+                    "unexpected"
+                  ]
+                },
+                "httpStatus": {
+                  "type": "integer"
+                },
+                "durationMs": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "scope",
+          "services"
+        ],
+        "additionalProperties": false
+      },
+      "Failure": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {
+      "portalIdentity": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Infomat-Identity",
+        "description": "Trusted Ed25519 assertion, audience infomat-portal."
+      },
+      "portalBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "headers": {
+      "CatalogDigest": {
+        "description": "SHA-256 of the complete active catalog.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "VisibleTiers": {
+        "description": "Identifiers of visible tiers in display order.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_,-]*$"
+        }
+      },
+      "RequestId": {
+        "description": "Correlation identifier for this request.",
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

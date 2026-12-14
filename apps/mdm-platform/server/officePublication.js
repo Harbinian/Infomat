@@ -1,5 +1,6 @@
 // Manual directory publications alone establish office ownership and membership.
 const { identityInteger, sameIdentityInteger } = require('./sessionSubject');
+const pendingTasks = require('./pairedRelations').relations('directory');
 const key = value => String(value || '').trim().toLowerCase();
 
 // Internal decimal bindings keep a prepared statement's integer parameter types
@@ -32,7 +33,7 @@ async function officePublicationState(db, lock) {
   const suffix = lock ? ' FOR UPDATE' : '';
   const [officeRows] = await db.query('SELECT org_unit_id,org_unit_code,org_unit_name,org_type,department_id,manager_person_id,status,' + exactColumns(['org_unit_id','department_id','manager_person_id']) + ' FROM org_unit ORDER BY org_unit_id' + suffix);
   const [membershipRows] = await db.query('SELECT office_id,person_id,status,' + exactColumns(['office_id','person_id']) + ' FROM office_membership ORDER BY office_id,person_id' + suffix);
-  const [pendingRows] = await db.query("SELECT a.todo_id,a.office_id,a.assignee_person_id," + exactColumns(['todo_id','office_id','assignee_person_id'],'a.') + " FROM mdm_todo_office_assignments a JOIN mdm_todos t ON t.id=a.todo_id WHERE t.status='pending' ORDER BY a.todo_id" + (lock ? ' FOR SHARE' : ''));
+  const [pendingRows] = await db.query("SELECT a.todo_id,a.office_id,a.assignee_person_id," + exactColumns(['todo_id','office_id','assignee_person_id'],'a.') + ` FROM ${pendingTasks.mdm_todo_office_assignments} a JOIN ${pendingTasks.mdm_todos} t ON t.id=a.todo_id WHERE t.status='pending' ORDER BY a.todo_id` + (lock ? ' FOR SHARE' : ''));
   const offices = splitIdentityRows(officeRows, ['org_unit_id','department_id','manager_person_id']);
   const memberships = splitIdentityRows(membershipRows, ['office_id','person_id']);
   const pending = splitIdentityRows(pendingRows, ['todo_id','office_id','assignee_person_id']);

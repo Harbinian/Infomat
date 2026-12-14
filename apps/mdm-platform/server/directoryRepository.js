@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const {sessionSubject,identityInteger,sameIdentityInteger} = require('./sessionSubject');
 const {readPersonAuthority} = require('./identityMysqlRepository');
+const identity = require('./pairedRelations').relations('directory');
 const {directoryPlan,applyDirectory} = require('./publicationRepository');
 const {SCHEMA_VERSION,hash,error,id,normalizeChange,rowFor,prepareChange} = require('./directoryContract');
 const {detailSelect,directoryEmployment} = require('./directoryPersonnel');
@@ -34,10 +35,10 @@ async function readDirectorySnapshot(db, {includeContacts = false, lock = false,
 async function lockDirectoryActor(db, actor, directoryAccess = null) {
   const subject = sessionSubject(actor), personId = identityInteger(subject.personId);
   if (!personId || subject.kind === 'system_admin') throw error('当前账号无权维护组织与人员目录', 'DIRECTORY_ACCESS_DENIED', 403);
-  await db.execute('SELECT account_id FROM user_accounts WHERE person_id=CAST(? AS SIGNED) FOR SHARE',[String(personId)]);
+  await db.execute(`SELECT account_id FROM ${identity.user_accounts} WHERE person_id=CAST(? AS SIGNED) FOR SHARE`,[String(personId)]);
   await db.execute('SELECT person_id FROM person WHERE person_id=CAST(? AS SIGNED) FOR UPDATE',[String(personId)]);
-  await db.execute('SELECT person_role_id FROM person_roles WHERE person_id=CAST(? AS SIGNED) FOR SHARE',[String(personId)]);
-  const authority = await readPersonAuthority(db,actor,personId,{currentRead:true});
+  await db.execute(`SELECT person_role_id FROM ${identity.person_roles} WHERE person_id=CAST(? AS SIGNED) FOR SHARE`,[String(personId)]);
+  const authority = await readPersonAuthority(db,actor,personId,{currentRead:true,consumer:'directory'});
   if (!authority.valid || authority.user.employment_status !== 'active' ||
       (directoryAccess === null ? authority.readOnly || !authority.permissions.has('directory:maintain') : directoryAccess !== 'maintain')) {
     throw error('账号或目录维护授权已变化，请重新登录核对', 'DIRECTORY_ACCESS_CHANGED', 403);

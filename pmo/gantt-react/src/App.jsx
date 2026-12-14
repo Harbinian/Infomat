@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import DashboardCards from './components/DashboardCards';
+import WorkspaceTabs from './components/WorkspaceTabs';
+import { boardViews, taskViews, deliveryViews, workspaceView } from './utils/workspaceRoutes';
 import FilterBar from './components/FilterBar';
 import PMODatePicker from './components/PMODatePicker';
 import WBSQualityBanner from './components/WBSQualityBanner';
@@ -18,45 +20,17 @@ import StandardGapOperationsView from './components/StandardGapOperationsView';
 import WeeklyIssueLedger from './components/WeeklyIssueLedger';
 import { AmendmentControls } from './components/TaskAmendments';
 import { buildAmendmentIndex, filterAmendedTasks, loadTaskAmendments, taskAmendment } from './utils/taskAmendments';
-import { buildTaskTree, applyFilters, normalizeTasks, analyzeTasks, computeProjectRange, formatDate, parseDate, filterTasksByExpansion } from './utils/dateUtils';
+import { buildTaskTree, applyFilters, normalizeTasks, analyzeTasks, computeProjectRange, formatDate, parseDate, visibleGanttRows } from './utils/dateUtils';
 import { buildDeliverableIndex, deliverableStorageKey } from './utils/deliverableIndex.js';
 import { buildPhaseGates } from './utils/phaseGateUtils.js';
-import { transitionDeliverableStatus } from './utils/deliverableWorkflow.js';
+import { isExecutionStandardGap, transitionDeliverableStatus } from './utils/deliverableWorkflow.js';
 import { useDeliverableFsEvents } from './hooks/useDeliverableFs.js';
 import './App.css';
 
-const DEFAULT_FILTERS = { year: 'all', mainline: 'all', department: 'all', vendor: 'all', risk: 'all', type: 'all', milestone: 'all', search: '', wbsDepth: 'all', taskKind: 'all' };
+const DEFAULT_FILTERS = { year: 'all', mainline: 'all', department: 'all', vendor: 'all', risk: 'all', type: 'all', milestone: 'all', search: '', wbsDepth: 'all', taskKind: 'all', standardGap: 'all' };
 const EVIDENCE_STORAGE_KEY = 'pmo-deliverable-evidence-v1';
 const EVIDENCE_DB_NAME = 'pmo-deliverable-evidence-db';
 const EVIDENCE_STORE_NAME = 'evidenceFiles';
-const PMO_VIEW_LABELS = [
-  { key: 'pmo', label: 'PMO周会' },
-  { key: 'weekly-issues', label: '周会事项' },
-  { key: 'tasks', label: '任务清单' },
-  { key: 'deliverables', label: '交付物台账' },
-  { key: 'phasegates', label: '阶段门' },
-  { key: 'standard-governance', label: '标准治理' },
-  { key: 'thisweek', label: '本周交付物' },
-  { key: 'overdue', label: '延期交付物' },
-];
-
-const TOP_LEVEL_PAGES = [
-  { key: 'gantt', label: '甘特图' },
-  { key: 'pmo', label: 'PMO 项目看板' },
-  { key: 'procedure', label: '流程地图' },
-];
-
-const PAGE_META = {
-  gantt: { title: 'PMO 项目看板 · 甘特图', hash: '#/gantt' },
-  pmo: { title: 'PMO 项目看板', hash: '#/pmo' },
-  procedure: { title: '流程地图驾驶舱', hash: '#/procedure-dashboard' },
-};
-
-function getInitialPage() {
-  if (window.location.hash === '#/pmo') return 'pmo';
-  if (['#/procedure-dashboard', '#/procedure'].includes(window.location.hash)) return 'procedure';
-  return 'gantt';
-}
 
 function loadStoredEvidence() {
   try {
@@ -188,10 +162,14 @@ export default function App() {
   const [actionBusy, setActionBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [page, setPage] = useState(getInitialPage);
+  const [page, setPage] = useState(() => workspaceView(window.location));
+  const taskView = taskViews.find(item => item.key === page);
+  const deliveryView = deliveryViews.find(item => item.key === page);
+  const boardView = boardViews.find(item => item.key === page);
+  const pageTitle = page === 'procedure' ? '流程地图驾驶舱 · 历史参考'
+    : `PMO 项目看板 · ${(taskView || deliveryView || boardView).label}`;
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [view, setView] = useState('all');
-  const [pmoView, setPmoView] = useState('pmo');
   const [selectedNodeKey, setSelectedNodeKey] = useState(null);
   const [monthWidth, setMonthWidth] = useState(82);
   const [showMilestonePanel, setShowMilestonePanel] = useState(false);
@@ -202,7 +180,6 @@ export default function App() {
   const [evidenceMap, setEvidenceMap] = useState(loadStoredEvidence);
   const [ledgerFilters, setLedgerFilters] = useState({});
   const [ledgerSort, setLedgerSort] = useState({ key: 'plannedFinish', direction: 'asc' });
-  const [taskFilters, setTaskFilters] = useState({});
   const [standardBucket, setStandardBucket] = useState('all');
   const [localTransitions, setLocalTransitions] = useState({});
   const [projectGovernance, setProjectGovernance] = useState({ status: 'loading', data: null, error: null });
@@ -255,14 +232,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => setPage(getInitialPage());
+    const onHashChange = () => {
+      setPage(workspaceView(window.location));
+      setSelectedNodeKey(null);
+      setSelectedDeliverable(null);
+      setShowMilestonePanel(false);
+    };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   useEffect(() => {
-    document.title = PAGE_META[page]?.title || PAGE_META.gantt.title;
-  }, [page]);
+    document.title = pageTitle;
+  }, [pageTitle]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -315,16 +297,18 @@ export default function App() {
   const activeAmendmentBatch = amendmentBatches.find(batch => batch.id === amendmentBatchId) || amendmentBatches[0] || null;
   const amendmentIndex = useMemo(() => buildAmendmentIndex(allTasks, activeAmendmentBatch), [allTasks, activeAmendmentBatch]);
   const amendmentFilterActive = onlyAmended && amendmentState.status === 'ready' && !amendmentIndex.issues.length && Boolean(activeAmendmentBatch);
-  const amendmentLedgerTasks = useMemo(() => amendmentFilterActive ? filterAmendedTasks(allTasks, amendmentIndex) : allTasks, [allTasks, amendmentIndex, amendmentFilterActive]);
-
-  const filteredTasks = useMemo(() => {
-    if (!allTasks.length) return [];
+  const matchingTasks = useMemo(() => {
     const result = applyFilters(allTasks, filters, view);
-    return amendmentFilterActive ? filterAmendedTasks(result, amendmentIndex, true, allTasks) : result;
-  }, [allTasks, filters, view, amendmentFilterActive, amendmentIndex]);
+    return filters.standardGap === 'yes' ? result.filter(isExecutionStandardGap) : result;
+  }, [allTasks, filters, view]);
+
+  // The ledger counts matches. Only the paired tree and timeline add context.
+  const filteredTasks = useMemo(() => amendmentFilterActive
+    ? filterAmendedTasks(matchingTasks, amendmentIndex)
+    : matchingTasks, [matchingTasks, amendmentFilterActive, amendmentIndex]);
 
   const displayTasks = useMemo(
-    () => filterTasksByExpansion(filteredTasks, treeData.map),
+    () => visibleGanttRows(filteredTasks, treeData.roots),
     [filteredTasks, treeData]
   );
 
@@ -355,9 +339,14 @@ export default function App() {
     setSelectedNodeKey(null);
     setSelectedDeliverable(null);
     setShowMilestonePanel(false);
-    const normalizedPage = PAGE_META[nextPage] ? nextPage : 'gantt';
-    setPage(normalizedPage);
-    window.location.hash = PAGE_META[normalizedPage].hash;
+    if (nextPage === 'standard-governance') setStandardBucket('all');
+    if (nextPage !== 'phasegates') setLedgerFilters(prev => {
+      if (!prev.gateStatus) return prev;
+      const next = { ...prev };
+      delete next.gateStatus;
+      return next;
+    });
+    window.location.hash = nextPage === 'procedure' ? '#/procedure-dashboard' : `#/${nextPage}`;
   }, []);
 
   const handleViewChange = useCallback((newView) => {
@@ -487,11 +476,13 @@ export default function App() {
       return;
     }
     if (target.page === 'pmo') {
-      handlePageChange('pmo');
-      if (target.pmoView) setPmoView(target.pmoView);
+      handlePageChange(target.pmoView || 'pmo');
       if (target.ledgerFilters) setLedgerFilters(target.ledgerFilters);
       if (target.gateStatus) setLedgerFilters(prev => ({ ...prev, gateStatus: target.gateStatus }));
-      if (target.taskFilters) setTaskFilters(target.taskFilters);
+      if (target.taskFilters) {
+        setView('all');
+        setFilters({ ...DEFAULT_FILTERS, ...target.taskFilters });
+      }
       if (target.standardBucket) setStandardBucket(target.standardBucket);
     }
   }, [handlePageChange, handleViewChange]);
@@ -581,12 +572,14 @@ export default function App() {
   }, [loadProjectData]);
 
   const handleOpenStandardTask = useCallback((task) => {
-    setTaskFilters({
+    setView('all');
+    setFilters({
+      ...DEFAULT_FILTERS,
       standardGap: 'yes',
       search: task?.wbs || task?.name || '',
     });
-    setPmoView('tasks');
-  }, []);
+    handlePageChange('tasks');
+  }, [handlePageChange]);
 
   const subtitle = useMemo(() => {
     if (!allTasks.length) return '';
@@ -610,8 +603,8 @@ export default function App() {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  if (page !== 'procedure' && loading) return <div className="loading">数据加载中</div>;
-  if (page !== 'procedure' && error) return <div className="loading">数据加载失败：{error}</div>;
+  if (page !== 'procedure' && loading) return <div className="loading ui-empty" role="status">数据加载中</div>;
+  if (page !== 'procedure' && error) return <div className="loading ui-error" role="alert">数据加载失败：{error}</div>;
 
   const amendmentControls = <AmendmentControls status={amendmentState.status} batches={amendmentBatches}
     batch={activeAmendmentBatch} index={amendmentIndex} onlyAmended={amendmentFilterActive}
@@ -619,11 +612,7 @@ export default function App() {
     onOnlyChange={setOnlyAmended} onHighlightChange={setHighlightAmended} />;
 
   const renderPMOContent = () => {
-    switch (pmoView) {
-      case 'tasks':
-        return <>{amendmentControls}<TaskLedger tasks={amendmentLedgerTasks} filters={taskFilters}
-          amendmentIndex={amendmentIndex} amendmentBatch={activeAmendmentBatch}
-          highlightAmended={highlightAmended} onSelectTask={handleSelect} /></>;
+    switch (page) {
       case 'weekly-issues':
         return <WeeklyIssueLedger tasks={allTasks} deliverables={deliverablesWithEvidence} phaseGates={phaseGates} pmoDate={pmoDate} roster={roster} />;
       case 'deliverables':
@@ -649,14 +638,11 @@ export default function App() {
         return <ThisWeekDeliverables deliverables={deliverablesWithEvidence} pmoDate={pmoDate} onSelectDeliverable={handleSelectDeliverable} />;
       case 'overdue':
         return <OverdueDeliverables deliverables={deliverablesWithEvidence} pmoDate={pmoDate} onSelectDeliverable={handleSelectDeliverable} />;
-      case 'pmo':
-        return <PMOWeeklyView deliverables={deliverablesWithEvidence} phaseGates={phaseGates} tasks={allTasks} pmoDate={pmoDate} projectGovernance={projectGovernance} onSelectDeliverable={handleSelectDeliverable} />;
       default:
         return <PMOWeeklyView deliverables={deliverablesWithEvidence} phaseGates={phaseGates} tasks={allTasks} pmoDate={pmoDate} projectGovernance={projectGovernance} onSelectDeliverable={handleSelectDeliverable} />;
     }
   };
 
-  const pageTitle = PAGE_META[page]?.title || PAGE_META.gantt.title;
   const headerSubtitle = page === 'procedure' ? '' : subtitle;
 
   return (
@@ -668,36 +654,51 @@ export default function App() {
             {headerSubtitle && <div className="subtitle">{headerSubtitle}</div>}
             {page !== 'procedure' && planScopeNote && <div className="subtitle">{planScopeNote}</div>}
           </div>
-          <div className="page-tabs">
-            {TOP_LEVEL_PAGES.map(item => (
-              <button key={item.key} className={page === item.key ? 'active' : ''} onClick={() => handlePageChange(item.key)} type="button">
-                {item.label}
-              </button>
-            ))}
-            {import.meta.env.DEV && <button type="button" onClick={() => window.location.assign('/project-rewards/')}>
-              里程碑考核（演练）
-            </button>}
+          <nav className="page-tabs" aria-label="主导航">
+            <button type="button" aria-pressed={Boolean(taskView)} className={taskView ? 'active' : ''}
+              onClick={() => handlePageChange(taskView?.key || 'gantt')}>任务工作区</button>
+            <button type="button" aria-pressed={Boolean(boardView || deliveryView)} className={boardView || deliveryView ? 'active' : ''}
+              onClick={() => handlePageChange('pmo')}>PMO 项目看板</button>
+            <button type="button" popoverTarget="pmo-reference" className={page === 'procedure' ? 'active' : ''}>更多</button>
+          </nav>
+          <div id="pmo-reference" popover="auto" className="ui-panel">
+            <h2>历史参考与演练</h2>
+            <div className="ui-toolbar">
+              <button type="button" className="ui-button" popoverTarget="pmo-reference" popoverTargetAction="hide"
+                onClick={() => handlePageChange('procedure')}>流程地图（历史参考）</button>
+              {import.meta.env.DEV && <a className="ui-button" href="/project-rewards/">里程碑考核（演练）</a>}
+            </div>
           </div>
         </div>
       </div>
 
-      {page === 'gantt' ? (
+      {taskView ? (
         <>
+          <WorkspaceTabs label="任务工作区" items={taskViews} selected={page} onSelect={handlePageChange}>
+            <button className="ui-button" type="button" onClick={() => {
+              setFilters(DEFAULT_FILTERS);
+              setView('all');
+              setOnlyAmended(false);
+            }}>重置筛选</button>
+          </WorkspaceTabs>
           <FilterBar tasks={allTasks} filters={filters} view={view}
             onFilterChange={handleFilterChange} onViewChange={handleViewChange} />
           {amendmentControls}
 
-          <div className="main-container">
-            <TaskTree tasks={filteredTasks} treeMap={treeData.map}
-              wbsDepth={filters.wbsDepth}
+          {page === 'tasks' ? (
+            <TaskLedger tasks={filteredTasks} filters={filters}
+              amendmentIndex={amendmentIndex} amendmentBatch={activeAmendmentBatch}
+              highlightAmended={highlightAmended} onSelectTask={handleSelect} />
+          ) : <div className="main-container">
+            <TaskTree tasks={displayTasks}
               amendmentIndex={amendmentIndex} amendmentBatch={activeAmendmentBatch} highlightAmended={highlightAmended}
               selectedNodeKey={selectedNodeKey} onSelect={handleSelect} onToggle={handleToggle} />
 
-            <GanttChart tasks={displayTasks} treeMap={treeData.map}
+            <GanttChart tasks={displayTasks}
               monthWidth={monthWidth} selectedNodeKey={selectedNodeKey}
               amendmentIndex={amendmentIndex} amendmentBatch={activeAmendmentBatch} highlightAmended={highlightAmended}
               onSelect={handleSelect} onZoomChange={handleZoom} />
-          </div>
+          </div>}
 
           <MilestoneList tasks={filteredTasks} show={showMilestonePanel}
             onClose={() => setShowMilestonePanel(false)} />
@@ -712,13 +713,14 @@ export default function App() {
           <WBSQualityBanner rawTasks={rawTasks} />
           <DashboardCards tasks={allTasks} deliverables={deliverablesWithEvidence} phaseGates={phaseGates} pmoDate={pmoDate} onCardClick={handleDashboardCardNavigate} />
           <PMODatePicker pmoDate={pmoDate} onDateChange={setPmoDate} projectStart={projectStart} />
-          <div className="pmo-view-tabs">
-            {PMO_VIEW_LABELS.map(item => (
-              <button key={item.key} className={pmoView === item.key ? 'active' : ''} onClick={() => { setPmoView(item.key); if (item.key === 'standard-governance') setStandardBucket('all'); if (item.key !== 'phasegates') setLedgerFilters(prev => { if (!prev.gateStatus) return prev; const next = { ...prev }; delete next.gateStatus; return next; }); }} type="button">
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <WorkspaceTabs label="项目看板" items={boardViews} selected={deliveryView ? 'deliverables' : page}
+            onSelect={handlePageChange} />
+          {deliveryView && <WorkspaceTabs label="交付跟踪" items={deliveryViews} selected={page}
+            onSelect={handlePageChange}>
+            <span className="delivery-scope">{page === 'deliverables'
+              ? '受控交付物与计划候选分列。'
+              : '含各等级的受控交付物和计划候选，按观察日期筛选。'}</span>
+          </WorkspaceTabs>}
           {renderPMOContent()}
           {selectedDisplayDeliverable && (
             <DeliverableDetail
@@ -735,7 +737,7 @@ export default function App() {
           )}
         </div>
       )}
-      {selectedTask && (page === 'gantt' || (page === 'pmo' && pmoView === 'tasks')) && <TaskDetail
+      {selectedTask && taskView && <TaskDetail
         task={selectedTask} amendment={taskAmendment(selectedTask, amendmentIndex)} amendmentBatch={activeAmendmentBatch}
         onClose={() => setSelectedNodeKey(null)} />}
     </>

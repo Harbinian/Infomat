@@ -3,6 +3,7 @@ import { isIPv4 } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
+export const atlasDigest = 'e8feaa790e8d3333c4a96c6f88c22b517ba14a4a54049e2f434024e25d450976';
 export const snapshotPaths = {
     CATALOG_PATH:'review-catalog.json', POSITION_CATALOG_PATH:'position-catalog.json',
     FIELD_CATALOG_PATH:'field-catalog-20261110.json', FIELD_ADDENDUM_PATH:'field-addendum-20261110.json',

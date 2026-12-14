@@ -333,7 +333,6 @@ button { transition: all 0.12s ease; }
   align-items: stretch;
   overflow: hidden;
   background: var(--panel-2);
-  border-bottom: 1px solid var(--line);
 }
 .month-header-wrap { flex: 1; overflow: hidden; }
 .month-header-wrap canvas { display: block; }
@@ -1647,3 +1646,20 @@ tr.dlv-high-risk { border-left: 3px solid var(--focus); }
 :root .filter-bar select:focus, :root .filter-bar input:focus { outline-color: #83b790; border-color: #75906d; }
 :root .quick-filter.active, :root .level-btn.active { background: #365c43; color: #fff; }
 /* End Infomat workspace presentation */
+
+#pmo-reference {
+  inset: auto;
+  top: var(--ui-space-6);
+  right: var(--ui-space-6);
+  padding: var(--ui-space-4);
+  color: var(--ui-text);
+}
+#pmo-reference h2 {
+  font: inherit;
+  font-weight: bold;
+  margin-bottom: var(--ui-space-3);
+}
+.delivery-scope {
+  color: var(--ui-muted);
+  margin-inline-start: var(--ui-space-2);
+}

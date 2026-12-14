@@ -71,13 +71,12 @@ function batchHeading(batch){
  $('batch-time').textContent=batch?`${time(batch.startedAt)}${batch.finishedAt?` → ${time(batch.finishedAt)}`:''}（北京时间）`:'—';
  $('ledger-link').href=state.batchId?`/?batch=${encodeURIComponent(state.batchId)}`:'/';
  $('quantity-link').href=state.batchId?`/quantity-review?batch=${encodeURIComponent(state.batchId)}`:'/quantity-review';
- $('checks-link').href=state.batchId?`/order-checks?batch=${encodeURIComponent(state.batchId)}`:'/order-checks';
  $('materials-link').href=state.batchId?`/material-checks?batch=${encodeURIComponent(state.batchId)}`:'/material-checks';
  if(state.batchId)history.replaceState(null,'',`/legacy-statistics?batch=${encodeURIComponent(state.batchId)}`);
 }
 async function loadStatistics(){
  const request=++state.request,batch=state.batches.find(item=>item.id===state.batchId);batchHeading(batch);clear('正在读取统计…');
- if(batch?.status!=='succeeded'){const text=batch?.status==='failed'?'本次盘点失败，没有有效异常统计。':batch?.status==='running'?'本次盘点正在执行，全部必要读取和结果保存成功后才能统计。':'尚无盘点记录，请先从订单核对明细发起全量盘点。';clear(text);message(text,batch?.status==='failed');return;}
+ if(batch?.status!=='succeeded'){const text=batch?.status==='failed'?'本次盘点失败，没有有效异常统计。':batch?.status==='running'?'本次盘点正在执行，全部必要读取和结果保存成功后才能统计。':'尚无可查询的盘点记录。';clear(text);message(text,batch?.status==='failed');return;}
  message('正在读取所选盘点记录的统计…');
  try{const data=await api(`/api/batches/${encodeURIComponent(batch.id)}/anomalies`);if(request!==state.request)return;validate(data,batch);state.data=data;render();}catch(error){if(request!==state.request)return;clear('统计读取失败，请点击“刷新统计”重试。');message(error.message,true);}
 }
@@ -92,6 +91,6 @@ $('batch-select').addEventListener('change',event=>{state.batchId=event.target.v
 $('refresh-statistics').addEventListener('click',refresh);
 refresh();
 
-const chainLink=document.getElementById("chain-link"),chainAnchor=document.getElementById("checks-link")||document.getElementById("quantity-link");
+const chainLink=document.getElementById("chain-link"),chainAnchor=document.getElementById("quantity-link");
 function syncChainLink(){const batch=new URL(chainAnchor.href).searchParams.get("batch");chainLink.href="/chain-checks"+(batch?"?batch="+encodeURIComponent(batch):"");document.getElementById("processing-link").href="/processing-checks"+(batch?"?batch="+encodeURIComponent(batch):"");}
 new MutationObserver(syncChainLink).observe(chainAnchor,{attributes:true,attributeFilter:["href"]});syncChainLink();

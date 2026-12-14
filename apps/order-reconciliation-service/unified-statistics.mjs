@@ -1,3 +1,4 @@
+import {readPagination,validateQueryKeys} from './check-query.mjs';
 import {inflateSync} from 'node:zlib';
 import {DatabaseSync} from 'node:sqlite';
 import {spawn} from 'node:child_process';
@@ -59,13 +60,12 @@ export async function buildUnifiedStatistics(stage,batchId,frozen,result,persist
 }
 export function statisticsFilters(params,{detail=false}={}){
  const allowed=detail?['batch','id']:['batch','family','classification','priority','category','salesOrder','productionOrder','month','page','pageSize'];
- for(const key of params.keys())if(!allowed.includes(key)||params.getAll(key).length!==1)throw new Error('INVALID_QUERY');
+ validateQueryKeys(params,allowed);
  const batch=params.get('batch');if(!validId(batch))throw new Error('INVALID_QUERY');
  if(detail){const id=params.get('id');if(!id||id.length>1000)throw new Error('INVALID_QUERY');return {batch,id};}
  const f={batch};for(const key of ['family','classification','priority','category','salesOrder','productionOrder','month'])f[key]=params.get(key)||'';
  if(!['','confirmed_record_difference','pending_evidence'].includes(f.classification)||!['','P1','P2','P3','P4'].includes(f.priority)||!/^([a-z-]{1,60})?$/.test(f.family)||f.category.length>500||f.salesOrder.length>128||f.productionOrder.length>128||!/^(?:\d{4}-(?:0[1-9]|1[0-2])|unknown)?$/.test(f.month))throw new Error('INVALID_QUERY');
- f.page=Number(params.get('page')||1);f.pageSize=Number(params.get('pageSize')||50);
- if(!Number.isSafeInteger(f.page)||f.page<1||f.page>1000000||![20,50,100].includes(f.pageSize))throw new Error('INVALID_PAGE');return f;
+ return {...f,...readPagination(params)};
 }
 export class UnifiedStore{
  constructor(db,getBatch,root){this.db=db;this.getBatch=getBatch;this.root=root;this.connections=new Map();db.exec('CREATE TABLE IF NOT EXISTS unified_reviews(batch_id TEXT PRIMARY KEY REFERENCES batches(id),payload TEXT NOT NULL);');}

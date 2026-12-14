@@ -1,5 +1,6 @@
 const { mdmMysqlSchemaSql, splitSqlStatements } = require('./mysqlSchema');
 const { ACCESS_MODEL_VERSION } = require('./roleDefinitions');
+const { relations } = require('./pairedRelations');
 const systemAdmin = require('./systemAdminIdentity');
 const { sessionSubject, identityInteger, sameIdentityInteger } = require('./sessionSubject');
 const {
@@ -157,7 +158,7 @@ function assignmentAuthority(assignments = []) {
 
 // Caller owns the existing account/person/assignment locks and transaction.
 // Each invocation reads current qualifications on that exact connection.
-async function readPersonAuthority(db, session, personId, { currentRead = false, includeFieldConstraints = false, accessModelVersion = ACCESS_MODEL_VERSION } = {}) {
+async function readPersonAuthority(db, session, personId, { currentRead = false, includeFieldConstraints = false, accessModelVersion = ACCESS_MODEL_VERSION, consumer='master' } = {}) {
   const subject = sessionSubject(session);
   if (subject.kind !== 'person' || !sameIdentityInteger(subject.personId, personId)) return { valid: false };
   // Only identity SELECTs pass through this adapter. Locking reads bypass an
@@ -169,7 +170,7 @@ async function readPersonAuthority(db, session, personId, { currentRead = false,
       return db.execute(`${sql.trim()} FOR SHARE`, params);
     }
   } : db;
-  const identity = makeIdentityMysqlRepository(reader, { accessModelVersion });
+  const identity = makeIdentityMysqlRepository(reader, { accessModelVersion, consumer });
   const validation = await identity.validateSession(session);
   if (!validation.valid || !validation.user) return includeFieldConstraints ? { valid: false, reason: validation.reason } : { valid: false };
   if (validation.user.must_change_password) return includeFieldConstraints ? { valid: false, passwordChangeRequired: true } : { valid: false };
@@ -422,7 +423,9 @@ async function migrateLegacyIdentityToPersonIdentity(pool) {
   await migrateLegacyBusinessUsersToPersons(pool);
 }
 
-function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_VERSION } = {}) {
+function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_VERSION, consumer='master' } = {}) {
+  const source=relations(consumer);
+  const contactFields=source.person==='person' ? 'p.mobile, p.email' : 'NULL AS mobile, NULL AS email';
   async function getUserRoleCodes(userId, legacyRole) {
     if (systemAdmin.accountId(userId)) {
       const user = await systemAdmin.getSystemAdmin(pool, userId);
@@ -437,8 +440,8 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
              pr.authorization_basis AS authorizationBasis,
              DATE_FORMAT(pr.effective_from,'%Y-%m-%d') AS effectiveFrom,
              DATE_FORMAT(pr.effective_to,'%Y-%m-%d') AS effectiveTo
-      FROM person_roles pr
-      JOIN roles r ON pr.role_id = r.role_id
+      FROM ${source.person_roles} pr
+      JOIN ${source.roles} r ON pr.role_id = r.role_id
       WHERE pr.person_id=CAST(? AS SIGNED)
         AND r.status='active'
         AND r.model_version=?
@@ -453,8 +456,8 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
   async function getDirectRoleIds(userId) {
     return (await rows(pool, `
       SELECT pr.role_id, CAST(pr.role_id AS CHAR) AS role_id
-      FROM person_roles pr
-      JOIN roles r ON r.role_id=pr.role_id
+      FROM ${source.person_roles} pr
+      JOIN ${source.roles} r ON r.role_id=pr.role_id
       WHERE pr.person_id=CAST(? AS SIGNED)
         AND r.status='active'
         AND r.model_version=?
@@ -471,7 +474,7 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
     async function collect(roleId) {
       if (!roleId || allRoleIds.has(roleId)) return;
       allRoleIds.add(roleId);
-      const parent = await first(executor, 'SELECT parent_role_id, CAST(parent_role_id AS CHAR) AS parent_role_id FROM roles WHERE role_id=CAST(? AS SIGNED)', [identityReadParam(roleId)]);
+      const parent = await first(executor, `SELECT parent_role_id, CAST(parent_role_id AS CHAR) AS parent_role_id FROM ${source.roles} WHERE role_id=CAST(? AS SIGNED)`, [identityReadParam(roleId)]);
       if (parent && parent.parent_role_id) await collect(normalizeIdentityRead(parent, ['parent_role_id']).parent_role_id);
     }
 
@@ -494,8 +497,8 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
     const placeholders = allRoleIds.map(() => 'CAST(? AS SIGNED)').join(',');
     const permissionRows = await rows(pool, `
       SELECT p.perm_code, p.field_constraints, rp.effect
-      FROM role_permissions rp
-      JOIN permissions p ON rp.perm_id = p.perm_id
+      FROM ${source.role_permissions} rp
+      JOIN ${source.permissions} p ON rp.perm_id = p.perm_id
       WHERE rp.role_id IN (${placeholders})
       ORDER BY rp.effect ASC
     `, allRoleIds.map(identityReadParam));
@@ -522,10 +525,10 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
       const policyReady = (await require('./departmentAccountability').policyState(pool)).ready;
       const accountable = policyReady && await first(pool, `
         SELECT CAST(pr.person_role_id AS CHAR) AS person_role_id
-        FROM person_roles pr JOIN roles r ON r.role_id=pr.role_id
-        JOIN person p ON p.person_id=pr.person_id
-        JOIN departments d ON d.id=pr.scope_department_id AND d.id=p.current_department_id
-        JOIN user_accounts ua ON ua.person_id=p.person_id
+        FROM ${source.person_roles} pr JOIN ${source.roles} r ON r.role_id=pr.role_id
+        JOIN ${source.person} p ON p.person_id=pr.person_id
+        JOIN ${source.departments} d ON d.id=pr.scope_department_id AND d.id=p.current_department_id
+        JOIN ${source.user_accounts} ua ON ua.person_id=p.person_id
         JOIN schema_migrations sm ON sm.migration_key='2026-10-19-department-accountability-v1'
         WHERE pr.person_id=CAST(? AS SIGNED) AND r.role_code='department_mdm_reviewer'
           AND r.status='active' AND r.model_version=? AND pr.assignment_status='active'
@@ -571,8 +574,7 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
         p.employee_no,
         p.person_name,
         CAST(p.current_department_id AS CHAR) AS current_department_id,
-        p.mobile,
-        p.email,
+        ${contactFields},
         p.employment_status,
         p.status,
         CAST(ua.account_id AS CHAR) AS account_id,
@@ -582,9 +584,9 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
         ua.account_status,
         CAST(ua.auth_version AS CHAR) AS auth_version,
         d.name AS department_name
-      FROM user_accounts ua
-      JOIN person p ON ua.person_id = p.person_id
-      LEFT JOIN departments d ON p.current_department_id = d.id
+      FROM ${source.user_accounts} ua
+      JOIN ${source.person} p ON ua.person_id = p.person_id
+      LEFT JOIN ${source.departments} d ON p.current_department_id = d.id
       WHERE ua.login_name=?
         AND ua.account_status='active'
         AND p.status='active'
@@ -600,8 +602,7 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
         p.employee_no,
         p.person_name,
         CAST(p.current_department_id AS CHAR) AS current_department_id,
-        p.mobile,
-        p.email,
+        ${contactFields},
         p.employment_status,
         p.status,
         CAST(ua.account_id AS CHAR) AS account_id,
@@ -611,9 +612,9 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
         ua.account_status,
         CAST(ua.auth_version AS CHAR) AS auth_version,
         d.name AS department_name
-      FROM person p
-      LEFT JOIN user_accounts ua ON ua.person_id = p.person_id
-      LEFT JOIN departments d ON p.current_department_id = d.id
+      FROM ${source.person} p
+      LEFT JOIN ${source.user_accounts} ua ON ua.person_id = p.person_id
+      LEFT JOIN ${source.departments} d ON p.current_department_id = d.id
       WHERE p.person_id=CAST(? AS SIGNED)
       LIMIT 1
     `, [String(personId)]);
@@ -727,17 +728,17 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
     getUserRoleCodes,
 
     async listDepartments() {
-      const departments = await rows(pool, `SELECT ${DEPARTMENT_READ_COLUMNS} FROM departments ORDER BY code`);
+      const departments = await rows(pool, `SELECT ${DEPARTMENT_READ_COLUMNS} FROM ${source.departments} ORDER BY code`);
       return departments.map(row => normalizeIdentityRead(row, DEPARTMENT_IDENTITY_FIELDS));
     },
 
     async getDepartmentById(departmentId) {
-      const department = await first(pool, `SELECT ${DEPARTMENT_READ_COLUMNS} FROM departments WHERE id=CAST(? AS SIGNED)`, [identityReadParam(departmentId)]);
+      const department = await first(pool, `SELECT ${DEPARTMENT_READ_COLUMNS} FROM ${source.departments} WHERE id=CAST(? AS SIGNED)`, [identityReadParam(departmentId)]);
       return department ? normalizeIdentityRead(department, DEPARTMENT_IDENTITY_FIELDS) : null;
     },
 
     async getDepartmentByName(departmentName) {
-      const department = await first(pool, `SELECT ${DEPARTMENT_READ_COLUMNS} FROM departments WHERE name=?`, [departmentName]);
+      const department = await first(pool, `SELECT ${DEPARTMENT_READ_COLUMNS} FROM ${source.departments} WHERE name=?`, [departmentName]);
       return department ? normalizeIdentityRead(department, DEPARTMENT_IDENTITY_FIELDS) : null;
     },
 
@@ -1205,7 +1206,7 @@ function makeIdentityMysqlRepository(pool, { accessModelVersion = ACCESS_MODEL_V
       return await first(pool, `
         SELECT p.employee_no, ua.password_hash
         FROM user_accounts ua
-        JOIN person p ON ua.person_id = p.person_id
+        JOIN ${source.person} p ON ua.person_id = p.person_id
         WHERE ua.person_id=?
       `, [userId]);
     },

@@ -1,0 +1,46 @@
+name: Infomat governance
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [master]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 1 1 * *'
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Infomat quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+      - name: Reproduce locked toolchain and application builds
+        run: |
+          for dir in . apps/order-reconciliation-service apps/mdm-platform apps/mdm-platform/frontend pmo/gantt-react apps/process-review-service apps/structured-output-service; do
+            npm ci --prefix "$dir" --ignore-scripts --no-audit --no-fund
+          done
+      - name: Compare against the target branch
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          ARCHITECTURE_APPROVERS_JSON: ${{ vars.ARCHITECTURE_APPROVERS_JSON }}
+        run: |
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          npm run check:changes -- --base "$BASE_SHA"
+      - name: Contracts, architecture, lint, strict types, builds and isolated regressions
+        run: npm run quality
+      - name: Check packaged gateway and maintenance recovery without published ports
+        run: node apps/infomat-portal/scripts/verify-gateway.mjs
+      - name: Review dependencies, switches and retired operations
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: npm run inventory

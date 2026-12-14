@@ -1,0 +1,454 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:infomat:source-read:1",
+  "title": "POST /api/integration/v1/read",
+  "type": "object",
+  "required": ["version", "requestId", "operation", "params"],
+  "properties": {
+    "version": {
+      "const": "1.0.0"
+    },
+    "requestId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+    },
+    "operation": {
+      "type": "string"
+    },
+    "params": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "properties": {
+        "operation": {
+          "const": "orders.snapshot"
+        },
+        "params": {
+          "type": "object",
+          "required": ["dataset", "batch", "querySha256"],
+          "properties": {
+            "dataset": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,80}$"
+            },
+            "batch": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            },
+            "querySha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "const": "orders.readiness"
+        },
+        "params": {
+          "type": "object",
+          "required": ["mode", "codes", "rowLimit"],
+          "properties": {
+            "mode": {
+              "enum": ["part", "order"]
+            },
+            "codes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5000,
+              "items": {
+                "type": "string",
+                "pattern": "^[^\\p{Cc}]{1,120}$"
+              }
+            },
+            "rowLimit": {
+              "const": 60000
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "const": "orders.work"
+        },
+        "params": {
+          "type": "object",
+          "required": ["offset", "pageSize"],
+          "properties": {
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 499999900,
+              "multipleOf": 50
+            },
+            "pageSize": {
+              "enum": [50, 1048575]
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "const": "stock.health"
+        },
+        "params": {
+          "type": "object",
+          "required": [],
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "const": "stock.list"
+        },
+        "params": {
+          "type": "object",
+          "required": ["page", "pageSize"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "voucher": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "productionNumber": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "productionOrder": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "salesOrder": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "inventory": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "qualityNumber": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "partNumber": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "qualityCheck": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "status": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "difference": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "dateFrom": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "dateTo": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "const": "stock.quality-uniqueness"
+        },
+        "params": {
+          "type": "object",
+          "required": ["page", "pageSize"],
+          "properties": {
+            "drawing": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "qualityNumber": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "status": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "const": "stock.quality-uniqueness-details"
+        },
+        "params": {
+          "type": "object",
+          "required": ["page", "pageSize", "drawing", "qualityNumber"],
+          "properties": {
+            "drawing": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "qualityNumber": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f]{0,120}$"
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "audit": {
+      "type": "object",
+      "required": [
+        "dataset",
+        "source",
+        "querySha256",
+        "executedQuerySha256",
+        "valueEncoding",
+        "status",
+        "count",
+        "sha256",
+        "startedAt",
+        "finishedAt"
+      ],
+      "properties": {
+        "dataset": {
+          "type": "string"
+        },
+        "source": {
+          "enum": ["u8", "mes", "kfu"]
+        },
+        "querySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "executedQuerySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "valueEncoding": {
+          "const": "server-nvarchar-lossless-numeric"
+        },
+        "status": {
+          "const": "succeeded"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "startedAt": {
+          "type": "string"
+        },
+        "finishedAt": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "snapshotRow": {
+      "type": "object",
+      "required": ["_expectedCount"],
+      "properties": {
+        "_expectedCount": {
+          "type": "string",
+          "pattern": "^\\d+$"
+        }
+      },
+      "additionalProperties": {
+        "type": ["string", "null"]
+      }
+    },
+    "readiness": {
+      "type": "array",
+      "maxItems": 60001,
+      "items": {
+        "type": "object"
+      },
+      "description": "An extra row signals overflow before enrichment and must not be displayed.",
+      "if": { "maxItems": 60000 },
+      "then": {
+        "items": {
+          "type": "object",
+          "required": ["required", "issued", "audited"],
+          "properties": {
+            "required": { "type": ["string", "null"], "pattern": "^-?\\d+(\\.\\d{1,10})?$" },
+            "issued": { "type": "string", "pattern": "^-?\\d+(\\.\\d{1,10})?$" },
+            "audited": { "type": "string", "pattern": "^-?\\d+(\\.\\d{1,10})?$" }
+          }
+        }
+      }
+    },
+    "work": {
+      "type": "object",
+      "required": ["total", "rows"],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 1048575,
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "stockPage": {
+      "type": "object",
+      "required": ["ok", "page", "pageSize", "rows", "timeZone", "checkedAtUtc8"],
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "pageSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object"
+          }
+        },
+        "timeZone": {
+          "const": "UTC+8"
+        },
+        "checkedAtUtc8": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "totals": {
+          "type": "object",
+          "required": ["total"],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "stockHealth": {
+      "type": "object",
+      "required": [
+        "ok",
+        "database",
+        "databaseUser",
+        "timeZone",
+        "beijingNow",
+        "mappingCount",
+        "readOnlyService"
+      ],
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "database": {
+          "type": "string"
+        },
+        "databaseUser": {
+          "type": "string"
+        },
+        "timeZone": {
+          "const": "UTC+8"
+        },
+        "beijingNow": {
+          "type": "string"
+        },
+        "mappingCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "readOnlyService": {
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

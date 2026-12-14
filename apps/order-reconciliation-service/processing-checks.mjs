@@ -1,5 +1,6 @@
 // Read-only views over immutable, same-batch processing evidence. Source writes
 // and historical recalculation are deliberately absent from this module.
+import {readPagination,validateQueryKeys} from './check-query.mjs';
 import {spawn} from 'node:child_process';
 import {readFile,writeFile} from 'node:fs/promises';
 import {openSync,readSync,closeSync} from 'node:fs';
@@ -63,14 +64,13 @@ export async function buildProcessingChecks(stage,batch,{deferRows=false}={}){
  const result=await readProcessingChecks(join(stage,'processing-checks'));if(result.report.batchId!==batch)invalid();return result;
 }
 export function processingFilters(params){
- for(const k of params.keys())if(!['batch','classification','category','salesOrder','productionOrder','component','page','pageSize'].includes(k)||params.getAll(k).length!==1)throw new Error('INVALID_QUERY');
+ validateQueryKeys(params,['batch','classification','category','salesOrder','productionOrder','component','page','pageSize']);
  const batch=params.get('batch');if(!validId(batch))throw new Error('INVALID_QUERY');
  const classification=params.get('classification')||'all',category=params.get('category')||'all',component=params.get('component')||'all';
  if(!['all','confirmed_issue','pending_evidence'].includes(classification)||!/^[-a-z_]{1,100}$/.test(category)||!['all','only'].includes(component))throw new Error('INVALID_QUERY');
  const salesOrder=params.get('salesOrder')||'',productionOrder=params.get('productionOrder')||'';
  if([salesOrder,productionOrder].some(v=>v.length>128))throw new Error('INVALID_QUERY');
- const page=Number(params.get('page')||1),pageSize=Number(params.get('pageSize')||50);
- if(!Number.isSafeInteger(page)||page<1||page>1000000||![20,50,100].includes(pageSize))throw new Error('INVALID_PAGE');
+ const {page,pageSize}=readPagination(params);
  return {batch,classification,category,component,salesOrder,productionOrder,page,pageSize};
 }
 export class ProcessingStore{

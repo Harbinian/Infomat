@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>数量与 BOM 核查专题 · 订单数据核对</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/foundation/tokens.css">
+  <link rel="stylesheet" href="/foundation/components.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/{{view}}.css">
+  <script src="/{{view}}.js" type="module"></script>
+</head>
+<body class="ui-shell">
+  <header class="masthead">
+    <div class="brand-mark" aria-hidden="true">核</div>
+    <div><div class="eyebrow">用友 · 转换平台 · 勤哲</div><h1>订单数据核对</h1></div>
+    <nav class="page-nav ui-nav" aria-label="页面导航">
+      <a id="ledger-link" href="/">订单数据核对明细</a>
+      <a id="statistics-link" href="/statistics">异常统计</a>
+      <a id="quantity-link" href="/quantity-review" aria-current="page">数量与 BOM 核查</a>
+      <a id="materials-link" href="/material-checks">入库与领料核查</a>
+      <a href="/material-readiness">齐套性检查</a>
+      <a id="chain-link" href="/chain-checks">链路风险核查</a>
+      <a id="processing-link" href="/processing-checks">加工流转核查</a>
+      <a href="/work-in-progress">在制品列表</a>
+    </nav>
+  </header>
+  <main class="{{layout}}">
+    <section class="checks-heading quantity-intro ui-toolbar">
+      <div>
+        <h2>数量与 BOM 核查专题</h2>
+        <p id="read-window">正在读取保存的核查结果…</p>
+      </div>
+      <nav class="ui-nav" aria-label="数量核查视图">
+        <a class="ui-button" id="summary-link" {{summary}}>汇总与 BOM</a>
+        <a class="ui-button" id="checks-link" {{orders}}>逐单数量复核</a>
+      </nav>
+      <button id="retry" class="secondary ui-button" type="button">重新读取结果</button>
+    </section>
+    <section class="batch-bar ui-toolbar">
+      <div class="batch-choice">
+        <label for="batch-select">选择盘点记录</label>
+        <select id="batch-select" class="ui-input" disabled><option>正在加载…</option></select>
+      </div>
+      <p id="selection-note"></p>
+    </section>
+    <div id="load-error" class="notice error ui-error" role="alert" hidden></div>
+    {{content}}
+  </main>
+</body>
+</html>

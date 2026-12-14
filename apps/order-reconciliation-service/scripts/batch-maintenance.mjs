@@ -1,3 +1,4 @@
+import {prepareRecovery} from '../ops-recovery.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {lstatSync, readdirSync, realpathSync, rmSync, statfsSync} from 'node:fs';
 import {join, resolve} from 'node:path';
@@ -137,10 +138,11 @@ function compact(db, root) {
 const [action,rootPath,id,confirmation,...extra] = process.argv.slice(2);
 let db;
 try {
-  if (!['list','preview','delete','compact'].includes(action) || !rootPath || extra.length) throw new Error('INVALID_ARGUMENTS');
+  if (!['list','preview','delete','compact','inventory'].includes(action) || !rootPath || extra.length) throw new Error('INVALID_ARGUMENTS');
   const readOnly = action === 'list' || action === 'preview';
   if (['preview','delete'].includes(action) && !batchPattern.test(id || '')) throw new Error('INVALID_BATCH_ID');
   if ((action === 'list' && id !== undefined) || (readOnly && confirmation !== undefined)) throw new Error('INVALID_ARGUMENTS');
+  if (action === 'inventory' && id !== undefined) throw new Error('INVALID_ARGUMENTS');
   if (action === 'delete' && confirmation !== id) throw new Error('CONFIRMATION_REQUIRED');
   if (action === 'compact' && (id !== 'COMPACT' || confirmation !== undefined)) throw new Error('CONFIRMATION_REQUIRED');
   const root = realpathSync(resolve(rootPath));
@@ -150,17 +152,43 @@ try {
   db = new DatabaseSync(path,{readOnly,timeout:5000,defensive:true});
   if (db.prepare('PRAGMA user_version').get().user_version !== 9) throw new Error('UNSUPPORTED_RESULT_SCHEMA');
   db.exec('PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL');
+  let recoveryId;
+  if (!readOnly) {
+    requireIdle(db);
+    if (action==='delete') planBatch(db,root,id);
+    try {
+      recoveryId=await prepareRecovery(db,root,action,action==='delete'?id:undefined);
+    } catch { throw new Error('RECOVERY_REQUIRED'); }
+    if (process.send) {
+      // A gateway may have timed out while a large copy was being checked.
+      // Never mutate after the parent has abandoned this specific request.
+      await new Promise((accept,reject)=>{
+        const cancel=()=>{clearTimeout(timeout);reject(new Error('OPERATION_CANCELLED'));};
+        const timeout=setTimeout(cancel,15000);
+        process.once('disconnect',cancel);
+        process.once('message',response=>{
+          clearTimeout(timeout);
+          process.off('disconnect',cancel);
+          if (response?.approved!==true || response.recoveryId!==recoveryId) return cancel();
+          accept();
+        });
+        process.send({recoveryId});
+      });
+    }
+  }
   let result;
   if (action === 'list') {
     result = {database:databaseUsage(db),batches:listBatches(db,root)};
   } else if (action === 'preview') {
     result = planBatch(db,root,id);
+  } else if (action === 'inventory') {
+    result={recoveryId};
   } else if (action === 'delete') {
     result = deleteBatch(db,root,id);
   } else {
     result = compact(db,root);
   }
-  console.log(JSON.stringify(result));
+  console.log(JSON.stringify(recoveryId ? {...result,recoveryId} : result));
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

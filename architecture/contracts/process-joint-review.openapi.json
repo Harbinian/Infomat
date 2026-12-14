@@ -1,0 +1,565 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "process-joint-review",
+    "version": "1.1.0"
+  },
+  "x-port": 3090,
+  "x-sources": [
+    "apps/process-review-service/server.mjs",
+    "apps/process-review-service/pmo-archive.mjs",
+    "apps/process-review-service/store.mjs",
+    "apps/process-review-service/joint-review.mjs"
+  ],
+  "x-signature": "9a4ca1ee0f0e4d1a90b88fdf5d829a31a0480a3acd26637ebe86771c65a75211",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getApiHealth",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "jointReviewContract": {
+                      "type": "string"
+                    },
+                    "opinionEntryContract": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string"
+                    },
+                    "storage": {
+                      "type": "string"
+                    },
+                    "formalIntegration": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "version",
+                    "jointReviewContract",
+                    "opinionEntryContract",
+                    "mode",
+                    "storage",
+                    "formalIntegration"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "operationId": "getApiSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "users": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "currentUser": {},
+                    "csrfToken": {},
+                    "mode": {
+                      "type": "string"
+                    },
+                    "network": {
+                      "type": "string"
+                    },
+                    "archiveMode": {},
+                    "frontendVersion": {}
+                  },
+                  "required": [
+                    "users",
+                    "currentUser",
+                    "csrfToken",
+                    "mode",
+                    "network",
+                    "archiveMode",
+                    "frontendVersion"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "users": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "currentUser": {},
+                    "csrfToken": {},
+                    "mode": {
+                      "type": "string"
+                    },
+                    "network": {
+                      "type": "string"
+                    },
+                    "archiveMode": {},
+                    "frontendVersion": {}
+                  },
+                  "required": [
+                    "users",
+                    "currentUser",
+                    "csrfToken",
+                    "mode",
+                    "network",
+                    "archiveMode",
+                    "frontendVersion"
+                  ]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/RequestError" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string"
+                  }
+                },
+                "required": ["userId"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bootstrap": {
+      "get": {
+        "operationId": "getApiBootstrap",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "users": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "batches": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "opinions": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["revision", "users", "materials", "batches", "opinions"]
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/RequestError" }
+        }
+      }
+    },
+    "/api/review-support/{sha256}": {
+      "get": {
+        "operationId": "getApiReviewSupportSha256",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/RequestError" },
+          "404": { "$ref": "#/components/responses/RequestError" }
+        },
+        "description": "按摘要校验并原样下载支持材料。保留文件原文，不限制正文的内部 JSON 结构。"
+      }
+    },
+    "/api/materials/{id}": {
+      "get": {
+        "operationId": "getApiMaterialsId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "document": {},
+                    "rawText": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "document", "rawText"]
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/RequestError" },
+          "404": { "$ref": "#/components/responses/RequestError" }
+        }
+      }
+    },
+    "/api/commands": {
+      "post": {
+        "operationId": "postApiCommands",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Review-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["state"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/RequestError" },
+          "401": { "$ref": "#/components/responses/RequestError" },
+          "403": { "$ref": "#/components/responses/RequestError" },
+          "409": { "$ref": "#/components/responses/RequestError" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "payload": {
+                    "type": "object"
+                  },
+                  "expectedRevision": {
+                    "type": "integer"
+                  }
+                },
+                "required": ["type", "payload", "expectedRevision"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/import": {
+      "post": {
+        "operationId": "postApiImport",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Review-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["state"]
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/RequestError" },
+          "403": { "$ref": "#/components/responses/RequestError" },
+          "400": { "$ref": "#/components/responses/RequestError" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 250,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "sourcePath": { "type": "string", "pattern": "\\S", "maxLength": 4096 },
+                        "content": { "type": "string", "pattern": "\\S", "maxLength": 8388608 }
+                      },
+                      "required": ["sourcePath", "content"]
+                    }
+                  },
+                  "expectedRevision": {
+                    "type": "integer"
+                  }
+                },
+                "required": ["files", "expectedRevision"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/approved-archive": {
+      "get": {
+        "operationId": "getApiApprovedArchive",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batchId": {
+                      "type": "string"
+                    },
+                    "fingerprint": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["batchId", "fingerprint"]
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/RequestError" },
+          "403": { "$ref": "#/components/responses/RequestError" },
+          "404": { "$ref": "#/components/responses/RequestError" }
+        }
+      },
+      "post": {
+        "operationId": "postApiApprovedArchive",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Review-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batchId": {
+                      "type": "string"
+                    },
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["batchId", "fingerprint", "status"]
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/RequestError" },
+          "403": { "$ref": "#/components/responses/RequestError" },
+          "400": { "$ref": "#/components/responses/RequestError" },
+          "409": { "$ref": "#/components/responses/RequestError" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "batchName": {
+                    "type": "string"
+                  },
+                  "unanimous": {
+                    "type": "boolean"
+                  },
+                  "materials": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "opinions": {
+                    "type": "string"
+                  },
+                  "ballots": {
+                    "type": "string"
+                  }
+                },
+                "required": ["batchName", "unanimous", "materials", "opinions", "ballots"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export": {
+      "get": {
+        "operationId": "getApiExport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "format": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string"
+                    },
+                    "exportedAt": {
+                      "type": "string"
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["format", "mode", "exportedAt", "materials"]
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/RequestError" }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "RequestError": {
+        "description": "Review request rejected",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["error", "code"]
+            }
+          }
+        }
+      }
+    }
+  }
+}

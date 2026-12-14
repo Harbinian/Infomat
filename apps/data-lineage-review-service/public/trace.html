@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>字段血缘追溯 · 来源与去向</title><link rel="stylesheet" href="/trace.css"><script type="module" src="/trace.js"></script></head>
-<body><header class="topbar"><a href="/trace" class="brand">字段血缘追溯</a><span>JSON · 线下表单 · 用友 · 勤哲 · KFU8QZ</span><nav><a href="/architecture">三维治理</a><a href="/matrix" target="_blank" rel="noopener">字段元数据评审 ↗</a><a href="/api/lineage/export">导出关系与历史 ↓</a></nav></header>
+<body><header class="topbar"><a href="/trace" class="brand">字段血缘追溯</a><span>JSON · 线下表单 · 用友 · 勤哲 · KFU8QZ</span><nav><a href="/architecture">三维治理</a><a href="/matrix" target="_blank" rel="noopener">字段职责评审 ↗</a><a href="/api/lineage/export">导出关系与历史 ↓</a></nav></header>
 <section class="toolbar"><div class="search-block"><label for="field-search">选择追溯字段</label><div class="search-row"><input id="field-search" type="search" placeholder="字段、表单、流程或表名"><select id="source-filter" aria-label="筛选字段来源"><option value="">全部来源</option><option>流程JSON</option><option>线下表单</option><option>用友U8</option><option>勤哲</option><option>KFU8QZ</option></select></div><div id="field-results" class="results" hidden></div></div>
 <label>追溯方向<select id="direction"><option value="both">上下游与字段对应</option><option value="upstream">查来源（上游）</option><option value="downstream">查去向（下游）</option></select></label><label>展开深度<select id="depth"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label><label>关系状态<select id="status-filter"><option value="all">候选与已确认</option><option value="confirmed">仅已确认关系</option></select></label><label class="check"><input id="include-references" type="checkbox">同时查看核验依据</label><button id="refresh" type="button">刷新链路</button></section>
 <p id="summary" class="summary" role="status">正在读取关系范围…</p>
-<main class="workspace"><section class="trace-area"><section id="subject" class="subject"><h1>选择一个字段开始追溯</h1><p>从字段元数据评审的“追溯来源与去向”进入，或搜索字段名称。</p></section>
+<main class="workspace"><section class="trace-area"><section id="subject" class="subject"><h1>选择一个字段开始追溯</h1><p>从字段职责评审进入，或在这里搜索字段名称。</p></section>
 <section class="legend"><span class="badge candidate">候选</span>材料声明或对应线索，待业务核对 <span class="badge confirmed">已确认</span>有单独的关系评审记录 <span class="unknown">↔</span>字段对应或方向待核对</section>
 <p class="boundary">按字段出现位置和来源快照追溯。同名不自动合并，经过同一流程也不自动建立传递关系。核验依据与取值传递分开查看。</p>
 <p id="trace-message" role="status"></p><p id="limit-note" class="notice" hidden></p>

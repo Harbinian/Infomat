@@ -1,4 +1,5 @@
 import { batchDifferences, createBatchImport } from './batch-import.js';
+import { landing, organizationTree, paths } from './directory-navigation.mjs';
 
 const $ = id => document.getElementById(id);
 const titles = {person:'员工',department:'部门',office:'办公室',batch:'批量导入',audit:'变更记录'};
@@ -26,6 +27,7 @@ const dates = new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',dateStyl
 const transferFields = [['current_department_id','调入部门','department',true],['job_title','调岗后职务','text']];
 let user, csrf, directory, view='person', selected, creating=false, dirty=false, busy=false, prepared, pending;
 let editorHash, transferEditing=false, historyRequest=0, nextTransferCursor=null;
+let section='person';
 
 function element(tag,text) {
   const node = document.createElement(tag);
@@ -59,7 +61,8 @@ function switchWorkspace() {
   $('signed-in-name').textContent=user?.name || '';
   $('audit-nav').hidden=!user?.canMaintain;
   $('batch-nav').hidden=!user?.canMaintain;
-  document.querySelectorAll('[data-transfer-import]').forEach(button=>button.hidden=!user?.canMaintain);
+  $('transfer-nav').hidden=!user?.canMaintain;
+  document.querySelectorAll('[data-transfer-import]').forEach(button=>button.hidden=!user?.canMaintain || section!=='transfer');
   $('export-transfers').hidden=!user?.canMaintain || view!=='person';
 }
 
@@ -76,7 +79,10 @@ function resetEditor() {
   $('editor-form').hidden=true;
   $('comparison').hidden=true;
   $('editor-empty').hidden=false;
-  $('editor-title').textContent='查看目录';
+  $('editor-title').textContent=section==='transfer' ? '登记调岗' : '查看目录';
+  $('editor-empty').textContent=section==='transfer'
+    ? '选择员工，登记调入部门或调岗后职务。批量办理会更新当前资料，历史补录只追加调岗记录。'
+    : '选择左侧记录查看详情。';
 }
 
 async function refreshDirectory(retain=false) {
@@ -105,9 +111,42 @@ function mayLeave() {
   return !dirty || confirm('本次修改尚未保存。确定离开当前记录吗？');
 }
 
+function editOrganization(kind, row) {
+  if (!mayLeave()) return;
+  view=kind;
+  showEditor(row);
+  if (!row) $('editor-fields').querySelector('input')?.focus();
+}
+
+function renderOrganization(key) {
+  const {root,unresolved}=organizationTree(directory,key);
+  function branch(nodes) {
+    const list=element('ul');
+    list.className='organization-tree';
+    for (const {row,kind,parentName,children} of nodes) {
+      const item=element('li'), button=element('button'), title=element('div');
+      button.type='button';
+      button.setAttribute('aria-pressed',String(view===kind && selected===row.id));
+      button.dataset.entity=kind;
+      title.append(element('strong',row.name),element('small',[titles[kind],row.code,parentName].filter(Boolean).join(' · ')));
+      button.append(title,element('span',states[row.status] || row.status));
+      button.addEventListener('click',()=>editOrganization(kind,row));
+      item.append(button);
+      if (children.length) item.append(branch(children));
+      list.append(item);
+    }
+    return list;
+  }
+  const result=[];
+  if (root.length) result.push(branch(root));
+  if (unresolved.length) result.push(element('h3','上级或归口关系待核对'),branch(unresolved));
+  $('records').replaceChildren(...(result.length ? result : [element('p','未找到符合条件的记录。')]));
+}
+
 function renderRows() {
   if (!directory || !collections[view]) return;
   const key = $('search').value.trim().toLocaleLowerCase('zh-CN');
+  if (section==='department') return renderOrganization(key);
   const departmentFilter = view==='person' ? $('person-department').value : '';
   const grouped = view==='person' && !departmentFilter;
   const result=[], groups=new Map();
@@ -123,7 +162,7 @@ function renderRows() {
     const title=element('div');
     title.append(element('strong',nameOf(row)),element('small',[identity,view==='person' ? row.job_title : description].filter(Boolean).join(' · ')));
     button.append(title,element('span',view==='person' ? employment[row.employment_status] : states[row.status]));
-    button.addEventListener('click',() => { if (mayLeave()) showEditor(row); });
+    button.addEventListener('click',() => { if (mayLeave()) showEditor(row,section==='transfer'); });
     if (grouped) {
       if (!groups.has(departmentId)) groups.set(departmentId,[]);
       groups.get(departmentId).push(button);
@@ -423,39 +462,52 @@ async function loadAudit() {
   }) : [element('p','没有可查看的变更记录。')]));
 }
 
-async function chooseView(next) {
-  if (view===next || !mayLeave()) return;
+async function chooseView(next, {initial=false,person}={}) {
+  if (!initial && ((section===next && !person) || !mayLeave())) return;
+  if (!user.canMaintain && ['audit','batch','transfer'].includes(next)) return;
   if (view==='batch') batch.reset();
-  view=next;
+  section=next;
+  view=section==='transfer' ? 'person' : section;
   resetEditor();
-  $('view-heading').textContent=titles[view];
+  $('view-heading').textContent=section==='department' ? '部门与办公室' : section==='transfer' ? '调岗办理' : titles[view];
   $('directory-view').hidden=!collections[view];
-  $('export-transfers').hidden=!user.canMaintain || view!=='person';
+  switchWorkspace();
+  $('add').hidden=!user.canMaintain || section==='transfer';
+  $('add-office').hidden=!user.canMaintain || section!=='department';
   $('person-department-filter').hidden=view!=='person';
   $('batch-view').hidden=view!=='batch';
   $('audit-view').hidden=view!=='audit';
   $('refresh').hidden=view==='batch';
   $('refresh').textContent=view==='audit' ? '刷新记录':'刷新目录';
   for (const button of document.querySelectorAll('[data-view]')) {
-    if (button.dataset.view===view) button.setAttribute('aria-current','page');
+    if (button.dataset.view===section) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   }
   message('');
+  if (location.pathname!==paths[section] && (location.pathname!=='/' || section!=='person')) {
+    const url=new URL(location.href);
+    url.pathname=paths[section];
+    history.replaceState(history.state,'',url);
+  }
   if (view==='audit') return loadAudit();
   if (view==='batch') return;
-  $('search').value='';
+  if (!person) $('search').value='';
   $('search').placeholder=view==='person' ? '姓名、工号或部门':'名称或编码';
   $('add').textContent=`新增${titles[view]}`;
-  renderRows();
+  if (person) {
+    showEditor(person,section==='transfer');
+    if (transferEditing) $('edit-current_department_id').focus();
+  } else renderRows();
 }
 
 async function enter(auth) {
   user=auth.user;
   csrf=auth.csrfToken;
+  const {target,denied}=landing(location.pathname,user.canMaintain);
+  if (target==='attendance') return location.replace('/research-attendance/'+location.search+location.hash);
   await refreshDirectory();
-  $('add').hidden=!user.canMaintain;
-  switchWorkspace();
-  if (!user.canMaintain && ['audit','batch'].includes(view)) await chooseView('person');
+  await chooseView(target,{initial:true});
+  if (denied) message('当前账号只有目录读取权，无法办理调岗、批量导入或查看变更记录。',true);
 }
 
 const fieldLabel = field => fieldNames[field] || '相关资料';
@@ -479,6 +531,12 @@ $('logout').addEventListener('click',async () => {
   try { await request('/api/session/logout',{}); }
   catch (error) { message(error.message,true,'login-status'); }
   batch.reset();
+  resetEditor();
+  $('editor-fields').replaceChildren();
+  $('audit-records').replaceChildren();
+  $('audit-detail').replaceChildren();
+  $('comparison').replaceChildren();
+  $('records').replaceChildren();
   user=null; csrf=null; directory=null; dirty=false;
   closeTransferHistory();
   switchWorkspace();
@@ -497,13 +555,12 @@ document.querySelectorAll('[data-transfer-import]').forEach(button => button.add
 }));
 $('search').addEventListener('input',renderRows);
 $('person-department').addEventListener('change',renderRows);
-$('add').addEventListener('click',() => { if (mayLeave()) { showEditor(); $('editor-fields').querySelector('input')?.focus(); } });
+$('add').addEventListener('click',() => editOrganization(section));
+$('add-office').addEventListener('click',() => editOrganization('office'));
 $('register-transfer').addEventListener('click',() => {
-  if (!mayLeave()) return;
-  const row=directory.persons.find(person => person.person_id===selected);
-  if (!row) return;
-  showEditor(row,!transferEditing);
-  if (transferEditing) $('edit-current_department_id').focus();
+  const person=directory.persons.find(row => row.person_id===selected);
+  if (!person || !user.canMaintain) return;
+  chooseView(transferEditing?'person':'transfer',{person}).catch(err => message(err.message,true));
 });
 $('show-transfer-history').addEventListener('click',() => {
   if (!$('transfer-history').hidden) closeTransferHistory();

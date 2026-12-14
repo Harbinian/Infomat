@@ -97,9 +97,14 @@ export function reviewPayload(field, catalog, draft, references) {
   };
 }
 
-export function mapLink(catalog, path, field) {
-  const url = new URL(path, location.origin);
-  if (catalog?.responsibilityOnly) url.port = String(catalog.dataMapPort || 9997);
+export function mapLink(catalog, path, field, origin = location.origin) {
+  const url = new URL(path, origin);
+  if (catalog?.responsibilityOnly) {
+    if (url.protocol === 'https:' && url.hostname.startsWith('lineage-review.')) {
+      url.hostname = url.hostname.replace(/^lineage-review\./, 'data-map.');
+      url.port = '';
+    } else url.port = String(catalog.dataMapPort || 9997);
+  }
   if (field) url.searchParams.set('field', field);
   return url.href;
 }

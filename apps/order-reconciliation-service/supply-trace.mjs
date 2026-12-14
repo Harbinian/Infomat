@@ -1,5 +1,6 @@
 // Append-only supplemental reviews. Original batches, checks and statistics are
 // never updated. The separate database contains only completed recheck runs.
+import {readPagination,validateQueryKeys} from './check-query.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync,openSync,readSync,closeSync,readFileSync} from 'node:fs';
 import {dirname,join} from 'node:path';
@@ -21,7 +22,7 @@ export function* jsonLines(path){
 export function fileHash(path){const fd=openSync(path,'r'),buffer=Buffer.alloc(1024*1024),digest=createHash('sha256');try{let size;while((size=readSync(fd,buffer,0,buffer.length,null)))digest.update(buffer.subarray(0,size));return digest.digest('hex');}finally{closeSync(fd);}}
 export function supplyFilters(params){
  const allowed=['batch','run','classification','reason','salesOrder','productionOrder','material','page','pageSize'];
- for(const key of params.keys())if(!allowed.includes(key)||params.getAll(key).length!==1)throw new Error('INVALID_QUERY');
+ validateQueryKeys(params,allowed);
  const batch=params.get('batch'),run=params.get('run')||'';
  if(!validId(batch)||(run&&!validId(run)))throw new Error('INVALID_QUERY');
  const classification=params.get('classification')||'all',reason=params.get('reason')||'all';
@@ -29,9 +30,7 @@ export function supplyFilters(params){
  if(!/^[a-z_]{1,100}$/.test(reason))throw new Error('INVALID_QUERY');
  const result={batch,run,classification,reason};
  for(const key of ['salesOrder','productionOrder','material']){result[key]=params.get(key)||'';if(result[key].length>128)throw new Error('INVALID_QUERY');}
- result.page=Number(params.get('page')||1);result.pageSize=Number(params.get('pageSize')||50);
- if(!Number.isSafeInteger(result.page)||result.page<1||result.page>1000000||![20,50,100].includes(result.pageSize))throw new Error('INVALID_PAGE');
- return result;
+ return {...result,...readPagination(params)};
 }
 function viewRow(row){
  const groups=row.evidence.stockGroups,values=key=>[...new Set(groups.flatMap(group=>group[key]||[]))];

@@ -15,7 +15,8 @@ import {buildProcessingChecks,readProcessingChecks} from './processing-checks.mj
 import {buildUnifiedStatistics} from './unified-statistics.mjs';
 const app=fileURLToPath(new URL('.',import.meta.url));
 const digest = text=>createHash('sha256').update(text).digest('hex');
-const implementationFiles=['reconcile.mjs','bridge.ps1','store.mjs','source-node.mjs','datasets.mjs','collector.mjs','publication-worker.mjs','quantity-runner.mjs','quantity-review.mjs','scripts/audit-quantity.py','order-checks.mjs','scripts/order-checks.py','material-checks.mjs','scripts/material-checks.py','chain-checks.mjs','scripts/chain-checks.py','processing-checks.mjs','scripts/processing-checks.py','unified-statistics.mjs','statistics-inputs.mjs','scripts/unified-statistics.py','scripts/risk-context.py','risk-policy.json','scripts/check-persistence.py'];
+const implementationFiles=['reconcile.mjs','bridge.ps1','store.mjs','source-node.mjs','datasets.mjs','collector.mjs','publication-worker.mjs','quantity-runner.mjs','quantity-review.mjs','scripts/audit-quantity.py','check-query.mjs','check-report.mjs','order-checks.mjs','scripts/order-checks.py','material-checks.mjs','scripts/material-checks.py','chain-checks.mjs','scripts/chain-checks.py','processing-checks.mjs','scripts/processing-checks.py','unified-statistics.mjs','statistics-inputs.mjs','scripts/unified-statistics.py','scripts/risk-context.py','risk-policy.json','scripts/check-persistence.py'];
+implementationFiles.push('source-gateway.mjs','source-read.mjs','source-read.schema.json','source-read.validator.cjs');
 const implementationHashes=Object.fromEntries(await Promise.all(implementationFiles.map(async name=>[name,digest(await readFile(join(app,name),'utf8'))])));
 export function validateRules(rules){
  if(!/^[a-zA-Z0-9-]{1,80}$/.test(rules.version||'') || rules.scope?.account!=='333' || rules.scope?.u8Database!=='UFDATA_333_2025' || JSON.stringify(rules.scope?.productionStatuses)!=='[3,4]' || rules.productionNumber?.type!=='string' || rules.productionNumber?.length!==18 || rules.productionNumber?.comparison!=='raw-exact' || rules.qualityNumber?.normalization!=='none' || rules.qualityNumber?.nullFallback!==false || rules.execution?.anyRequiredReadFailure!=='fail-entire-batch')throw new Error('UNSUPPORTED_RULE_CONFIG');
@@ -34,14 +35,17 @@ export async function freezeRules(){
  const queries={};for(const key of Object.keys(rules.quantityReview?.enabled?ALL_DATASETS:DATASETS))queries[key]=digest(await readFile(join(app,'sql',key+'.sql'),'utf8'));
  return {...rules,rulesSha256:digest(content),queryHashes:queries,implementationHashes};
 }
-export async function readDataset(key,stage,frozen){
+export async function readDataset(key,stage,frozen,sourceReaders){
  const output=join(stage,key+'.ndjson');
  const meta=ALL_DATASETS[key],retainRows=Boolean(DATASETS[key])&&!frozen.unifiedStatistics?.enabled;
- if(process.env.ORDER_DB_DRIVER==='node'){
-  const {readNodeDataset}=await import('./source-node.mjs');
-  const result=await readNodeDataset({key,source:meta.source,queryFile:join(app,'sql',key+'.sql'),outputFile:output,expectedHash:frozen.queryHashes[key],retainRows});
+ if(['node','gateway','embedded'].includes(process.env.ORDER_DB_DRIVER)){
+  const read=process.env.ORDER_DB_DRIVER!=='node'
+   ? (await import('./source-gateway.mjs')).createOrderGateway(process.env,undefined,sourceReaders).snapshot
+   : (await import('./source-node.mjs')).readNodeDataset;
+  const result=await read({key,source:meta.source,queryFile:join(app,'sql',key+'.sql'),outputFile:output,expectedHash:frozen.queryHashes[key],retainRows});
   return {rows:result.rows,audit:{...result.audit,dataset:key,object:meta.object}};
  }
+ if(process.env.ORDER_DB_DRIVER&&process.env.ORDER_DB_DRIVER!=='powershell')throw new Error('SOURCE_DRIVER_INVALID');
  const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',join(app,'bridge.ps1'),'-Source',meta.source,'-QueryFile',join(app,'sql',key+'.sql'),'-OutputFile',output,'-ExpectedHash',frozen.queryHashes[key]];
  await new Promise((resolve,reject)=>{
   // A Node process launched by PowerShell 7 can inherit its module path. The

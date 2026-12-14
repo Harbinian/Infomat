@@ -12,7 +12,7 @@ function dirty(){return Object.entries(fields).some(([k,id])=>$(id).value!==stat
 async function json(url,signal){const r=await fetch(url,{signal}),d=await r.json();if(!r.ok)throw new Error(d.error||'读取失败');return d;}
 function close(){detailSeq++;$('detail-overlay').hidden=true;if(focus?.isConnected)focus.focus();focus=null;}
 function clear(message){state.meta=null;$('metrics').hidden=true;$('rows').replaceChildren();const tr=el('tr'),td=el('td',message,'checks-empty');td.colSpan=9;tr.append(td);$('rows').append(tr);$('result-count').textContent=message;$('page-label').textContent='';$('prev').disabled=$('next').disabled=true;$('export').setAttribute('aria-disabled','true');$('export').removeAttribute('href');close();}
-function navigate(){const b=encodeURIComponent(state.batch);$('ledger-link').href='/?batch='+b;$('statistics-link').href='/statistics?batch='+b;$('quantity-link').href='/quantity-review?batch='+b;$('checks-link').href='/order-checks?batch='+b;history.replaceState(null,'','/material-checks?'+params());}
+function navigate(){const b=encodeURIComponent(state.batch);$('ledger-link').href='/?batch='+b;$('statistics-link').href='/statistics?batch='+b;$('quantity-link').href='/quantity-review?batch='+b;history.replaceState(null,'','/material-checks?'+params());}
 function block(title,v,keys){const section=el('section',undefined,'check-detail-block'),dl=el('dl',undefined,'detail-grid');section.append(el('h3',title));for(const k of keys)if(k in v)dl.append(el('dt',k),el('dd',v[k]===null||v[k]===undefined||v[k]===''?'未取得 / 不适用':businessText(v[k],k)));section.append(dl);return section;}
 function clueList(title,items,describe){const section=el('section',undefined,'check-detail-block');section.append(el('h3',title));for(const r of items)section.append(el('p',describe(r),'material-clue'));if(!items.length)section.append(el('p','本次未取得对应线索；不证明历史上不存在。','material-summary'));return section;}
 async function detail(id,button){
@@ -35,7 +35,7 @@ async function load(){
    if(![...$('review-select').options].some(o=>o.value===state.review))throw new Error('所选复核记录不存在');$('review-select').disabled=false;loaded=true;
   }
   $('review-select').value=state.review;state.batch=$('review-select').selectedOptions[0]?.dataset.batch||state.batch;navigate();
-  if(state.review.startsWith('batch:')){clear('该盘点尚无有效入库领料核查结果，未用当前资料补算。');$('unavailable').textContent='可选择已保存的补充复核，或在首页开始新的全量盘点。';$('unavailable').hidden=false;$('read-window').textContent='未采集不等于零差异。';return;}
+  if(state.review.startsWith('batch:')){clear('该盘点尚无有效入库领料核查结果，未用当前资料补算。');$('unavailable').textContent='可选择已保存的补充复核。';$('unavailable').hidden=false;$('read-window').textContent='未采集不等于零差异。';return;}
   const report=await json('/api/material-checks/review?review='+encodeURIComponent(state.review),controller.signal);if(token!==seq)return;state.meta=report;
   const start=report.provenance.readStart||report.sourceManifest.map(r=>r.startedAt).filter(Boolean).sort()[0],end=report.provenance.readEnd||report.sourceManifest.map(r=>r.finishedAt).filter(Boolean).sort().at(-1);
   $('read-window').textContent=`资料读取：${date(start)} 至 ${date(end)}（北京时间）`;$('review-origin').textContent=report.provenance.kind==='preserved_review'?'已保存的补充复核；保留两次探查时间及原始依据，原盘点未改写。':'本次全量盘点共同只读复核并保存。';
@@ -57,6 +57,6 @@ $('prev').addEventListener('click',()=>{state.page--;load();});$('next').addEven
 $('close-detail').addEventListener('click',close);$('detail-overlay').addEventListener('click',e=>{if(e.target===$('detail-overlay'))close();});document.addEventListener('keydown',e=>{if($('detail-overlay').hidden)return;if(e.key==='Escape')close();if(e.key==='Tab'){const nodes=[...$('detail-drawer').querySelectorAll('button,a[href]')];if(!nodes.length)return;const i=nodes.indexOf(document.activeElement);e.preventDefault();nodes[(i+(e.shiftKey?-1:1)+nodes.length)%nodes.length].focus();}});
 await load();
 
-const chainLink=document.getElementById("chain-link"),chainAnchor=document.getElementById("checks-link")||document.getElementById("quantity-link");
+const chainLink=document.getElementById("chain-link"),chainAnchor=document.getElementById("quantity-link");
 function syncChainLink(){const batch=new URL(chainAnchor.href).searchParams.get("batch");chainLink.href="/chain-checks"+(batch?"?batch="+encodeURIComponent(batch):"");document.getElementById("processing-link").href="/processing-checks"+(batch?"?batch="+encodeURIComponent(batch):"");}
 new MutationObserver(syncChainLink).observe(chainAnchor,{attributes:true,attributeFilter:["href"]});syncChainLink();

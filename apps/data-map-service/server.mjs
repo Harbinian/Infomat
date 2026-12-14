@@ -24,6 +24,8 @@ async function readMesCandidate() {
 }
 const mes = await readMesCandidate();
 const mapFiles = new Map([
+  ['/foundation/tokens.css',['foundation/tokens.css','text/css']],
+  ['/foundation/components.css',['foundation/components.css','text/css']],
   ['/workspace.js',['workspace.js','text/javascript']],['/workspace.css',['workspace.css','text/css']],
   ['/navigation.js',['navigation.js','text/javascript']],['/view-bridge.js',['view-bridge.js','text/javascript']],
   ['/governance',['catalog.html','text/html']],['/catalog.js',['catalog.js','text/javascript']]

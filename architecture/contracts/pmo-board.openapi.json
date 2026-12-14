@@ -1,0 +1,1833 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "pmo-board",
+    "version": "1.1.0"
+  },
+  "x-port": 5173,
+  "x-sources": [
+    "pmo/gantt-react/plugins/pmoDeliverablesPlugin.js",
+    "pmo/gantt-react/plugins/pmoWeeklyIssuesPlugin.js",
+    "pmo/gantt-react/plugins/pmoProjectRewardsPlugin.js",
+    "apps/project-rewards-service/server.mjs",
+    "apps/project-rewards-service/store.mjs",
+    "apps/project-rewards-service/contribution-evaluation.mjs",
+    "pmo/gantt-react/src/utils/weeklyIssueUtils.js",
+    "pmo/gantt-react/src/utils/deliverableWorkflow.js",
+    "pmo/gantt-react/plugins/jsonResponse.js",
+    "pmo/gantt-react/src/utils/dateUtils.js"
+  ],
+  "x-signature": "ce381955ff17ffe20283997286bdd57e9f5d8a6b9a1848de16114a805c3f4729",
+  "paths": {
+    "/api/pmo/deliverables": {
+      "get": {
+        "operationId": "getApiPmoDeliverables",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiPmoDeliverables",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {}
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "deliverableId": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string"
+                  },
+                  "department": {
+                    "type": "string"
+                  },
+                  "owner": {
+                    "type": "string"
+                  },
+                  "plannedFinish": {
+                    "type": "string"
+                  }
+                },
+                "required": ["title", "department", "plannedFinish"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/roster": {
+      "get": {
+        "operationId": "getApiPmoDeliverablesRoster",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {}
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/ledger": {
+      "get": {
+        "operationId": "getApiPmoDeliverablesLedger",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/publish-text": {
+      "post": {
+        "operationId": "postApiPmoDeliverablesPublishText",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {}
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": ["text"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/{id}": {
+      "get": {
+        "operationId": "getApiPmoDeliverablesId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putApiPmoDeliverablesId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {}
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/DeliveryError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/markdown": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/{id}/raw": {
+      "get": {
+        "operationId": "getApiPmoDeliverablesIdRaw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/DeliveryError"
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/{id}/upload": {
+      "post": {
+        "operationId": "postApiPmoDeliverablesIdUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {}
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "metadata": {
+                    "type": "string"
+                  }
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/{id}/transition": {
+      "post": {
+        "operationId": "postApiPmoDeliverablesIdTransition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/DeliveryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/DeliveryError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actor": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string"
+                  }
+                },
+                "required": ["action"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/{id}/publish": {
+      "post": {
+        "operationId": "postApiPmoDeliverablesIdPublish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/DeliveryError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actor": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "assigneeDepartment": {
+                    "type": "string"
+                  },
+                  "dueDate": {
+                    "type": "string"
+                  },
+                  "criteria": {
+                    "type": "string"
+                  },
+                  "evidenceRequirement": {
+                    "type": "string"
+                  }
+                },
+                "required": ["assigneeDepartment", "dueDate"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/{id}/acknowledge": {
+      "post": {
+        "operationId": "postApiPmoDeliverablesIdAcknowledge",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actor": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/{id}/submit-result": {
+      "post": {
+        "operationId": "postApiPmoDeliverablesIdSubmitResult",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actor": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "resultNote": {
+                    "type": "string"
+                  }
+                },
+                "required": ["resultNote"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/{id}/close": {
+      "post": {
+        "operationId": "postApiPmoDeliverablesIdClose",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actor": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "closureNote": {
+                    "type": "string"
+                  }
+                },
+                "required": ["closureNote"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/{id}/reopen": {
+      "post": {
+        "operationId": "postApiPmoDeliverablesIdReopen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actor": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/deliverables/{id}/due-date": {
+      "post": {
+        "operationId": "postApiPmoDeliverablesIdDueDate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actor": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "approvedBy": {
+                    "type": "string"
+                  },
+                  "dueDate": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string"
+                  }
+                },
+                "required": ["approvedBy", "dueDate"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/weekly-issues": {
+      "get": {
+        "operationId": "getApiPmoWeeklyIssues",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        },
+                        "mtime": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["items", "updatedAt", "mtime"]
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiPmoWeeklyIssues",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "item": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string"
+                            },
+                            "history": {
+                              "type": "array",
+                              "items": {}
+                            }
+                          },
+                          "required": ["id", "title", "status", "history"]
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        },
+                        "mtime": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["item", "updatedAt", "mtime"]
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "owner": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "dueDate": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": ["title"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pmo/weekly-issues/{id}": {
+      "put": {
+        "operationId": "putApiPmoWeeklyIssuesId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "item": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string"
+                            },
+                            "history": {
+                              "type": "array",
+                              "items": {}
+                            }
+                          },
+                          "required": ["id", "title", "status", "history"]
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        },
+                        "mtime": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["item", "updatedAt", "mtime"]
+                    }
+                  },
+                  "required": ["ok", "data"]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["code", "message"]
+                    }
+                  },
+                  "required": ["ok", "error"]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["code", "message"]
+                    }
+                  },
+                  "required": ["ok", "error"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "owner": {
+                    "type": "string"
+                  },
+                  "actor": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "dueDate": {
+                    "type": "string"
+                  },
+                  "approvedBy": {
+                    "type": "string"
+                  },
+                  "resultNote": {
+                    "type": "string"
+                  },
+                  "closureNote": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/deployment": {
+      "get": {
+        "operationId": "getProjectRewardsApiDeployment",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string"
+                    },
+                    "formalSettlementEnabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["service", "mode", "formalSettlementEnabled"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headProjectRewardsApiDeployment",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postProjectRewardsApiDeployment",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string"
+                    },
+                    "formalSettlementEnabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["service", "mode", "formalSettlementEnabled"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/health": {
+      "get": {
+        "operationId": "getProjectRewardsApiHealth",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["status", "service"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/board": {
+      "get": {
+        "operationId": "getProjectRewardsApiBoard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "milestones": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["milestones"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/session": {
+      "get": {
+        "operationId": "getProjectRewardsApiSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {},
+                    "accounts": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "roleLabels": {},
+                    "evaluationMilestone": {},
+                    "evaluationMilestones": {}
+                  },
+                  "required": [
+                    "account",
+                    "accounts",
+                    "roleLabels",
+                    "evaluationMilestone",
+                    "evaluationMilestones"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postProjectRewardsApiSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["account"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accountId": {
+                    "type": "string"
+                  }
+                },
+                "required": ["accountId"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/session/logout": {
+      "post": {
+        "operationId": "postProjectRewardsApiSessionLogout",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {}
+                  },
+                  "required": ["account"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/movements": {
+      "post": {
+        "operationId": "postProjectRewardsApiMovements",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {},
+                    "revision": {}
+                  },
+                  "required": ["id", "revision"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "type": "string"
+                  },
+                  "expectedRevision": {},
+                  "action": {
+                    "type": "string"
+                  },
+                  "effectiveAt": {},
+                  "reason": {
+                    "type": "string"
+                  },
+                  "roles": {
+                    "type": "array",
+                    "items": {}
+                  }
+                },
+                "required": ["personId", "expectedRevision", "action", "effectiveAt", "reason"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/evaluation": {
+      "get": {
+        "operationId": "getProjectRewardsApiEvaluation",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "milestone": {},
+                    "revision": {},
+                    "calculationVersion": {}
+                  },
+                  "required": ["milestone", "revision", "calculationVersion"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/evaluation/{key}": {
+      "get": {
+        "operationId": "getProjectRewardsApiEvaluationKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "milestone": {},
+                    "revision": {},
+                    "calculationVersion": {}
+                  },
+                  "required": ["milestone", "revision", "calculationVersion"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postProjectRewardsApiEvaluationKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "milestone": {},
+                    "revision": {},
+                    "calculationVersion": {}
+                  },
+                  "required": ["milestone", "revision", "calculationVersion"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedRevision": {}
+                },
+                "required": ["expectedRevision"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/evaluation/{milestone}/{action}": {
+      "post": {
+        "operationId": "postProjectRewardsApiEvaluationMilestoneAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "milestone",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "milestone": {},
+                    "revision": {},
+                    "calculationVersion": {}
+                  },
+                  "required": ["milestone", "revision", "calculationVersion"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedRevision": {}
+                },
+                "required": ["expectedRevision"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/mine": {
+      "get": {
+        "operationId": "getProjectRewardsApiMine",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {}
+                  },
+                  "required": ["results"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/assignments": {
+      "get": {
+        "operationId": "getProjectRewardsApiAssignments",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "asOf": {},
+                    "revision": {},
+                    "roster": {},
+                    "changes": {}
+                  },
+                  "required": ["asOf", "revision", "roster", "changes"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/milestones/{id}/settlement": {
+      "get": {
+        "operationId": "getProjectRewardsApiMilestonesIdSettlement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "at",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revision": {},
+                    "roster": {},
+                    "accepted": {},
+                    "versions": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["revision", "roster", "accepted", "versions"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/milestones/{id}/acceptance": {
+      "post": {
+        "operationId": "postProjectRewardsApiMilestonesIdAcceptance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saved": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["saved"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reference": {
+                    "type": "string"
+                  },
+                  "acceptedAt": {}
+                },
+                "required": ["reference", "acceptedAt"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-rewards/api/milestones/{id}/results": {
+      "post": {
+        "operationId": "postProjectRewardsApiMilestonesIdResults",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "409": {
+            "description": "Legacy import disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["error"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "description": "原格式结果导入已停用。保留原路由拒绝请求，历史结果只读。"
+      }
+    },
+    "/project-rewards/api/milestones/{id}/payment": {
+      "post": {
+        "operationId": "postProjectRewardsApiMilestonesIdPayment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saved": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["saved"]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version already settled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reference": {
+                    "type": "string"
+                  },
+                  "expectedVersion": {},
+                  "paidAt": {}
+                },
+                "required": ["reference", "expectedVersion", "paidAt"]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "DeliveryError": {
+        "description": "Delivery unavailable, stale write or invalid transition",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["ok", "error"],
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "error": {
+                  "type": "object",
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

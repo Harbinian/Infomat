@@ -20,43 +20,56 @@ const chinaDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year
 const clean = value => String(value ?? '').trim();
 const folded = value => clean(value).toLowerCase();
 
+function transferColumns(mode, headers, selected) {
+  const mapping = {};
+  const mapped = new Set();
+  const columns = transferFields[mode].map(({key,label,required}) => {
+    const header = clean(selected?.[key]);
+    if (!header && required) throw failure('请选择“'+label+'”对应的文件列');
+    const index = header ? headers.indexOf(header) : -1;
+    if (header) {
+      if (index < 0 || mapped.has(header)) throw failure('请为“'+label+'”选择有效且独立的文件列');
+      mapping[key] = header;
+      mapped.add(header);
+    }
+    const max = key === 'transfer_reason' ? 2000 : key.endsWith('_name') ? 255 : 128;
+    return {key,label,required,index,max};
+  });
+  if (mode === 'transfer_apply' && !mapping.after_department_code && !mapping.after_job_title) {
+    throw failure('请选择调入部门编码或调岗后职务对应的文件列');
+  }
+  return {mapping,columns};
+}
+
+function historicalTransferDate(raw, latestDate, sourceRow) {
+  const date=/^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/.exec(raw);
+  const value=date && [date[1],date[3].padStart(2,'0'),date[4].padStart(2,'0')].join('-');
+  const time=Date.parse(value+'T00:00:00Z');
+  if (!date || Number(date[1])<1000 || !Number.isFinite(time) || new Date(time).toISOString().slice(0,10)!==value || value>latestDate) {
+    throw failure('第'+sourceRow+'行的生效日期须为有效日期，且最晚为当天');
+  }
+  return value;
+}
+
 function normalizeTransferBatch(input) {
   const transfer_mode = input.transfer_mode;
   if (!transferModes.has(transfer_mode)) throw failure('请选择调岗导入用途');
   const matrix = validateMatrix(input.headers,input.rows,input.sourceRows);
   const title=clean(input.title), sourceFileName=clean(input.sourceFileName).split(/[\\/]/).pop();
   if (!title || title.length>255 || !sourceFileName || sourceFileName.length>255) throw failure('请填写有效的导入名称并选择文件');
-  const mapping={}, mapped=new Set();
-  for (const {key,label,required} of transferFields[transfer_mode]) {
-    const header=clean(input.mapping?.[key]);
-    if (!header && required) throw failure('请选择“'+label+'”对应的文件列');
-    if (!header) continue;
-    if (!matrix.headers.includes(header) || mapped.has(header)) throw failure('请为“'+label+'”选择有效且独立的文件列');
-    mapping[key]=header;
-    mapped.add(header);
-  }
-  if (transfer_mode==='transfer_apply' && !mapping.after_department_code && !mapping.after_job_title) {
-    throw failure('请选择调入部门编码或调岗后职务对应的文件列');
-  }
+  const {mapping,columns} = transferColumns(transfer_mode, matrix.headers, input.mapping);
   const latestDate=chinaDate.format(new Date());
   const records=matrix.rows.map((cells,index)=>{
     const source_row=matrix.sourceRows[index];
     const record={source_row};
-    for (const {key,label,required} of transferFields[transfer_mode]) {
-      const cell=clean(cells[matrix.headers.indexOf(mapping[key])]);
-      const max=key==='transfer_reason' ? 2000 : key.endsWith('_name') ? 255 : 128;
+    for (const {key,label,required,index:column,max} of columns) {
+      const cell = column < 0 ? '' : clean(cells[column]);
       if (required && !cell) throw failure('第'+source_row+'行的'+label+'为空');
       if (cell.length>max) throw failure('第'+source_row+'行的'+label+'超过'+max+'个字符');
       record[key]=cell;
     }
     if (transfer_mode==='transfer_history') {
-      const date=/^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/.exec(record.effective_date);
-      const value=date && [date[1],date[3].padStart(2,'0'),date[4].padStart(2,'0')].join('-');
-      const time=Date.parse(value+'T00:00:00Z');
-      if (!date || Number(date[1])<1000 || !Number.isFinite(time) || new Date(time).toISOString().slice(0,10)!==value || value>latestDate) {
-        throw failure('第'+source_row+'行的生效日期须为有效日期，且最晚为当天');
-      }
-      record.effective_date=value;
+      record.effective_date = historicalTransferDate(record.effective_date, latestDate, source_row);
     }
     return record;
   });

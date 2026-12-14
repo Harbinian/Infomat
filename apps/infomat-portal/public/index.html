@@ -6,58 +6,41 @@
   <meta name="description" content="Infomat 工作门户提供业务流程、数据管理、项目协作与开发工具的应用入口。">
   <title>Infomat · 工作门户</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/foundation/tokens.css">
+  <link rel="stylesheet" href="/foundation/components.css">
+  <link rel="stylesheet" href="/workspace-ui.css">
+  <link rel="modulepreload" href="/workspace-ui.js">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" type="module"></script>
 </head>
-<body>
+<body class="ui-shell">
   <a class="skip-link" href="#main">跳到应用目录</a>
   <aside class="sidebar" aria-label="门户导航">
-    <a class="brand" href="/" aria-label="Infomat 门户首页"><img src="/favicon.svg" alt="" width="38" height="38"><span>Infomat<small>信息化工作空间</small></span></a>
-    <p class="nav-label">工作空间</p>
-    <nav id="workspace-nav"></nav>
-    <p class="nav-label category-label">按用途浏览</p>
-    <nav id="category-nav" aria-label="应用分类"></nav>
-    <div class="sidebar-bottom">
-      <div class="sidebar-caption"><span class="sidebar-symbol">↗</span><strong>一个入口，连接工作</strong><p>各应用独立运行<br>在新标签页中打开</p></div>
-      <button id="help-button" class="help-button"><span aria-hidden="true">ⓘ</span> 门户使用说明 <span aria-hidden="true">↗</span></button>
-      <div class="sidebar-foot">INFOMAT <span>WORKSPACE / 01</span></div>
+    <a class="brand" href="/"><img src="/favicon.svg" width="36" height="36" alt=""><span>Infomat<small>工作门户</small></span></a>
+    <h1>工作空间</h1>
+    <div id="navigation"></div>
+    <section id="themes" aria-label="专题"></section>
+    <div class="side-bottom"><!-- change-control -->
+      <button id="help" class="ui-button">门户使用说明</button>
     </div>
   </aside>
-  <div class="shell">
-    <header class="topbar"><div class="breadcrumb">工作空间 <span>/</span> <strong>应用中心</strong></div><div class="topbar-right"><time id="today"></time><span class="header-divider"></span><span class="environment">桌面门户</span></div></header>
+  <div class="workspace">
+    <header class="ui-toolbar topbar">
+      <div class="lookup">
+        <span id="search-icon"></span>
+        <input class="ui-input" id="search" type="search" placeholder="搜索业务动作、应用或端口，例如 存货、调岗、周会" aria-label="搜索业务动作、应用或端口" aria-controls="results" aria-expanded="false" role="combobox" autocomplete="off" aria-keyshortcuts="/" disabled>
+        <kbd class="shortcut">/</kbd>
+        <div id="results" class="ui-panel" role="listbox" aria-label="业务动作搜索结果" hidden></div>
+      </div>
+      <button class="ui-button" id="favorites" aria-pressed="false" disabled>我的收藏</button>
+      <button class="ui-button" id="refresh-status" disabled aria-label="刷新网页状态"><span id="refresh-icon"></span><span id="alerts" hidden></span></button>
+    </header>
     <main id="main" tabindex="-1">
-      <section class="intro" aria-labelledby="page-title">
-        <div><p class="eyebrow">YOUR WORK, CONNECTED</p><h1 id="page-title">工作，从这里开始<span>。</span></h1><p class="intro-copy">业务流程、数据管理与项目协作，一个入口直达。</p></div>
-        <div class="intro-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><i>INFOMAT</i></div>
-      </section>
-      <section class="overview" aria-label="应用概况">
-        <div><span class="metric-icon" id="apps-icon"></span><p><strong id="total-count">—</strong><span>已收录应用</span></p></div>
-        <div><span class="status-dot"></span><p><strong id="reachable-count">—</strong><span>网页可访问</span></p></div>
-        <div><span class="metric-icon" id="local-icon"></span><p><strong id="local-count">—</strong><span>网络入口</span></p></div>
-        <div class="check-control"><span id="check-time">尚未检查网页</span><button id="refresh-status" type="button"><span id="refresh-icon"></span>刷新状态</button></div>
-      </section>
-      <section class="directory" aria-labelledby="directory-title">
-        <div class="directory-toolbar"><div><h2 id="directory-title">全部应用 <span id="result-count">—</span></h2><p id="directory-caption">找到需要的应用，继续手头的工作。</p></div>
-          <div class="search-box"><span id="search-icon"></span><input id="search" type="search" placeholder="搜索应用、用途或端口" aria-label="搜索应用、用途或端口" autocomplete="off"><kbd>/</kbd></div>
-        </div>
-        <div id="notice" class="notice" role="status" hidden></div>
-        <div id="applications" class="application-grid" aria-live="polite"><p class="loading">正在加载应用目录…</p></div>
-        <div id="empty-state" class="empty-state" hidden><span id="empty-icon"></span><h3 id="empty-title"></h3><p id="empty-copy"></p><button id="reset-filter">查看全部应用</button></div>
-        <footer class="directory-footer"><span>入口状态仅表示门户服务器已取得对应网页响应；具体业务可用性以应用内结果为准。</span><span>INFOMAT · WORKSPACE</span></footer>
-      </section>
+      <div id="notice" class="ui-error" role="status" hidden></div>
+      <div id="load-error" class="load-state ui-empty">正在加载应用目录…</div>
+      <div id="applications"></div>
+      <footer><span id="check-time" role="status"></span> 网页响应仅供参考，操作权限与业务结果请在应用内核对。</footer>
     </main>
   </div>
-  <dialog id="help-dialog" aria-labelledby="help-title">
-    <div class="dialog-heading"><span class="eyebrow">ABOUT THIS WORKSPACE</span><button id="close-help" aria-label="关闭使用说明">×</button></div>
-    <h2 id="help-title">门户使用说明</h2>
-    <p>选择卡片上的“进入应用”或“查看分析”，在新标签页中打开相应页面。各应用独立管理账号、权限和业务数据。</p>
-    <dl>
-      <dt>搜索与收藏</dt><dd>可按名称、用途、关键词和端口搜索。星标收藏只保存在当前浏览器。</dd>
-      <dt>网页状态</dt><dd>状态基于门户服务器收到的入口网页响应，结果最多缓存 30 秒。业务可用性以应用内结果为准，局域网访问以使用终端实测为准。</dd>
-      <dt>访问地址</dt><dd>从哪张网卡打开门户，各独立应用就使用这张网卡的地址和各自的端口。字段有值分析在门户内打开。</dd>
-      <dt>使用范围</dt><dd>流程联合评审使用隔离演练身份，部门职能和流程配套建议供查阅。字段有值分析基于页面标明日期的数据快照。</dd>
-    </dl>
-    <button id="confirm-help" class="primary-button">知道了</button>
-  </dialog>
 </body>
 </html>

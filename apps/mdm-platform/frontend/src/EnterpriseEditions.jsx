@@ -1,6 +1,6 @@
 import {EnterpriseFileEditions} from './EnterpriseFileEditions.jsx';
 import {EnterpriseStockRules} from './EnterpriseStockRules.jsx';
-import {useState} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 import {Feedback, Field, Loading, Table, categoryNames, dateTime, display, useAction, useDraft, useResource} from './EnterpriseShared.jsx';
 import {businessFileName} from './businessPresentation.js';
 
@@ -25,14 +25,41 @@ export function EnterpriseEditions({api, me, onRefreshAccess}) {
   const [category, setCategory] = useState('');
   const [detail, setDetail] = useState(null);
   const selectedCategory = me.categoryGrants.includes(category) ? category : '';
-  const resource = useResource(api, base + (selectedCategory ? '?category=' + encodeURIComponent(selectedCategory) : ''));
+  const resource = useResource(api, base + (selectedCategory ? '?category=' + encodeURIComponent(selectedCategory) : ''), {retainWhileLoading:true});
+  const fileSetup = useResource(api,base + '/files/setup',{retainWhileLoading:true});
   const action = useAction();
+  const access = useRef(me);
+  const pendingDownload = useRef(null);
+  useLayoutEffect(() => {
+    if (access.current === me) return;
+    const sameAccount = access.current.accountId === me.accountId;
+    access.current = me;
+    const allowed = key => sameAccount && me.categoryGrants.includes(key);
+    setCategory(key => allowed(key) ? key : '');
+    setDetail(row => row && allowed(row.category) ? row : null);
+    const pending = pendingDownload.current;
+    if (pending && !allowed(pending.category)) pending.controller.abort();
+    // A grant may change while the unfiltered list URL stays the same.
+    resource.reload();
+    fileSetup.reload();
+  }, [me, resource.reload, fileSetup.reload]);
   async function download(row, format) {
     const path = row ? encodeURIComponent(row.id) : 'employees/current';
     const title = !row ? '当前完整员工名录' : isEmployeeChange(row) ? editionTitle(row) + '-' + dateTime(row.publishedAt) : editionTitle(row) + '-第' + row.version + '版';
     await action.run(async signal => {
-      const blob = await api.request(base + '/' + path + '/download?format=' + format,{signal,responseType:'blob', headers:{Accept:format === 'json' ? 'application/json' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}});
-      if (signal.aborted) return;
+      const controller = new AbortController();
+      pendingDownload.current = {category:row?.category || 'employees', controller};
+      const requestSignal = AbortSignal.any([signal,controller.signal]);
+      let blob;
+      try {
+        blob = await api.request(base + '/' + path + '/download?format=' + format,{signal:requestSignal,responseType:'blob', headers:{Accept:format === 'json' ? 'application/json' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}});
+      } catch (error) {
+        if (!requestSignal.aborted) throw error;
+        return;
+      } finally {
+        pendingDownload.current = null;
+      }
+      if (requestSignal.aborted) return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a'); link.href=url; link.download=businessFileName(title,'主数据',format);
       document.body.append(link); link.click(); link.remove();
@@ -45,10 +72,10 @@ export function EnterpriseEditions({api, me, onRefreshAccess}) {
   const name = key => display(labels[key] || categoryNames[key] || '主数据类别');
   return <><Feedback action={action}/>{me.categoryGrants.includes('employees') && (!selectedCategory || selectedCategory === 'employees') &&
     <section className="panel"><div className="section-head"><h2>当前完整员工名录</h2><div className="inline-actions"><button disabled={action.busy} onClick={()=>download(null,'xlsx')}>下载完整名录表格</button><button disabled={action.busy} onClick={()=>download(null,'json')}>下载完整名录数据文件</button></div></div></section>}
-    <section className="panel"><div className="section-head"><h2>已发布记录</h2><button onClick={() => {setCategory('');setDetail(null);onRefreshAccess();resource.reload();}}>刷新</button></div>
+    <section className="panel"><div className="section-head"><h2>已发布记录</h2><button onClick={() => {setCategory('');setDetail(null);onRefreshAccess();}}>刷新</button></div>
     <div className="tools"><label>主数据类别　<select value={selectedCategory} onChange={e=>{setCategory(e.target.value);setDetail(null);action.clear();}}><option value="">全部授权类别</option>{me.categoryGrants.map(key=><option value={key} key={key}>{name(key)}</option>)}</select></label></div>
     {resource.data ? <Table label="已发布记录" rows={rows} columns={ [['类别',r=>name(r.category)],['发布内容',r=><>{editionTitle(r)}{r.category === 'inventory' && <div className="muted">{display(r.objectKey)}</div>}</>],['发布类型／版本',r=>isEmployeeChange(r) ? '员工变更' : '第 ' + r.version + ' 版'],['发布时间',r=>dateTime(r.publishedAt)],['记录数','rowCount'],['领取',r=><div className="inline-actions"><button onClick={()=>setDetail(r)}>查看</button><button disabled={action.busy} onClick={()=>download(r,'xlsx')}>下载表格</button><button disabled={action.busy} onClick={()=>download(r,'json')}>下载数据文件</button></div>]] } empty={me.categoryGrants.length ? '当前授权类别暂无已发布版本。' : '当前账号尚未获得类别领取权。'}/> : <Loading resource={resource}/>}</section>
-    {detail && me.categoryGrants.includes(detail.category) && <section className="panel"><div className="section-head"><h2>{editionTitle(detail)}{isEmployeeChange(detail) ? ' · '+dateTime(detail.publishedAt) : ' · 第 '+detail.version+' 版'}</h2><button onClick={()=>setDetail(null)}>关闭内容</button></div><EditionDetail key={detail.id} api={api} id={detail.id} onPrevious={id=>{const prior=rows.find(r=>r.id===id);if(prior)setDetail(prior);}}/></section>}<EnterpriseFileEditions api={api} onPublished={resource.reload}/></>;
+    {detail && me.categoryGrants.includes(detail.category) && <section className="panel"><div className="section-head"><h2>{editionTitle(detail)}{isEmployeeChange(detail) ? ' · '+dateTime(detail.publishedAt) : ' · 第 '+detail.version+' 版'}</h2><button onClick={()=>setDetail(null)}>关闭内容</button></div><EditionDetail key={detail.id} api={api} id={detail.id} onPrevious={id=>{const prior=rows.find(r=>r.id===id);if(prior)setDetail(prior);}}/></section>}<EnterpriseFileEditions api={api} configured={fileSetup} onPublished={resource.reload}/></>;
 }
 
 function StockMappings({api, stock, canRegister}) {

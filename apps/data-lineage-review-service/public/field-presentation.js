@@ -1,5 +1,23 @@
 const chinese = /[\u3400-\u9fff]/u;
 
+// Only the physical catalog carries original table and column identifiers.
+export function snapshotLink(field, origin = location.origin) {
+  const url = new URL('/reference-data/', origin);
+  if (url.protocol === 'https:' && /^(data-map|lineage-review)\./.test(url.hostname)) {
+    url.hostname = url.hostname.replace(/^[^.]+\./, 'portal.');
+  } else url.port = '8080';
+  const name = field?.technicalName ?? field?.name;
+  if (!field?.jsonKind && ['用友U8', '勤哲', 'KFU8QZ'].includes(field?.system) &&
+      typeof field.table === 'string' && field.table.trim() && typeof name === 'string' && name.trim()) {
+    url.searchParams.set('field', name);
+    url.searchParams.set('object', field.table);
+    if (typeof field.id === 'string' && /^FIELD-[a-f0-9]{64}$/u.test(field.id)) {
+      url.searchParams.set('fieldId', field.id);
+    }
+  }
+  return url.href;
+}
+
 const jsonLabels = {
   data_field: { container: '逻辑实体', item: '逻辑模型属性' },
   form_item: { container: '业务表单', item: '表单数据项' },

@@ -1,31 +1,91 @@
 .storage-bar {
   display: flex;
-  gap: 32px;
+  gap: var(--ui-space-8);
   align-items: center;
   flex-shrink: 0;
-  margin-bottom: 14px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: white;
+  margin-bottom: var(--ui-space-4);
+  padding: var(--ui-space-4);
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
 }
-.storage-bar div { display: grid; gap: 6px; min-width: 156px; }
-.storage-bar span, .storage-bar p { color: #506457; }
-.storage-bar strong { font-size: 20px; font-variant-numeric: tabular-nums; }
-.storage-bar button { margin-left: auto; }
-.result-management .workspace-heading h2 { font-size: 16px; }
-.result-management table { font-size: 13px; }
-.result-management th:first-child { width: 24%; }
-.result-management th:nth-child(2) { width: 43%; }
-.result-management th:last-child { width: 136px; }
-.result-management td { vertical-align: middle; }
-.result-management .result-file-size { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.result-management .empty-results { padding: 44px 16px; text-align: center; color: var(--muted); }
-.result-management .danger, #confirm-dialog .danger { color: #953c38; border-color: #e7bdb9; }
-#confirm-dialog { width: 540px; border: 1px solid var(--border); border-radius: 10px; padding: 24px; color: inherit; }
-#confirm-dialog::backdrop { background: #14291c66; }
-#confirm-dialog form { display: grid; gap: 14px; }
-#dialog-details { line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
-#confirm-label { overflow-wrap: anywhere; }
-#dialog-error { color: #94393c; }
-.confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.storage-bar div {
+  display: grid;
+  gap: var(--ui-space-2);
+  min-width: 156px;
+}
+.storage-bar span,
+.storage-bar p {
+  color: var(--ui-muted);
+}
+.storage-bar strong {
+  font-size: var(--ui-title);
+  font-variant-numeric: tabular-nums;
+}
+.storage-bar button {
+  margin-left: auto;
+}
+.result-management .workspace-heading h2 {
+  font-size: var(--ui-lg);
+}
+.result-management table {
+  font-size: var(--ui-sm);
+}
+.result-management th:first-child {
+  width: 24%;
+}
+.result-management th:nth-child(2) {
+  width: 43%;
+}
+.result-management th:last-child {
+  width: 136px;
+}
+.result-management td {
+  vertical-align: middle;
+}
+.result-management .result-file-size {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.result-management .empty-results {
+  padding: var(--ui-space-10) var(--ui-space-4);
+  text-align: center;
+  color: var(--ui-muted);
+}
+.result-management .danger,
+#confirm-dialog .danger {
+  color: var(--ui-danger);
+  border-color: currentColor;
+}
+#confirm-dialog {
+  width: 540px;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  padding: var(--ui-space-6);
+  color: inherit;
+}
+#confirm-dialog::backdrop {
+  background: color-mix(in srgb, var(--ui-text) 40%, transparent);
+}
+#confirm-dialog form {
+  display: grid;
+  gap: var(--ui-space-3);
+}
+#dialog-details {
+  line-height: 1.8;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#confirm-label {
+  overflow-wrap: anywhere;
+}
+#dialog-error {
+  color: var(--ui-danger);
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ui-space-3);
+  margin-top: var(--ui-space-1);
+}

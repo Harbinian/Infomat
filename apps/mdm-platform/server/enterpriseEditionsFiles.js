@@ -16,13 +16,20 @@ async function fileCategory(db,actor,key) {
   if (!category) throw problem(403,'FILE_CATEGORY_DENIED','当前账号未获准办理此类别的文件导入');
   return category;
 }
+function compareHeaders(earlier, current, oldIndex, newIndex) {
+  // Added and removed columns do not reorder the fields present in both versions.
+  const shared = current.filter(name => oldIndex.has(name));
+  return {
+    added: current.filter(name => !oldIndex.has(name)),
+    removed: earlier.filter(name => !newIndex.has(name)),
+    orderChanged: earlier.filter(name => newIndex.has(name)).some((name, index) => name !== shared[index])
+  };
+}
 function compareFiles(previous,current,keyHeader) {
   const earlier = previous?.headers || [];
-  const headerChanges = {
-    added:current.headers.filter(h => !earlier.includes(h)),
-    removed:earlier.filter(h => !current.headers.includes(h)),
-    orderChanged:earlier.filter(h => current.headers.includes(h)).some((h,index) => h !== current.headers.filter(name => earlier.includes(name))[index])
-  };
+  const oldIndex = new Map(earlier.map((h,i) => [h,i]));
+  const newIndex = new Map(current.headers.map((h,i) => [h,i]));
+  const headerChanges = compareHeaders(earlier, current.headers, oldIndex, newIndex);
   function indexed(content) {
     if (!content) return new Map();
     const index = content.headers.indexOf(keyHeader);
@@ -32,8 +39,6 @@ function compareFiles(previous,current,keyHeader) {
   const old = indexed(previous), next = indexed(current);
   const changes = [];
   const fields = [...new Set([...current.headers,...earlier])];
-  const oldIndex = new Map(earlier.map((h,i) => [h,i]));
-  const newIndex = new Map(current.headers.map((h,i) => [h,i]));
   for (const key of new Set([...next.keys(),...old.keys()])) {
     const before = old.get(key), after = next.get(key);
     const kind = before ? after ? 'changed' : 'removed' : 'added';

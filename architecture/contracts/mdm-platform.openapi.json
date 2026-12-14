@@ -1,0 +1,2370 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "mdm-platform",
+    "version": "2.0.0"
+  },
+  "x-port": 3000,
+  "x-sources": [
+    "apps/mdm-platform/server/index.js",
+    "apps/mdm-platform/server/routes/org.js",
+    "apps/mdm-platform/server/routes/directory.js",
+    "apps/mdm-platform/server/routes/enterpriseAccounts.js",
+    "apps/mdm-platform/server/routes/enterpriseRegistry.js",
+    "apps/mdm-platform/server/routes/enterpriseEditions.js",
+    "apps/mdm-platform/server/enterpriseIdentity.js",
+    "apps/mdm-platform/server/enterpriseIdentityRepository.js",
+    "apps/mdm-platform/server/enterpriseRegistry.js",
+    "apps/mdm-platform/server/enterpriseEditions.js",
+    "apps/mdm-platform/server/enterpriseEditionsFiles.js",
+    "apps/mdm-platform/server/enterpriseEditionsInventory.js",
+    "apps/mdm-platform/server/security.js",
+    "apps/mdm-platform/server/identityMysqlRepository.js",
+    "apps/mdm-platform/server/systemAdminIdentity.js",
+    "apps/mdm-platform/shared/browserProtocol.js",
+    "apps/mdm-platform/server/mysqlRuntimeSchema.js",
+    "apps/mdm-platform/server/processV7M0Baseline.js"
+  ],
+  "x-signature": "286c73a9d15f919977e333ecf61da5fe6a118e4d6d04f11e6e14ebff8cfd72a3",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getApiHealth",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "identityModel": {
+                      "type": "string"
+                    },
+                    "governanceModelVersion": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "packageVersion": {
+                              "type": "string"
+                            },
+                            "sourceDigest": {
+                              "type": "string"
+                            },
+                            "checkoutHead": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["packageVersion", "sourceDigest", "checkoutHead"]
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["status", "identityModel", "governanceModelVersion", "version"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "operationId": "getApiReady",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ready": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["ready"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/csrf-token": {
+      "get": {
+        "operationId": "getApiCsrfToken",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "csrfToken": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["csrfToken"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/login": {
+      "post": {
+        "operationId": "postApiOrgLogin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {},
+                    "personId": {},
+                    "accountId": {},
+                    "employeeNo": {
+                      "type": ["string", "null"]
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "personId", "accountId", "employeeNo", "name"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "loginName": {
+                    "type": "string"
+                  },
+                  "employee_no": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": ["password"],
+                "anyOf": [
+                  {
+                    "required": ["loginName"]
+                  },
+                  {
+                    "required": ["employee_no"]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/logout": {
+      "post": {
+        "operationId": "postApiOrgLogout",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["success"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/session": {
+      "get": {
+        "operationId": "getApiOrgSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "authenticated": {
+                      "type": "boolean"
+                    },
+                    "user": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["authenticated"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/me": {
+      "get": {
+        "operationId": "getApiOrgMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {},
+                    "name": {},
+                    "role": {},
+                    "rbacRoles": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "roleCodes": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "departmentId": {},
+                    "departmentName": {},
+                    "personId": {},
+                    "accountId": {}
+                  },
+                  "required": ["id", "name", "role", "rbacRoles", "roleCodes", "permissions"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/me/password-status": {
+      "get": {
+        "operationId": "getApiOrgMePasswordStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "is_default_password": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["is_default_password"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org/me/password": {
+      "post": {
+        "operationId": "postApiOrgMePassword",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["success"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "current_password": {
+                    "type": "string"
+                  },
+                  "new_password": {
+                    "type": "string"
+                  }
+                },
+                "required": ["current_password", "new_password"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/directory/formal-peer": {
+      "get": {
+        "operationId": "getApiDirectoryFormalPeer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deploymentId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["deploymentId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/directory/isolated-peer": {
+      "get": {
+        "operationId": "getApiDirectoryIsolatedPeer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "instance": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/accounts": {
+      "get": {
+        "operationId": "getApiMasterAccounts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accounts": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["accounts", "categories"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/accounts/me": {
+      "get": {
+        "operationId": "getApiMasterAccountsMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "personId": {},
+                    "accountId": {
+                      "type": "string"
+                    },
+                    "canManageAccounts": {
+                      "type": "boolean"
+                    },
+                    "canGrantCategories": {
+                      "type": "boolean"
+                    },
+                    "canGrantDirectoryAccess": {
+                      "type": "boolean"
+                    },
+                    "canRecognizeObjects": {
+                      "type": "boolean"
+                    },
+                    "canConfirmInventory": {
+                      "type": "boolean"
+                    },
+                    "canRecordRegistry": {
+                      "type": "boolean"
+                    },
+                    "categoryGrants": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "personId",
+                    "accountId",
+                    "canManageAccounts",
+                    "canGrantCategories",
+                    "canGrantDirectoryAccess",
+                    "canRecognizeObjects",
+                    "canConfirmInventory",
+                    "canRecordRegistry",
+                    "categoryGrants",
+                    "categories"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/accounts/directory-access": {
+      "get": {
+        "operationId": "getApiMasterAccountsDirectoryAccess",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accounts": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["accounts"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/accounts/directory-access/{accountId}": {
+      "put": {
+        "operationId": "putApiMasterAccountsDirectoryAccessAccountId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "level": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["level"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "type": "string"
+                  },
+                  "expectedRevision": {
+                    "type": "string"
+                  }
+                },
+                "required": ["level", "expectedRevision"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/accounts/{personId}/grants/{category}": {
+      "put": {
+        "operationId": "putApiMasterAccountsPersonIdGrantsCategory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["account"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedAccountId": {},
+                  "granted": {
+                    "type": "boolean"
+                  },
+                  "expectedGranted": {
+                    "type": "boolean"
+                  },
+                  "expectedGrantRevision": {
+                    "type": "string"
+                  }
+                },
+                "required": ["expectedAccountId", "granted", "expectedGranted"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/accounts/{personId}/open": {
+      "post": {
+        "operationId": "postApiMasterAccountsPersonIdOpen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "object"
+                    },
+                    "initialPassword": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["account"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedAccountId": {},
+                  "expectedStatus": {},
+                  "expectedAuthVersion": {}
+                },
+                "required": ["expectedAccountId", "expectedStatus"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/accounts/{personId}/activate": {
+      "post": {
+        "operationId": "postApiMasterAccountsPersonIdActivate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "object"
+                    },
+                    "initialPassword": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["account"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedAccountId": {},
+                  "expectedStatus": {},
+                  "expectedAuthVersion": {}
+                },
+                "required": ["expectedAccountId", "expectedStatus"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/accounts/{personId}/enable": {
+      "post": {
+        "operationId": "postApiMasterAccountsPersonIdEnable",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "object"
+                    },
+                    "initialPassword": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["account"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedAccountId": {},
+                  "expectedStatus": {},
+                  "expectedAuthVersion": {}
+                },
+                "required": ["expectedAccountId", "expectedStatus"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/accounts/{personId}/disable": {
+      "post": {
+        "operationId": "postApiMasterAccountsPersonIdDisable",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "object"
+                    },
+                    "initialPassword": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["account"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedAccountId": {},
+                  "expectedStatus": {},
+                  "expectedAuthVersion": {}
+                },
+                "required": ["expectedAccountId", "expectedStatus"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/accounts/{personId}/reset-password": {
+      "post": {
+        "operationId": "postApiMasterAccountsPersonIdResetPassword",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "object"
+                    },
+                    "initialPassword": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["account"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedAccountId": {},
+                  "expectedStatus": {},
+                  "expectedAuthVersion": {}
+                },
+                "required": ["expectedAccountId", "expectedStatus"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/registry": {
+      "get": {
+        "operationId": "getApiMasterRegistry",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "objects": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "standards": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "usages": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "capabilities": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["objects", "issues", "standards", "usages", "capabilities"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/registry/objects": {
+      "post": {
+        "operationId": "postApiMasterRegistryObjects",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["id", "revision"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "meaning": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "owner": {
+                    "type": "string"
+                  },
+                  "fields": {
+                    "type": "string"
+                  },
+                  "usage": {
+                    "type": "string"
+                  },
+                  "consumer": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  }
+                },
+                "required": ["name", "meaning"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/registry/standards": {
+      "post": {
+        "operationId": "postApiMasterRegistryStandards",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["id", "revision"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "objectId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "policy": {
+                    "type": "string"
+                  },
+                  "approvedBy": {
+                    "type": "string"
+                  },
+                  "approvalEvidence": {
+                    "type": "string"
+                  },
+                  "effectiveOn": {
+                    "type": "string"
+                  },
+                  "definition": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string"
+                  },
+                  "replacesId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "objectId",
+                  "title",
+                  "version",
+                  "policy",
+                  "approvedBy",
+                  "approvalEvidence",
+                  "effectiveOn",
+                  "definition"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/registry/issues": {
+      "post": {
+        "operationId": "postApiMasterRegistryIssues",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["id", "revision"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "objectId": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "remediation": {
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  }
+                },
+                "required": ["objectId", "kind", "description", "evidence"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/registry/usages": {
+      "post": {
+        "operationId": "postApiMasterRegistryUsages",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["id", "revision"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "objectId": {
+                    "type": "string"
+                  },
+                  "consumer": {
+                    "type": "string"
+                  },
+                  "purpose": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string"
+                  },
+                  "systemCode": {
+                    "type": "string"
+                  },
+                  "externalCode": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  }
+                },
+                "required": ["objectId", "consumer", "purpose"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/registry/objects/{id}/decision": {
+      "post": {
+        "operationId": "postApiMasterRegistryObjectsIdDecision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["id", "revision"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedRevision": {
+                    "type": "integer"
+                  },
+                  "recognized": {
+                    "type": "boolean"
+                  },
+                  "basis": {
+                    "type": "string"
+                  }
+                },
+                "required": ["expectedRevision", "recognized", "basis"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/registry/issues/{id}": {
+      "patch": {
+        "operationId": "patchApiMasterRegistryIssuesId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["id", "revision"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "objectId": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "remediation": {
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "expectedRevision": {
+                    "type": "integer"
+                  }
+                },
+                "required": ["objectId", "kind", "description", "evidence", "expectedRevision"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/registry/history/{id}": {
+      "get": {
+        "operationId": "getApiMasterRegistryHistoryId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "history": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["history"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/registry/import/template.xlsx": {
+      "get": {
+        "operationId": "getApiMasterRegistryImportTemplateXlsx",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/registry/import/preview": {
+      "post": {
+        "operationId": "postApiMasterRegistryImportPreview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "digest": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "canImport": {
+                      "type": "boolean"
+                    },
+                    "objects": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["digest", "issues", "canImport", "objects"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/files/{key}/preview": {
+      "post": {
+        "operationId": "postApiMasterEditionsFilesKeyPreview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "selectSheet": {
+                          "type": "boolean"
+                        },
+                        "sheets": {
+                          "type": "array",
+                          "items": {}
+                        }
+                      },
+                      "required": ["selectSheet", "sheets"]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "check": {
+                          "type": "string"
+                        },
+                        "sheets": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "sheetName": {
+                          "type": "string"
+                        },
+                        "headers": {
+                          "type": "array",
+                          "items": {}
+                        }
+                      },
+                      "required": ["check", "sheets", "sheetName", "headers"]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "sheetName": {
+                    "type": "string"
+                  }
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/registry/import/confirm": {
+      "post": {
+        "operationId": "postApiMasterRegistryImportConfirm",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "repeated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["count"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "digest": {
+                    "type": "string"
+                  }
+                },
+                "required": ["file", "digest"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/files/{key}/confirm": {
+      "post": {
+        "operationId": "postApiMasterEditionsFilesKeyConfirm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "editionId": {},
+                    "version": {}
+                  },
+                  "required": ["editionId", "version"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "check": {
+                    "type": "string"
+                  },
+                  "confirmed": {
+                    "type": "string"
+                  },
+                  "sheetName": {
+                    "type": "string"
+                  }
+                },
+                "required": ["file", "requestId", "check", "confirmed"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/files/setup": {
+      "get": {
+        "operationId": "getApiMasterEditionsFilesSetup",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["categories"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/inventory/setup": {
+      "get": {
+        "operationId": "getApiMasterEditionsInventorySetup",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rules": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "canRegisterMapping": {
+                      "type": "boolean"
+                    },
+                    "canMaintainRules": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["rules", "canRegisterMapping", "canMaintainRules"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/inventory/rules": {
+      "get": {
+        "operationId": "getApiMasterEditionsInventoryRules",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["rows"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiMasterEditionsInventoryRules",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ruleRef": {
+                      "type": "string"
+                    },
+                    "categoryName": {
+                      "type": "string"
+                    },
+                    "basis": {
+                      "type": "string"
+                    },
+                    "baselineBasis": {
+                      "type": "string"
+                    },
+                    "effectiveFrom": {},
+                    "identityFields": {}
+                  },
+                  "required": [
+                    "ruleRef",
+                    "categoryName",
+                    "basis",
+                    "baselineBasis",
+                    "effectiveFrom",
+                    "identityFields"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmed": {
+                    "type": "boolean"
+                  },
+                  "ruleRef": {
+                    "type": "string"
+                  },
+                  "categoryName": {
+                    "type": "string"
+                  },
+                  "basis": {
+                    "type": "string"
+                  },
+                  "baselineBasis": {
+                    "type": "string"
+                  },
+                  "effectiveFrom": {
+                    "type": "string"
+                  },
+                  "identityFields": {}
+                },
+                "required": [
+                  "confirmed",
+                  "ruleRef",
+                  "categoryName",
+                  "basis",
+                  "baselineBasis",
+                  "effectiveFrom",
+                  "identityFields"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/inventory/search": {
+      "get": {
+        "operationId": "getApiMasterEditionsInventorySearch",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["rows"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/inventory/{code}/mappings": {
+      "get": {
+        "operationId": "getApiMasterEditionsInventoryCodeMappings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["rows"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiMasterEditionsInventoryCodeMappings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accountSet": {},
+                    "erpCode": {
+                      "type": "string"
+                    },
+                    "basis": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["accountSet", "erpCode", "basis"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "erpCode": {
+                    "type": "string"
+                  },
+                  "basis": {
+                    "type": "string"
+                  },
+                  "accountSet": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["erpCode", "basis", "accountSet"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/{id}": {
+      "get": {
+        "operationId": "getApiMasterEditionsId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "headers": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "objectKey": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "rowCount": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "headers",
+                    "rows",
+                    "id",
+                    "category",
+                    "objectKey",
+                    "title",
+                    "version",
+                    "rowCount"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions": {
+      "get": {
+        "operationId": "getApiMasterEditions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "objectKey": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer"
+                          },
+                          "rowCount": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["id", "category", "objectKey", "title", "version", "rowCount"]
+                      }
+                    }
+                  },
+                  "required": ["rows"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/inventory/preview": {
+      "post": {
+        "operationId": "postApiMasterEditionsInventoryPreview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "check": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "ruleRef": {
+                      "type": "string"
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "required": ["check", "ruleRef", "candidates", "changes"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "categoryName": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "code": {},
+                  "expectedVersion": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "specification": {},
+                  "aliases": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "identityValues": {
+                    "type": "object"
+                  }
+                },
+                "required": ["name", "categoryName", "unit", "reason"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/inventory/confirm": {
+      "post": {
+        "operationId": "postApiMasterEditionsInventoryConfirm",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "editionId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "version", "editionId"]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "categoryName": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "code": {},
+                  "expectedVersion": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "specification": {},
+                  "aliases": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "identityValues": {
+                    "type": "object"
+                  },
+                  "confirmed": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "check": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "pattern": "^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+                  }
+                },
+                "required": ["name", "categoryName", "unit", "reason", "confirmed", "check", "requestId"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/employees/current/download": {
+      "get": {
+        "operationId": "getApiMasterEditionsEmployeesCurrentDownload",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "headers": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["headers", "rows"]
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/{id}/download": {
+      "get": {
+        "operationId": "getApiMasterEditionsIdDownload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "headers": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "objectKey": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "rowCount": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "headers",
+                    "rows",
+                    "id",
+                    "category",
+                    "objectKey",
+                    "title",
+                    "version",
+                    "rowCount"
+                  ]
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

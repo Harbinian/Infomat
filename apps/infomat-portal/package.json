@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/*.test.mjs"
+    "changes:preflight": "node changes/preflight.mjs",
+    "changes:rehearse": "node scripts/rehearse-changes.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:changes": "node --test --test-concurrency=1 test/change-integration.mjs test/change-recovery.mjs test/change-simulation.mjs test/change-departments.mjs"
   },
+  "dependencies": { "mysql2": "3.22.5" },
   "engines": { "node": ">=22" }
 }

@@ -1,8 +1,7 @@
+import {readPagination,validateQueryKeys} from './check-query.mjs';
 import {spawn} from 'node:child_process';
-import {readFile,writeFile} from 'node:fs/promises';
-import {createReadStream} from 'node:fs';
-import {createInterface} from 'node:readline';
-import {createHash} from 'node:crypto';
+import {writeFile} from 'node:fs/promises';
+import {readCheckReport} from './check-report.mjs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {historyDatasets,MATERIAL_DATASETS} from './datasets.mjs';
@@ -24,10 +23,7 @@ export function validateMaterialChecks(report,rows){
  return report;
 }
 export async function readMaterialChecks(folder){
- const report=JSON.parse(await readFile(join(folder,'review.json'),'utf8')),rows=[],hash=createHash('sha256');
- for await(const chunk of createReadStream(join(folder,'rows.ndjson')))hash.update(chunk);
- if(hash.digest('hex')!==report.rows?.sha256)invalid();
- for await(const line of createInterface({input:createReadStream(join(folder,'rows.ndjson')),crlfDelay:Infinity}))if(line)rows.push(JSON.parse(line));
+ const {report,rows}=await readCheckReport(folder,invalid);
  validateMaterialChecks(report,rows);return {report,rows};
 }
 export async function buildMaterialChecks(stage,batch,options={}){
@@ -43,12 +39,12 @@ export async function buildMaterialChecks(stage,batch,options={}){
  const result=await readMaterialChecks(join(stage,'material-checks'));if(result.report.batchId!==batch)invalid();return result;
 }
 export function materialFilters(params){
- for(const k of params.keys())if(!['review','category','salesOrder','productionOrder','material','page','pageSize'].includes(k)||params.getAll(k).length!==1)throw new Error('INVALID_QUERY');
+ validateQueryKeys(params,['review','category','salesOrder','productionOrder','material','page','pageSize']);
  const review=params.get('review');if(!validId(review))throw new Error('INVALID_QUERY');
  const category=params.get('category')||'all';if(!/^[a-z_]{1,80}$/.test(category))throw new Error('INVALID_QUERY');
  const salesOrder=params.get('salesOrder')||'',productionOrder=params.get('productionOrder')||'',material=params.get('material')||'';
  if([salesOrder,productionOrder,material].some(v=>v.length>128))throw new Error('INVALID_QUERY');
- const page=Number(params.get('page')||1),pageSize=Number(params.get('pageSize')||50);if(!Number.isSafeInteger(page)||page<1||page>1000000||![20,50,100].includes(pageSize))throw new Error('INVALID_PAGE');
+ const {page,pageSize}=readPagination(params);
  return {review,category,salesOrder,productionOrder,material,page,pageSize};
 }
 export class MaterialStore{

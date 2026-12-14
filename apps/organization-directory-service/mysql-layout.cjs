@@ -66,6 +66,10 @@ async function grantDirectoryRuntime(db, directory, account, host = '%') {
   const personDetails = await personnelColumnsReady(db,directory) ? ','+personnelColumns.join(',') : '';
   await db.query(`GRANT SELECT ON ${directory}.* TO ${principal}`);
   await db.query(`GRANT UPDATE (singleton) ON ${directory}.directory_authority_lock TO ${principal}`);
+  await grantDirectoryWrites(db,directory,principal,personDetails);
+}
+
+async function grantDirectoryWrites(db,directory,principal,personDetails) {
   const editable = {
     departments: ['code,name,department_type,status,source_system', 'name,department_type,status,parent_id,path'],
     person: ['employee_no,person_name,current_department_id,employment_status,mobile,email,status'+personDetails, 'person_name,current_department_id,employment_status,mobile,email'+personDetails],
@@ -78,4 +82,18 @@ async function grantDirectoryRuntime(db, directory, account, host = '%') {
   for (const table of historyTables) await db.query(`GRANT INSERT ON ${directory}.${table} TO ${principal}`);
 }
 
-module.exports = { directoryDatabase, prepareLocalDirectoryLayout, grantDirectoryRuntime, directoryTables, authorityViews };
+async function grantPairedDirectory(db, database, account) {
+  directoryDatabase(database);
+  if (!/^paired_dir_[a-f0-9]{12}$/.test(account) || !await personnelColumnsReady(db,database)) {
+    throw new Error('Invalid isolated directory account or personnel layout');
+  }
+  const principal = "'"+account+"'@'%'";
+  for (const table of [...directoryTables,...historyTables]) await db.query(`GRANT SELECT ON ${database}.${table} TO ${principal}`);
+  for (const [view] of Object.values(require('../mdm-platform/server/pairedRelations').interfaces.directory)) {
+    await db.query(`GRANT SELECT ON ${database}.${view} TO ${principal}`);
+  }
+  await db.query(`GRANT SELECT, UPDATE (singleton) ON ${database}.directory_authority_lock TO ${principal}`);
+  await grantDirectoryWrites(db,database,principal,','+personnelColumns.join(','));
+}
+
+module.exports = { directoryDatabase, prepareLocalDirectoryLayout, grantDirectoryRuntime, grantPairedDirectory, directoryTables, authorityViews };

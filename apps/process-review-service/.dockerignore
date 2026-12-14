@@ -4,6 +4,7 @@
 !package-lock.json
 !domain.mjs
 !joint-review.mjs
+!review-paths.mjs
 !opinion-attribution.mjs
 !server.mjs
 !store.mjs

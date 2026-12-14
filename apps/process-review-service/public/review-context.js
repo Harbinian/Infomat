@@ -1,7 +1,8 @@
 import {escape as e,button as b,heading,empty,array} from './ui.js';
 import {scopedMaterials,materialSource} from './material-scope.js';
+import { responsibilityLink } from './workspace.js';
 const operation={create:'创建',use:'使用',update:'更新',retire:'停用',read:'读取',delete:'删除'};
-const matrixLink=id=>`http://${globalThis.location?.hostname||'127.0.0.1'}:9992/matrix?field=${encodeURIComponent(id)}`;
+const matrixLink = field => responsibilityLink({ field });
 const availability={process_start:'流程开始时提供',at_behavior:'在指定步骤提供',pending_confirmation:'提供时点待确认'};
 
 function renderDeclaredLinks(document,ctx){

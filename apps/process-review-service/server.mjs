@@ -148,7 +148,8 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
       }
       if (!pathname.startsWith('/api/')) {
         if (request.method !== 'GET') deny('页面不存在', 'NOT_FOUND', 404);
-        await staticFile(pathname, response); return;
+        const entry = pathname === '/review-home' || pathname === '/materials';
+        await staticFile(entry ? '/' : pathname, response); return;
       }
       if (!session) deny('请先选择本地演练身份', 'AUTH_REQUIRED', 401);
       if (request.method === 'POST' && !equal(request.headers['x-review-csrf'], session.csrfToken)) deny('会话校验已变化，请核对身份后重试', 'INVALID_CSRF');

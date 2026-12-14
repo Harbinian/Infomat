@@ -7,6 +7,25 @@
     "doc": "docs"
   },
   "scripts": {
+    "sync:foundation": "node scripts/sync-foundation.mjs",
+    "sync:catalog": "node apps/infomat-portal/scripts/catalog-sync.mjs --write",
+    "release:catalog": "node apps/infomat-portal/scripts/catalog-release.mjs",
+    "verify:portal-desktop": "node scripts/verify-portal-desktop.mjs",
+    "contracts:generate": "node scripts/generate-contracts.mjs && node scripts/generate-source-read.mjs && npm --prefix apps/order-reconciliation-service run generate:ops && node scripts/check-app-contracts.mjs --generate && npm run sync:foundation",
+    "check:contracts": "node scripts/generate-contracts.mjs --check && node scripts/generate-source-read.mjs --check && npm --prefix apps/order-reconciliation-service run check:ops && node scripts/check-app-contracts.mjs --self-test && node scripts/contract-compatibility.mjs --self-test",
+    "check:architecture": "node scripts/architecture-guard.mjs && node scripts/architecture-guard.mjs --self-test && node scripts/verify-mainline.mjs --self-test && node scripts/sync-foundation.mjs --check && node apps/infomat-portal/scripts/catalog-sync.mjs",
+    "check:changes": "node scripts/quality-changes.mjs",
+    "hooks:install": "node scripts/install-hooks.mjs",
+    "inventory": "node scripts/architecture-guard.mjs --inventory",
+    "lint": "node scripts/frontend-gate.mjs --self-test --details",
+    "typecheck": "tsc --noEmit",
+    "build:core": "node scripts/build-core.mjs",
+    "test:http": "node scripts/verify-http-contracts.mjs",
+    "test:core": "node scripts/verify-increment.mjs && node --test scripts/verify-workbench-assets.mjs apps/infomat-portal/scripts/verify-directory.mjs apps/infomat-portal/scripts/verify-catalog-release.mjs && npm --prefix apps/order-reconciliation-service test && node apps/organization-directory-service/check-workspace.cjs && node apps/data-lineage-review-service/verify-catalog-reader.mjs && npm run test:http",
+    "quality": "npm run check:architecture && npm run check:contracts && npm run lint && npm run typecheck && npm run build:core && npm run test:core",
+    "check:workspaces": "node scripts/workspaces.mjs check",
+    "watch:workspaces": "node --watch-preserve-output --watch-path=apps/workspaces.json --watch-path=apps/infomat-portal/portal-catalog.json scripts/workspaces.mjs check",
+    "map:workspaces": "node scripts/workspaces.mjs map",
     "analyze:layout": "node scripts/analyze-layout.js",
     "sync:process-governance": "node scripts/sync-process-governance-mainline.mjs",
     "build:pmo-task-data": "python pmo/build_pmo_task_data.py",
@@ -36,5 +55,16 @@
   "homepage": "https://github.com/Harbinian/Infomat#readme",
   "dependencies": {
     "mysql2": "^3.22.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "ajv": "8.20.0",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "openapi-typescript": "7.13.0",
+    "prettier": "3.10.2",
+    "stylelint": "17.16.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0"
   }
 }

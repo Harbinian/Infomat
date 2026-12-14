@@ -1,3 +1,5 @@
+import {validCommand} from '/ops-contract.js';
+const start=document.getElementById('start-batch');
 const byId = id => document.getElementById(id);
 const table = byId('batches');
 const compact = byId('compact');
@@ -8,7 +10,7 @@ const dialog = byId('confirm-dialog');
 const dialogError = byId('dialog-error');
 const confirmation = byId('confirmation');
 const confirmAction = byId('confirm-action');
-const endpoint = '/api/result-maintenance';
+const endpoint = '/ops/api/results';
 const dateFormat = new Intl.DateTimeFormat('zh-CN',{
   dateStyle:'short',timeStyle:'medium',timeZone:'Asia/Shanghai'
 });
@@ -46,7 +48,7 @@ async function request(url,options) {
 }
 
 function showOperation(operation) {
-  const action = operation.action==='delete' ? '删除批次结果' : '回收主库空间';
+  const action = {inventory:'全量盘点',delete:'删除批次结果',compact:'回收主库空间'}[operation.action];
   show(error,operation.error);
   if (operation.status==='running') {
     show(notice,'正在' + action + '，结果处理完成后会自动刷新。');
@@ -88,12 +90,17 @@ function renderBatches(batches) {
 
 async function load() {
   clearTimeout(timer);
+  start.disabled = true;
   refresh.disabled = true;
   compact.disabled = true;
   show(error,'');
   try {
     const data = await request(endpoint);
-    busy = data.operation?.status==='running';
+    const collecting=data.batches?.some(batch=>batch.status==='running');
+    busy = data.operation?.status==='running' || collecting;
+    start.disabled=Boolean(busy);
+    if (collecting) show(notice,'全量盘点正在执行，结束后自动刷新。');
+    else show(notice,'');
     if (data.operation) showOperation(data.operation);
     if (data.batches) {
       byId('database-size').textContent = size(data.database.bytes);
@@ -115,14 +122,14 @@ async function load() {
 }
 
 function openConfirmation(action, batchId, details) {
-  selection = {action,batchId,expected:batchId || '回收空间'};
+  selection = {action,batchId,expected:batchId || (action==='inventory' ? '全量盘点' : '回收空间')};
   confirmation.value = '';
   confirmation.disabled = false;
   byId('cancel').disabled = false;
   confirmAction.disabled = true;
-  const label = batchId ? '删除批次结果' : '回收主库空间';
+  const label = {delete:'删除批次结果',inventory:'开始全量盘点',compact:'回收主库空间'}[action];
   byId('dialog-title').textContent = label;
-  byId('dialog-details').textContent = details;
+  byId('dialog-details').textContent = details+'\n系统会先验证恢复副本。校验失败时操作停止。';
   byId('confirm-label').textContent = '请输入 ' + selection.expected + ' 以确认';
   confirmAction.textContent = label;
   show(dialogError,'');
@@ -132,6 +139,7 @@ function openConfirmation(action, batchId, details) {
 
 async function previewBatch(batchId) {
   if (busy) return;
+  start.disabled = true;
   refresh.disabled = true;
   for (const button of table.querySelectorAll('button')) button.disabled = true;
   const canCompact = !compact.disabled;
@@ -150,6 +158,7 @@ async function previewBatch(batchId) {
     show(error,failure.message || '无法取得删除范围，请刷新重试。');
   } finally {
     refresh.disabled = false;
+    start.disabled=false;
     compact.disabled = !canCompact;
     for (const row of table.rows) {
       row.querySelector('button').disabled = row.cells[2].textContent===statuses.running;
@@ -170,12 +179,20 @@ byId('confirm-form').addEventListener('submit',async event => {
   confirmation.disabled = confirmAction.disabled = byId('cancel').disabled = true;
   try {
     const {action,batchId} = selection;
-    const {operation} = await request(endpoint,{
-      method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'order-reconciliation'},
-      body:JSON.stringify({action,batchId,confirmation:confirmation.value})
+    const command={action,confirmation:confirmation.value};
+    if(batchId) command.batchId=batchId;
+    if(!validCommand(command)) throw new Error('请核对所选操作和确认内容。');
+    const query=new URLSearchParams({action});
+    if(batchId) query.set('batch',batchId);
+    const headers={'X-Requested-With':'order-reconciliation'};
+    const {ticket}=await request('/ops/api/ticket?'+query,{headers});
+    show(dialogError,'正在建立并校验恢复副本，请等待处理结果。');
+    const {operation}=await request(action==='inventory'?'/ops/api/batches':endpoint,{
+      method:'POST',headers:{...headers,'Content-Type':'application/json','X-Ops-Ticket':ticket},
+      body:JSON.stringify(command)
     });
     busy = true;
-    showOperation(operation);
+    if(operation) showOperation(operation);
     dialog.close();
     load();
   } catch (failure) {
@@ -185,5 +202,7 @@ byId('confirm-form').addEventListener('submit',async event => {
 });
 compact.addEventListener('click',() => openConfirmation('compact',undefined,
   '回收会压缩 SQLite 主库，可能持续数分钟。回收期间暂停盘点和历史结果查询。'));
+start.addEventListener('click',()=>openConfirmation('inventory',undefined,
+  '本次将重新只读查询用友、转换平台和勤哲，生成新的批次及结果。原盘点记录保留。'));
 refresh.addEventListener('click',load);
 load();

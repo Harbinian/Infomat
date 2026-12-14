@@ -1,0 +1,259 @@
+{
+  "version": 1,
+  "domains": [
+    {
+      "id": "engineering",
+      "name": "工程维护与质量门禁",
+      "scope": "构建、公共依赖、代码导航和交付检查，不承担业务审批。"
+    },
+    {
+      "id": "portal",
+      "name": "工作入口",
+      "scope": "导航、访问网关和受控展示，不代替应用授权。"
+    },
+    {
+      "id": "organization",
+      "name": "组织人员",
+      "scope": "3130 负责组织和员工资料维护，受控目录供发放模块读取。"
+    },
+    {
+      "id": "master-data",
+      "name": "企业主数据",
+      "scope": "3000 承担主数据认定、标准、质量记录及按类别发放，不代替人员资料维护。"
+    },
+    {
+      "id": "process",
+      "name": "流程编制与联合评审",
+      "scope": "3001 无状态编制草稿。3090 独立走查和问题跟进，仅以人工确定的版本为准。"
+    },
+    {
+      "id": "project",
+      "name": "项目协作",
+      "scope": "项目执行、交付物和周会跟进。参考材料及演练单独呈现。"
+    },
+    {
+      "id": "orders",
+      "name": "订单核查",
+      "scope": "9998 批次差异和单据用料出库核对分别办理。3088 按出入库明细反向核对归属。"
+    },
+    {
+      "id": "metadata",
+      "name": "数据架构与字段职责",
+      "scope": "9997 核对对象和血缘。9992 核对具体字段岗位。8080 的有值分析只读静态快照。"
+    },
+    {
+      "id": "support",
+      "name": "辅助工具与历史兼容",
+      "scope": "现有专项工具与离线资料保留维护边界，不授权新增服务或跨库写入。"
+    }
+  ],
+  "modules": [
+    {
+      "root": "apps/infomat-portal",
+      "domain": "portal",
+      "kind": "service",
+      "ports": [8080],
+      "entries": ["reference-data"]
+    },
+    {
+      "root": "apps/mdm-platform",
+      "domain": "master-data",
+      "kind": "service",
+      "ports": [3000],
+      "entries": ["mdm"]
+    },
+    {
+      "root": "apps/organization-directory-service",
+      "domain": "organization",
+      "kind": "service",
+      "ports": [3130],
+      "entries": ["organization-directory"]
+    },
+    {
+      "root": "apps/structured-output-service",
+      "domain": "process",
+      "kind": "service",
+      "ports": [3001],
+      "entries": ["authoring"]
+    },
+    {
+      "root": "apps/process-review-service",
+      "domain": "process",
+      "kind": "service",
+      "ports": [3090],
+      "entries": ["process-review"]
+    },
+    {
+      "root": "pmo/gantt-react",
+      "domain": "project",
+      "kind": "service",
+      "ports": [5173],
+      "entries": ["pmo"]
+    },
+    {
+      "root": "apps/order-reconciliation-service",
+      "domain": "orders",
+      "kind": "service",
+      "ports": [9998],
+      "entries": ["orders", "material-readiness"]
+    },
+    {
+      "root": "apps/u8-stock-order-query",
+      "domain": "orders",
+      "kind": "local",
+      "ports": [3088],
+      "entries": ["u8-query"]
+    },
+    {
+      "root": "apps/data-map-service",
+      "domain": "metadata",
+      "kind": "service",
+      "ports": [9997],
+      "entries": ["data-map"]
+    },
+    {
+      "root": "apps/data-lineage-review-service",
+      "domain": "metadata",
+      "kind": "service",
+      "ports": [9992, 3093],
+      "entries": ["lineage-review"]
+    },
+    {
+      "root": "external/department-functions",
+      "domain": "project",
+      "kind": "reference",
+      "ports": [9999],
+      "entries": ["functions"]
+    },
+    {
+      "root": "external/code-map",
+      "domain": "engineering",
+      "kind": "reference",
+      "ports": [18080],
+      "entries": ["code-map"]
+    },
+    {
+      "root": "apps/data-platform",
+      "domain": "metadata",
+      "kind": "module",
+      "ports": [],
+      "entries": []
+    },
+    {
+      "root": "apps/information-collection-service",
+      "domain": "support",
+      "kind": "paused",
+      "ports": [4000, 4001],
+      "entries": []
+    },
+    {
+      "root": "apps/project-rewards-service",
+      "domain": "project",
+      "kind": "module",
+      "ports": [8092],
+      "entries": []
+    },
+    {
+      "root": "apps/quality-sync-service",
+      "domain": "support",
+      "kind": "service",
+      "ports": [3010],
+      "entries": []
+    },
+    {
+      "root": "apps/research-attendance-tool",
+      "domain": "organization",
+      "kind": "module",
+      "ports": [],
+      "entries": []
+    },
+    {
+      "root": "apps/slack-bot",
+      "domain": "support",
+      "kind": "worker",
+      "ports": [],
+      "entries": []
+    },
+    {
+      "root": "apps/sql-in-tool",
+      "domain": "support",
+      "kind": "offline",
+      "ports": [],
+      "entries": []
+    },
+    {
+      "root": "packages/foundation",
+      "domain": "engineering",
+      "kind": "library",
+      "ports": [],
+      "entries": []
+    },
+    {
+      "root": "scripts",
+      "domain": "engineering",
+      "kind": "automation",
+      "ports": [],
+      "entries": []
+    },
+    {
+      "root": "architecture",
+      "domain": "engineering",
+      "kind": "automation",
+      "ports": [],
+      "entries": []
+    },
+    {
+      "root": ".github",
+      "domain": "engineering",
+      "kind": "automation",
+      "ports": [],
+      "entries": []
+    },
+    {
+      "root": ".githooks",
+      "domain": "engineering",
+      "kind": "automation",
+      "ports": [],
+      "entries": []
+    },
+    {
+      "root": "pmo/scripts",
+      "domain": "project",
+      "kind": "automation",
+      "ports": [],
+      "entries": []
+    }
+  ],
+  "reviews": [
+    {
+      "module": "apps/order-reconciliation-service",
+      "asset": "/order-checks, /result-management, /api/result-maintenance, POST /api/batches",
+      "condition": "核对旧链接与调用记录、兼容期和恢复演练。退役前需经确认，旧写入路径必须执行同等鉴权。"
+    },
+    {
+      "module": "apps/data-lineage-review-service",
+      "asset": "/trace, /architecture, REVIEW_RESPONSIBILITY_ONLY",
+      "condition": "验证字段标识、参数、职责修订历史和兼容跳转。无替代证据时继续保留。"
+    },
+    {
+      "module": "apps/mdm-platform",
+      "asset": "pairedDirectory.js",
+      "condition": "核实组织目录边界、历史分库迁移与回退。配对运行仅作隔离候选。"
+    },
+    {
+      "module": "apps/infomat-portal",
+      "asset": "legacy_id, PORTAL_IDENTITY_KEY_FILE",
+      "condition": "核对收藏兼容、签发者、门户文案、签名校验和各角色可见范围。"
+    },
+    {
+      "module": "apps/structured-output-service",
+      "asset": "/workbench/",
+      "condition": "核对离线文件的旧格式和已有草稿导入导出。"
+    },
+    {
+      "module": "pmo/gantt-react",
+      "asset": "流程地图与里程碑考核",
+      "condition": "复查历史参考与演练入口是否仍与正式执行分开。"
+    }
+  ]
+}

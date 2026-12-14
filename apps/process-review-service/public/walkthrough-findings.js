@@ -1,19 +1,19 @@
-// The public example uses synthetic snapshot and graph identifiers.
+// User-confirmed finding in the current sales-order release material snapshot.
 export const salesOrderCountersignFinding = {
-  materialDigest: '1e6f31535b36f0225da9a83bed21b91e182337ab2a449b65f5f7d34a16772bd8',
+  materialDigest: '0a0f6249f2157744a4c4c792055eb9aa8cc0656e962fd222bdf873390725e888',
   reason: '缺少独立的公司领导会签节点',
-  judgment: 'behavior_example_decision',
-  release: 'behavior_example_release',
+  judgment: 'behavior_1788849447175b798bba6ce0948',
+  release: 'behavior_178885081404992749d0373f4d',
   branches: [
     {
-      drafting: 'behavior_example_draft_a',
-      incoming: 'relation_example_in_a',
-      outgoing: 'relation_example_out_a'
+      drafting: 'behavior_1788849568077b20e51b47b1478',
+      incoming: 'relation_17888497870115f0ce3d0976cf8',
+      outgoing: 'relation_178885103863025ae6adad4f2c8'
     },
     {
-      drafting: 'behavior_example_draft_b',
-      incoming: 'relation_example_in_b',
-      outgoing: 'relation_example_out_b'
+      drafting: 'behavior_17888498804509c1bd8abceec58',
+      incoming: 'relation_1788850037952450e50f84e0bf',
+      outgoing: 'relation_17888510556857e2cf8de44939'
     }
   ]
 };

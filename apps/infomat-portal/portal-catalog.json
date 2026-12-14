@@ -1,0 +1,891 @@
+{
+  "schema_version": "2.0.0",
+  "updated_at": "2026-12-12",
+  "tiers": [
+    {
+      "id": "daily_direct",
+      "label": "日常任务直达",
+      "order": 1,
+      "collapse_by_default": false,
+      "visible_roles": [
+        "all"
+      ],
+      "default_visible": true
+    },
+    {
+      "id": "special_work",
+      "label": "专项工作",
+      "order": 2,
+      "collapse_by_default": false,
+      "visible_roles": [
+        "all"
+      ],
+      "default_visible": true
+    },
+    {
+      "id": "reference_analysis",
+      "label": "参考与分析",
+      "order": 3,
+      "collapse_by_default": true,
+      "visible_roles": [
+        "all"
+      ],
+      "default_visible": true
+    },
+    {
+      "id": "engineering_ops",
+      "label": "工程维护",
+      "order": 4,
+      "collapse_by_default": true,
+      "visible_roles": [
+        "developer",
+        "admin"
+      ],
+      "default_visible": false
+    }
+  ],
+  "themes": [
+    {
+      "id": "data_governance",
+      "label": "数据治理专题",
+      "description": "串联字段血缘（9997）、字段职责（9992）与实际填充率（字段有值分析）"
+    }
+  ],
+  "entries": [
+    {
+      "id": "mdm-platform",
+      "name": "主数据管理平台（MDM）",
+      "port": 3000,
+      "base_url": "http://localhost:3000",
+      "tier": "daily_direct",
+      "summary": "企业主数据盘点、认定、标准维护、质量治理及版本发放。",
+      "boundary": {
+        "owns": [
+          "主数据标准维护",
+          "存货主数据管理",
+          "主数据版本发布与领取"
+        ],
+        "not_owns": [
+          "单流程编制",
+          "流程草稿审核",
+          "员工行政人事日常异动维护"
+        ]
+      },
+      "actions": [
+        {
+          "label": "存货维护",
+          "route": "/app/inventory",
+          "keywords": [
+            "存货",
+            "物料",
+            "存货编码",
+            "主数据维护"
+          ]
+        },
+        {
+          "label": "版本领取",
+          "route": "/app/editions",
+          "keywords": [
+            "版本领取",
+            "数据发放",
+            "主数据下载",
+            "生效版本"
+          ]
+        },
+        {
+          "label": "个人工作台与权限",
+          "route": "/app/workbench",
+          "keywords": [
+            "工作台",
+            "我的权限",
+            "主数据职责"
+          ]
+        },
+        {
+          "label": "主数据目录",
+          "route": "/app/catalog",
+          "keywords": [
+            "目录认定",
+            "主数据盘点",
+            "使用登记"
+          ]
+        },
+        {
+          "label": "质量台账",
+          "route": "/app/quality",
+          "keywords": [
+            "质量问题"
+          ]
+        },
+        {
+          "label": "标准版本",
+          "route": "/app/standards",
+          "keywords": [
+            "主数据标准"
+          ]
+        },
+        {
+          "label": "账号与领取授权",
+          "route": "/app/accounts",
+          "keywords": [
+            "账号",
+            "领取授权"
+          ]
+        },
+        {
+          "label": "组织与员工目录授权",
+          "route": "/app/directory-access",
+          "keywords": [
+            "目录权限"
+          ]
+        }
+      ],
+      "legacy_id": "mdm",
+      "access": "host",
+      "path": "/app/",
+      "icon": "layers",
+      "color": "green",
+      "pageMarker": "MDM",
+      "category": "governance"
+    },
+    {
+      "id": "org-directory",
+      "name": "组织与员工目录",
+      "port": 3130,
+      "base_url": "http://localhost:3130",
+      "tier": "daily_direct",
+      "summary": "维护部门、办公室和员工资料，办理调岗、批量导入及变更核对。",
+      "boundary": {
+        "owns": [
+          "部门与办公室维护",
+          "员工资料和调岗记录",
+          "生效组织目录输出"
+        ],
+        "not_owns": [
+          "企业级主数据标准认定与跨系统版本发放"
+        ]
+      },
+      "actions": [
+        {
+          "label": "调岗办理",
+          "route": "/employees/transfer",
+          "compatibility": {
+            "route": "/",
+            "hint": "选「员工」，选中人员后点「登记调岗」"
+          },
+          "keywords": [
+            "调岗",
+            "岗位异动",
+            "部门调动",
+            "人员调整"
+          ]
+        },
+        {
+          "label": "组织树维护（部门/办公室）",
+          "route": "/org-tree",
+          "compatibility": {
+            "route": "/",
+            "hint": "在首页选「部门」或「办公室」"
+          },
+          "keywords": [
+            "部门",
+            "办公室",
+            "组织架构",
+            "编制"
+          ]
+        },
+        {
+          "label": "研发工时统计（专项）",
+          "route": "/tools/rd-hours",
+          "compatibility": {
+            "route": "/research-attendance/",
+            "hint": ""
+          },
+          "keywords": [
+            "研发工时",
+            "工时统计"
+          ]
+        },
+        {
+          "label": "员工目录",
+          "route": "/employees",
+          "compatibility": {
+            "route": "/",
+            "hint": "在首页选「员工」"
+          },
+          "keywords": [
+            "员工"
+          ]
+        },
+        {
+          "label": "批量导入",
+          "route": "/imports",
+          "compatibility": {
+            "route": "/",
+            "hint": "在首页选「批量导入」"
+          },
+          "keywords": [
+            "目录导入"
+          ]
+        },
+        {
+          "label": "变更记录",
+          "route": "/audit",
+          "compatibility": {
+            "route": "/",
+            "hint": "在首页选「变更记录」"
+          },
+          "keywords": [
+            "变更审计"
+          ]
+        }
+      ],
+      "legacy_id": "organization-directory",
+      "access": "host",
+      "path": "/",
+      "icon": "building",
+      "color": "green",
+      "pageMarker": "id=\"login-title\"",
+      "category": "governance"
+    },
+    {
+      "id": "process-editor",
+      "name": "单流程编制",
+      "port": 3001,
+      "base_url": "http://localhost:3001",
+      "tier": "daily_direct",
+      "summary": "独立无状态单流程编制与规范自检工具，产出待审草稿。",
+      "boundary": {
+        "owns": [
+          "单个业务流程绘制与字段填写",
+          "流程 JSON 规范校验与导出"
+        ],
+        "not_owns": [
+          "跨部门走查",
+          "评审意见流转",
+          "向主数据管理平台提交草稿"
+        ]
+      },
+      "actions": [
+        {
+          "label": "新建/编辑流程草稿",
+          "route": "/workbench/",
+          "keywords": [
+            "流程编制",
+            "画流程",
+            "JSON草稿",
+            "流程自检",
+            "流程",
+            "单流程编制"
+          ]
+        }
+      ],
+      "legacy_id": "authoring",
+      "access": "host",
+      "path": "/workbench/",
+      "icon": "flow",
+      "color": "green",
+      "pageMarker": "流程编制",
+      "category": "governance",
+      "note": "内容通过主动下载保留"
+    },
+    {
+      "id": "pmo-board",
+      "name": "PMO 项目看板",
+      "port": 5173,
+      "base_url": "http://localhost:5173",
+      "tier": "daily_direct",
+      "summary": "查看项目排期，跟踪任务、交付物和周会事项。",
+      "boundary": {
+        "owns": [
+          "项目任务工作区（甘特/列表）",
+          "交付物跟踪",
+          "周会纪要与行动项"
+        ],
+        "not_owns": [
+          "正式绩效考核（里程碑考核仅限演练区）"
+        ]
+      },
+      "actions": [
+        {
+          "label": "PMO 周会事项",
+          "route": "/weekly-meeting",
+          "compatibility": {
+            "route": "/#/pmo",
+            "hint": "在看板选「周会事项」"
+          },
+          "keywords": [
+            "周会",
+            "例会",
+            "周报",
+            "会议纪要",
+            "行动项"
+          ]
+        },
+        {
+          "label": "统一任务工作区",
+          "route": "/tasks",
+          "compatibility": {
+            "route": "/#/gantt",
+            "hint": "打开甘特图"
+          },
+          "keywords": [
+            "甘特图",
+            "项目计划",
+            "排期"
+          ]
+        },
+        {
+          "label": "交付跟踪（本周/延期）",
+          "route": "/deliverables",
+          "compatibility": {
+            "route": "/#/pmo",
+            "hint": "选「本周交付物」或「延期交付物」"
+          },
+          "keywords": [
+            "交付物",
+            "本周交付",
+            "里程碑"
+          ]
+        },
+        {
+          "label": "任务清单",
+          "route": "/tasks#/tasks",
+          "compatibility": {
+            "route": "/#/pmo",
+            "hint": "在看板选「任务清单」"
+          },
+          "keywords": [
+            "任务清单",
+            "任务列表"
+          ]
+        },
+        {
+          "label": "延期交付物",
+          "route": "/deliverables#/overdue",
+          "compatibility": {
+            "route": "/#/pmo",
+            "hint": "在看板选「延期交付物」"
+          },
+          "keywords": [
+            "延期交付",
+            "延期交付物"
+          ]
+        },
+        {
+          "label": "交付物台账",
+          "route": "/deliverables#/deliverables",
+          "compatibility": {
+            "route": "/#/pmo",
+            "hint": "在看板选「交付物台账」"
+          },
+          "keywords": [
+            "交付物台账"
+          ]
+        }
+      ],
+      "legacy_id": "pmo",
+      "access": "host",
+      "path": "/",
+      "icon": "gantt",
+      "color": "blue",
+      "pageMarker": "PMO",
+      "category": "collaboration"
+    },
+    {
+      "id": "order-reconciliation",
+      "name": "订单数据核对",
+      "port": 9998,
+      "base_url": "http://localhost:9998",
+      "tier": "daily_direct",
+      "summary": "按批次核对跨系统订单、数量、用料和流转差异，查阅在制品。",
+      "boundary": {
+        "owns": [
+          "跨系统订单差异核查",
+          "在制品列表查询",
+          "数量与 BOM 汇总/逐单复核"
+        ],
+        "not_owns": [
+          "普通查询人员发起盘点、批次删除或空间回收"
+        ]
+      },
+      "ops_isolation": {
+        "restricted_features": [
+          "开始全量盘点",
+          "结果管理（批次删除/清库）"
+        ],
+        "required_role": "data_ops_admin"
+      },
+      "actions": [
+        {
+          "label": "在制品列表",
+          "route": "/work-in-progress",
+          "keywords": [
+            "在制品",
+            "WIP",
+            "生产订单状态",
+            "在制核对"
+          ]
+        },
+        {
+          "label": "数量与 BOM 核查专题",
+          "route": "/quantity-review",
+          "keywords": [
+            "数量核查",
+            "BOM核查",
+            "订单差异",
+            "用料差异"
+          ]
+        },
+        {
+          "label": "逐单数量复核",
+          "route": "/quantity-review?view=orders",
+          "keywords": [
+            "逐单复核",
+            "逐单数量"
+          ]
+        },
+        {
+          "label": "上下级供料补采复核",
+          "route": "/supply-trace",
+          "keywords": [
+            "供料补采"
+          ]
+        },
+        {
+          "label": "全域异常统计",
+          "route": "/statistics",
+          "keywords": [
+            "异常统计"
+          ]
+        },
+        {
+          "label": "入库与领料核查",
+          "route": "/material-checks",
+          "keywords": [
+            "入库与领料"
+          ]
+        },
+        {
+          "label": "加工流转核查",
+          "route": "/processing-checks",
+          "keywords": [
+            "加工流转"
+          ]
+        },
+        {
+          "label": "链路风险核查",
+          "route": "/chain-checks",
+          "keywords": [
+            "链路风险"
+          ]
+        }
+      ],
+      "legacy_id": "orders",
+      "access": "host",
+      "path": "/",
+      "icon": "orders",
+      "color": "amber",
+      "pageMarker": "id=\"batch-select\"",
+      "category": "query"
+    },
+    {
+      "id": "kitting-check",
+      "name": "齐套性检查",
+      "port": 9998,
+      "base_url": "http://localhost:9998",
+      "tier": "daily_direct",
+      "summary": "按指定编号即时核对单据层面的用料出库数量。",
+      "boundary": {
+        "owns": [
+          "按指定订单号即时核对用料出库齐套状态"
+        ],
+        "not_owns": [
+          "全库库存盘点",
+          "跨系统全域差异治理"
+        ]
+      },
+      "actions": [
+        {
+          "label": "批量用料出库齐套查询",
+          "route": "/material-readiness",
+          "keywords": [
+            "齐套",
+            "齐套性检查",
+            "用料出库",
+            "缺料查询",
+            "领料核对"
+          ]
+        }
+      ],
+      "legacy_id": "material-readiness",
+      "access": "host",
+      "path": "/material-readiness",
+      "icon": "box",
+      "color": "amber",
+      "pageMarker": "齐套性检查",
+      "category": "query",
+      "note": "以出库记录为据，实物需另行核实"
+    },
+    {
+      "id": "warehouse-order-trace",
+      "name": "出入库订单归属查询",
+      "port": 3088,
+      "base_url": "http://localhost:3088",
+      "tier": "daily_direct",
+      "summary": "从出入库单据反查订单归属，核对质量编号及差异。",
+      "boundary": {
+        "owns": [
+          "按出入库单据号反查订单归属",
+          "质量编号核对"
+        ],
+        "not_owns": [
+          "批量跨系统订单对账",
+          "主数据修改"
+        ]
+      },
+      "actions": [
+        {
+          "label": "单据反查订单与质量编号",
+          "route": "/",
+          "keywords": [
+            "出入库",
+            "入库单",
+            "出库单",
+            "订单归属",
+            "质量编号",
+            "单据反查"
+          ]
+        },
+        {
+          "label": "质量编号唯一性核查",
+          "route": "/quality-uniqueness",
+          "keywords": [
+            "质量编号唯一性",
+            "编号重复"
+          ]
+        }
+      ],
+      "legacy_id": "u8-query",
+      "access": "host",
+      "path": "/",
+      "icon": "box",
+      "color": "amber",
+      "pageMarker": "出入库订单归属查询",
+      "category": "query"
+    },
+    {
+      "id": "process-joint-review",
+      "name": "流程联合评审",
+      "port": 3090,
+      "base_url": "http://localhost:3090",
+      "tier": "special_work",
+      "summary": "按指定版本跨部门走查，记录意见、跟进问题和核对历史材料。",
+      "boundary": {
+        "owns": [
+          "评审材料版本管理",
+          "跨部门评审意见与待办跟进",
+          "演练区隔离"
+        ],
+        "not_owns": [
+          "单流程草稿编辑"
+        ]
+      },
+      "actions": [
+        {
+          "label": "评审首页",
+          "route": "/review-home",
+          "compatibility": {
+            "route": "/",
+            "hint": "打开评审总览"
+          },
+          "keywords": [
+            "联合评审",
+            "流程走查"
+          ]
+        },
+        {
+          "label": "材料与版本",
+          "route": "/materials",
+          "compatibility": {
+            "route": "/",
+            "hint": "在首页选「材料与版本」"
+          },
+          "keywords": [
+            "流程版本",
+            "评审材料"
+          ]
+        },
+        {
+          "label": "历史快照",
+          "route": "/materials?view=history",
+          "compatibility": {
+            "route": "/",
+            "hint": "在首页选「历史快照」"
+          },
+          "keywords": [
+            "历史快照"
+          ]
+        },
+        {
+          "label": "我的意见",
+          "route": "/review-home?view=opinions",
+          "compatibility": {
+            "route": "/",
+            "hint": "在首页选「我的意见」"
+          },
+          "keywords": [
+            "评审意见",
+            "我的意见"
+          ]
+        },
+        {
+          "label": "待办事项",
+          "route": "/review-home?view=feedback",
+          "compatibility": {
+            "route": "/",
+            "hint": "在首页选「待办事项」"
+          },
+          "keywords": [
+            "评审待办"
+          ]
+        }
+      ],
+      "legacy_id": "process-review",
+      "access": "host",
+      "path": "/",
+      "icon": "review",
+      "color": "green",
+      "pageMarker": "流程联合评审",
+      "category": "governance",
+      "note": "隔离演练 · 使用合成身份"
+    },
+    {
+      "id": "data-map",
+      "name": "数据地图",
+      "port": 9997,
+      "base_url": "http://localhost:9997",
+      "tier": "special_work",
+      "theme_group": "data_governance",
+      "summary": "查看企业数据总览、三维关系和字段血缘，核对主键与来源依据。",
+      "boundary": {
+        "owns": [
+          "字段来源与流向血缘追溯",
+          "系统间数据架构视图"
+        ],
+        "not_owns": [
+          "字段业务职责确认与修订"
+        ]
+      },
+      "actions": [
+        {
+          "label": "字段血缘追溯",
+          "route": "/trace",
+          "keywords": [
+            "血缘",
+            "字段流向",
+            "字段来源",
+            "字段血缘"
+          ]
+        },
+        {
+          "label": "企业总览",
+          "route": "/overview",
+          "keywords": [
+            "企业总览",
+            "数据架构"
+          ]
+        },
+        {
+          "label": "三维数据地图",
+          "route": "/atlas",
+          "keywords": [
+            "三维视图",
+            "数据地图"
+          ]
+        },
+        {
+          "label": "治理底册",
+          "route": "/governance",
+          "keywords": [
+            "主键",
+            "字段治理"
+          ]
+        },
+        {
+          "label": "三系统专题",
+          "route": "/legacy-map",
+          "keywords": [
+            "三系统",
+            "用友",
+            "勤哲",
+            "KFU"
+          ]
+        }
+      ],
+      "legacy_id": "data-map",
+      "access": "host",
+      "path": "/",
+      "icon": "network",
+      "color": "purple",
+      "pageMarker": "用友、勤哲与KFU",
+      "category": "data"
+    },
+    {
+      "id": "field-responsibility-review",
+      "name": "字段职责评审",
+      "port": 9992,
+      "base_url": "http://localhost:9992",
+      "tier": "special_work",
+      "theme_group": "data_governance",
+      "summary": "字段创建、修改、读取及责任主体确认与修订。",
+      "boundary": {
+        "owns": [
+          "确认字段各项操作的岗位分工",
+          "字段职责修订留痕"
+        ],
+        "not_owns": [
+          "主键定义",
+          "数据血缘追溯（归属 9997 数据地图）"
+        ]
+      },
+      "actions": [
+        {
+          "label": "字段职责确认与修订",
+          "route": "/matrix",
+          "keywords": [
+            "字段职责",
+            "数据职责",
+            "谁负责",
+            "元数据评审",
+            "CRUD",
+            "字段元数据评审",
+            "RACI"
+          ]
+        }
+      ],
+      "legacy_id": "lineage-review",
+      "access": "host",
+      "path": "/matrix",
+      "icon": "matrix",
+      "color": "purple",
+      "pageMarker": "id=\"table-field-rail\"",
+      "category": "data"
+    },
+    {
+      "id": "field-value-analysis",
+      "name": "字段有值分析",
+      "port": 8080,
+      "base_url": "http://localhost:8080",
+      "tier": "reference_analysis",
+      "theme_group": "data_governance",
+      "summary": "按采集对象和日期查看字段有值比例、最早关联日期与精确计数。",
+      "snapshot_meta": {
+        "captured_at": "2026-11-12",
+        "object_count": 40,
+        "field_count": 723,
+        "is_static": true
+      },
+      "boundary": {
+        "owns": [
+          "历史静态字段填充率查询"
+        ],
+        "not_owns": [
+          "实时生产库数据质量监控"
+        ]
+      },
+      "actions": [
+        {
+          "label": "字段填充率静态快照",
+          "route": "/reference-data/",
+          "keywords": [
+            "有值分析",
+            "填充率",
+            "空值率",
+            "字段快照"
+          ]
+        }
+      ],
+      "legacy_id": "reference-data",
+      "access": "portal",
+      "path": "/reference-data/",
+      "icon": "matrix",
+      "color": "purple",
+      "pageMarker": "字段有值分析 | Infomat 工作门户",
+      "category": "data",
+      "note": "2026-11-12 静态快照"
+    },
+    {
+      "id": "dept-functions-ref",
+      "name": "部门职能参考",
+      "port": 9999,
+      "base_url": "http://localhost:9999",
+      "tier": "reference_analysis",
+      "summary": "查阅部门职能原文、能力分类与流程配套建议。",
+      "boundary": {
+        "owns": [
+          "部门职能说明书查阅"
+        ],
+        "not_owns": [
+          "实时组织架构与人员维护（归属 3130）"
+        ]
+      },
+      "actions": [
+        {
+          "label": "部门职能查阅",
+          "route": "/",
+          "keywords": [
+            "部门职能",
+            "职责参考",
+            "岗位说明书"
+          ]
+        }
+      ],
+      "legacy_id": "functions",
+      "access": "host",
+      "path": "/",
+      "icon": "building",
+      "color": "blue",
+      "pageMarker": "部门职能",
+      "category": "collaboration",
+      "note": "参考与建议仍需业务确认"
+    },
+    {
+      "id": "infomat-code-map",
+      "name": "Infomat 代码地图",
+      "port": 18080,
+      "base_url": "http://localhost:18080",
+      "tier": "engineering_ops",
+      "summary": "定位代码依赖、接口和源码快照。",
+      "boundary": {
+        "owns": [
+          "代码结构分析",
+          "工程维护可视化"
+        ],
+        "not_owns": [
+          "业务日常办理"
+        ]
+      },
+      "actions": [
+        {
+          "label": "代码拓扑与仓库地图",
+          "route": "/",
+          "keywords": [
+            "代码地图",
+            "仓库拓扑",
+            "工程维护",
+            "Infomat"
+          ]
+        }
+      ],
+      "legacy_id": "code-map",
+      "access": "host",
+      "path": "/",
+      "icon": "code",
+      "color": "slate",
+      "pageMarker": "代码地图",
+      "category": "engineering",
+      "note": "静态快照，运行状态需另行核实"
+    }
+  ]
+}

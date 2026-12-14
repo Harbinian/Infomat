@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { fieldId, ReviewError } from './store.mjs';
+import { fieldId, ReviewError } from './catalog-reader.mjs';
 
 function isLocation(value) {
   return ['勤哲', 'KFU8QZ', '用友U8'].includes(value?.system) &&

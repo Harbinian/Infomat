@@ -1,8 +1,7 @@
+import {readPagination,validateQueryKeys} from './check-query.mjs';
 import {spawn} from 'node:child_process';
-import {readFile,writeFile} from 'node:fs/promises';
-import {createReadStream} from 'node:fs';
-import {createInterface} from 'node:readline';
-import {createHash} from 'node:crypto';
+import {writeFile} from 'node:fs/promises';
+import {readCheckReport} from './check-report.mjs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 export const chainSources=['kfu-completion','kfu-completion-control','mes-completion-rules','u8-production-links','u8-product-receipts','u8-allocations'];
@@ -25,10 +24,7 @@ export function validateChainChecks(report,rows){
  return report;
 }
 export async function readChainChecks(folder){
- const report=JSON.parse(await readFile(join(folder,'review.json'),'utf8')),rows=[],hash=createHash('sha256');
- for await(const chunk of createReadStream(join(folder,'rows.ndjson')))hash.update(chunk);
- if(hash.digest('hex')!==report.rows?.sha256)invalid();
- for await(const line of createInterface({input:createReadStream(join(folder,'rows.ndjson')),crlfDelay:Infinity}))if(line)rows.push(JSON.parse(line));
+ const {report,rows}=await readCheckReport(folder,invalid);
  validateChainChecks(report,rows);return {report,rows};
 }
 export async function buildChainChecks(stage,batch,options={}){
@@ -44,13 +40,13 @@ export async function buildChainChecks(stage,batch,options={}){
  const result=await readChainChecks(join(stage,'chain-checks'));if(result.report.batchId!==batch)invalid();return result;
 }
 export function chainFilters(params){
- for(const k of params.keys())if(!['batch','classification','category','salesOrder','productionOrder','page','pageSize'].includes(k)||params.getAll(k).length!==1)throw new Error('INVALID_QUERY');
+ validateQueryKeys(params,['batch','classification','category','salesOrder','productionOrder','page','pageSize']);
  const batch=params.get('batch');if(!validId(batch))throw new Error('INVALID_QUERY');
  const classification=params.get('classification')||'all',category=params.get('category')||'all';
  if(!['all','confirmed_issue','pending_evidence'].includes(classification)||!['all',...chainCategories].includes(category))throw new Error('INVALID_QUERY');
  const salesOrder=params.get('salesOrder')||'',productionOrder=params.get('productionOrder')||'';
  if([salesOrder,productionOrder].some(v=>v.length>128))throw new Error('INVALID_QUERY');
- const page=Number(params.get('page')||1),pageSize=Number(params.get('pageSize')||50);if(!Number.isSafeInteger(page)||page<1||page>1000000||![20,50,100].includes(pageSize))throw new Error('INVALID_PAGE');
+ const {page,pageSize}=readPagination(params);
  return {batch,classification,category,salesOrder,productionOrder,page,pageSize};
 }
 export class ChainStore{

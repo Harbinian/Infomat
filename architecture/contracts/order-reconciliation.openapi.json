@@ -1,0 +1,2819 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "order-reconciliation",
+    "version": "1.1.0"
+  },
+  "x-port": 9998,
+  "x-sources": [
+    "apps/order-reconciliation-service/server.mjs",
+    "apps/order-reconciliation-service/supply-trace.mjs",
+    "apps/order-reconciliation-service/material-checks.mjs",
+    "apps/order-reconciliation-service/processing-checks.mjs",
+    "apps/order-reconciliation-service/order-checks.mjs",
+    "apps/order-reconciliation-service/unified-statistics.mjs",
+    "apps/order-reconciliation-service/chain-checks.mjs",
+    "apps/order-reconciliation-service/store.mjs",
+    "apps/order-reconciliation-service/detail-evidence.mjs",
+    "apps/order-reconciliation-service/quantity-review.mjs",
+    "apps/order-reconciliation-service/check-query.mjs",
+    "apps/order-reconciliation-service/check-report.mjs",
+    "apps/order-reconciliation-service/collector.mjs"
+  ],
+  "x-signature": "82bd68efbb7240232f52fca7ffc0c1e5b04d1f9781bb91b4a86efa65e8ced776",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getApiHealth",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "port": {},
+                    "readOnlySources": {
+                      "type": "boolean"
+                    },
+                    "storage": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["ok", "service", "version", "port", "readOnlySources", "storage"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/work-in-progress": {
+      "get": {
+        "operationId": "getApiWorkInProgress",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,6}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "readAt": {
+                      "type": "string"
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "drawingNumber": {},
+                          "componentName": {},
+                          "launchedQuantity": {},
+                          "productionNumber": {},
+                          "operationNumber": {},
+                          "operationName": {},
+                          "previousCompletedOn": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "aircraftBatch": {},
+                          "categoryQualityNumber": {},
+                          "partNumber": {},
+                          "projectModel": {},
+                          "manufacturingOutlineNumber": {},
+                          "orderStartedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "operationStatus": {},
+                          "u8PartNumber": {},
+                          "u8ProductionNumber": {},
+                          "qualifiedQuantity": {},
+                          "scrapQuantity": {},
+                          "previouslyScrappedQuantity": {},
+                          "operationActivatedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "productDrawingNumber": {},
+                          "nonconformingQuantity": {}
+                        },
+                        "required": [
+                          "drawingNumber",
+                          "componentName",
+                          "launchedQuantity",
+                          "productionNumber",
+                          "operationNumber",
+                          "operationName",
+                          "previousCompletedOn",
+                          "aircraftBatch",
+                          "categoryQualityNumber",
+                          "partNumber",
+                          "projectModel",
+                          "manufacturingOutlineNumber",
+                          "orderStartedAt",
+                          "operationStatus",
+                          "u8PartNumber",
+                          "u8ProductionNumber",
+                          "qualifiedQuantity",
+                          "scrapQuantity",
+                          "previouslyScrappedQuantity",
+                          "operationActivatedAt",
+                          "productDrawingNumber",
+                          "nonconformingQuantity"
+                        ]
+                      }
+                    }
+                  },
+                  "required": ["ok", "readAt", "page", "pageSize", "total", "rows"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["ok", "error"]
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/SourceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/work-in-progress/export": {
+      "get": {
+        "operationId": "getApiWorkInProgressExport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "readAt": {
+                      "type": "string"
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "drawingNumber": {},
+                          "componentName": {},
+                          "launchedQuantity": {},
+                          "productionNumber": {},
+                          "operationNumber": {},
+                          "operationName": {},
+                          "previousCompletedOn": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "aircraftBatch": {},
+                          "categoryQualityNumber": {},
+                          "partNumber": {},
+                          "projectModel": {},
+                          "manufacturingOutlineNumber": {},
+                          "orderStartedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "operationStatus": {},
+                          "u8PartNumber": {},
+                          "u8ProductionNumber": {},
+                          "qualifiedQuantity": {},
+                          "scrapQuantity": {},
+                          "previouslyScrappedQuantity": {},
+                          "operationActivatedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "productDrawingNumber": {},
+                          "nonconformingQuantity": {}
+                        },
+                        "required": [
+                          "drawingNumber",
+                          "componentName",
+                          "launchedQuantity",
+                          "productionNumber",
+                          "operationNumber",
+                          "operationName",
+                          "previousCompletedOn",
+                          "aircraftBatch",
+                          "categoryQualityNumber",
+                          "partNumber",
+                          "projectModel",
+                          "manufacturingOutlineNumber",
+                          "orderStartedAt",
+                          "operationStatus",
+                          "u8PartNumber",
+                          "u8ProductionNumber",
+                          "qualifiedQuantity",
+                          "scrapQuantity",
+                          "previouslyScrappedQuantity",
+                          "operationActivatedAt",
+                          "productDrawingNumber",
+                          "nonconformingQuantity"
+                        ]
+                      }
+                    }
+                  },
+                  "required": ["ok", "readAt", "page", "pageSize", "total", "rows"]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/OriginDenied"
+          },
+          "503": {
+            "$ref": "#/components/responses/SourceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/supply-trace/review": {
+      "get": {
+        "operationId": "getApiSupplyTraceReview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "batchId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "available"
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "runId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["batchId", "status", "runId"],
+                      "additionalProperties": true
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "batchId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "not-collected"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["batchId", "status", "message"],
+                      "additionalProperties": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          }
+        }
+      }
+    },
+    "/api/supply-trace/rows": {
+      "get": {
+        "operationId": "getApiSupplyTraceRows",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classification",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "material",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["page", "pageSize", "total", "rows"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/supply-trace/detail": {
+      "get": {
+        "operationId": "getApiSupplyTraceDetail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "classification": {
+                      "type": "string"
+                    },
+                    "category": {},
+                    "values": {},
+                    "evidence": {}
+                  },
+                  "required": ["id", "classification"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "404": {
+            "$ref": "#/components/responses/MissingRecord"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/supply-trace/export": {
+      "get": {
+        "operationId": "getApiSupplyTraceExport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classification",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "material",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "403": {
+            "$ref": "#/components/responses/OriginDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/material-checks/review": {
+      "get": {
+        "operationId": "getApiMaterialChecksReview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "review",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batchId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "available"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "reviewId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["batchId", "status", "reviewId"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/material-checks": {
+      "get": {
+        "operationId": "getApiMaterialChecks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "review",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "material",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["page", "pageSize", "total", "rows"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/material-checks/detail": {
+      "get": {
+        "operationId": "getApiMaterialChecksDetail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "review",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "classification": {
+                      "type": "string"
+                    },
+                    "category": {},
+                    "values": {},
+                    "evidence": {}
+                  },
+                  "required": ["id", "classification"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "404": {
+            "$ref": "#/components/responses/MissingRecord"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/material-checks/export": {
+      "get": {
+        "operationId": "getApiMaterialChecksExport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "review",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "material",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "403": {
+            "$ref": "#/components/responses/OriginDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/processing-checks/review": {
+      "get": {
+        "operationId": "getApiProcessingChecksReview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "batchId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "available"
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["batchId", "status"],
+                      "additionalProperties": true
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "batchId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "not-collected"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["batchId", "status", "message"],
+                      "additionalProperties": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          }
+        }
+      }
+    },
+    "/api/processing-checks": {
+      "get": {
+        "operationId": "getApiProcessingChecks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classification",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "component",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["page", "pageSize", "total", "rows"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/processing-checks/detail": {
+      "get": {
+        "operationId": "getApiProcessingChecksDetail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "classification": {
+                      "type": "string"
+                    },
+                    "category": {},
+                    "values": {},
+                    "evidence": {}
+                  },
+                  "required": ["id", "classification"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "404": {
+            "$ref": "#/components/responses/MissingRecord"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/processing-checks/export": {
+      "get": {
+        "operationId": "getApiProcessingChecksExport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classification",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "component",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "403": {
+            "$ref": "#/components/responses/OriginDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/chain-checks/review": {
+      "get": {
+        "operationId": "getApiChainChecksReview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batchId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "available"
+                    },
+                    "version": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["batchId", "status"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/chain-checks": {
+      "get": {
+        "operationId": "getApiChainChecks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classification",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["page", "pageSize", "total", "rows"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/chain-checks/detail": {
+      "get": {
+        "operationId": "getApiChainChecksDetail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "classification": {
+                      "type": "string"
+                    },
+                    "category": {},
+                    "values": {},
+                    "evidence": {}
+                  },
+                  "required": ["id", "classification"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "404": {
+            "$ref": "#/components/responses/MissingRecord"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/chain-checks/export": {
+      "get": {
+        "operationId": "getApiChainChecksExport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classification",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "403": {
+            "$ref": "#/components/responses/OriginDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/order-checks/review": {
+      "get": {
+        "operationId": "getApiOrderChecksReview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "batchId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "available"
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["batchId", "status"],
+                      "additionalProperties": true
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "batchId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "not-collected"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["batchId", "status", "message"],
+                      "additionalProperties": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          }
+        }
+      }
+    },
+    "/api/order-checks": {
+      "get": {
+        "operationId": "getApiOrderChecks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classification",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["page", "pageSize", "total", "rows"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/order-checks/detail": {
+      "get": {
+        "operationId": "getApiOrderChecksDetail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "classification": {
+                      "type": "string"
+                    },
+                    "category": {},
+                    "values": {},
+                    "evidence": {}
+                  },
+                  "required": ["id", "classification"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "404": {
+            "$ref": "#/components/responses/MissingRecord"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/order-checks/export": {
+      "get": {
+        "operationId": "getApiOrderChecksExport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classification",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "403": {
+            "$ref": "#/components/responses/OriginDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/unified-statistics/review": {
+      "get": {
+        "operationId": "getApiUnifiedStatisticsReview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "batchId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "available"
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["batchId", "status"],
+                      "additionalProperties": true
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "batchId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "not-collected"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["batchId", "status", "message"],
+                      "additionalProperties": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          }
+        }
+      }
+    },
+    "/api/unified-statistics": {
+      "get": {
+        "operationId": "getApiUnifiedStatistics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "family",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classification",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["page", "pageSize", "total", "rows"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/unified-statistics/detail": {
+      "get": {
+        "operationId": "getApiUnifiedStatisticsDetail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "priority": {},
+                    "frequencyBand": {},
+                    "score": {},
+                    "persistence": {
+                      "type": "object"
+                    },
+                    "stageEvidence": {}
+                  },
+                  "required": ["priority", "frequencyBand", "score", "persistence", "stageEvidence"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "404": {
+            "$ref": "#/components/responses/MissingRecord"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/unified-statistics/export": {
+      "get": {
+        "operationId": "getApiUnifiedStatisticsExport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "family",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classification",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "salesOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productionOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "403": {
+            "$ref": "#/components/responses/OriginDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/material-checks/reviews": {
+      "get": {
+        "operationId": "getApiMaterialChecksReviews",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reviews": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["reviews"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/quantity-review": {
+      "get": {
+        "operationId": "getApiQuantityReview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "reads": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "summary": {},
+                        "counts": {},
+                        "examples": {},
+                        "limitations": {
+                          "type": "array",
+                          "items": {}
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "status",
+                        "reads",
+                        "summary",
+                        "counts",
+                        "examples",
+                        "limitations"
+                      ],
+                      "additionalProperties": true
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "batchId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "not-collected"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["batchId", "status", "message"],
+                      "additionalProperties": true
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/quantity-review/export": {
+      "get": {
+        "operationId": "getApiQuantityReviewExport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "batch",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "403": {
+            "$ref": "#/components/responses/OriginDenied"
+          },
+          "409": {
+            "$ref": "#/components/responses/NotCollected"
+          }
+        }
+      }
+    },
+    "/api/batches": {
+      "get": {
+        "operationId": "getApiBatches",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batches": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["batches"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/batches/{id}": {
+      "get": {
+        "operationId": "getApiBatchesId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batch": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["batch"]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/MissingRecord"
+          }
+        }
+      }
+    },
+    "/api/batches/{id}/anomalies": {
+      "get": {
+        "operationId": "getApiBatchesIdAnomalies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batchId": {
+                      "type": "string"
+                    },
+                    "statisticsVersion": {
+                      "type": "integer"
+                    },
+                    "basis": {
+                      "type": "string"
+                    },
+                    "totalIssueCount": {
+                      "type": "integer"
+                    },
+                    "types": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "months": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["batchId", "statisticsVersion", "basis", "totalIssueCount", "types", "months"]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/MissingRecord"
+          }
+        }
+      }
+    },
+    "/api/records": {
+      "get": {
+        "operationId": "getApiRecords",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["rows", "total", "page", "pageSize"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          }
+        }
+      }
+    },
+    "/api/record-detail": {
+      "get": {
+        "operationId": "getApiRecordDetail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batchId": {
+                      "type": "string"
+                    },
+                    "recordId": {
+                      "type": "string"
+                    },
+                    "basis": {
+                      "type": "string"
+                    },
+                    "userLookup": {
+                      "type": "object"
+                    },
+                    "forms": {},
+                    "people": {},
+                    "unassignedIssueIndexes": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "batchId",
+                    "recordId",
+                    "basis",
+                    "userLookup",
+                    "forms",
+                    "people",
+                    "unassignedIssueIndexes"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "404": {
+            "$ref": "#/components/responses/MissingRecord"
+          }
+        }
+      }
+    },
+    "/api/export": {
+      "get": {
+        "operationId": "getApiExport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "batch",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "403": {
+            "$ref": "#/components/responses/OriginDenied"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "InvalidQuery": {
+        "description": "Missing or invalid query parameter",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "error": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["ok", "error"]
+            }
+          }
+        }
+      },
+      "MissingRecord": {
+        "description": "The requested batch or item does not exist",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "error": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["ok", "error"]
+            }
+          }
+        }
+      },
+      "NotCollected": {
+        "description": "This batch does not contain the requested review",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "error": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["ok", "error"]
+            }
+          }
+        }
+      },
+      "SourceUnavailable": {
+        "description": "Work in progress could not be read",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "error": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["ok", "error"]
+            }
+          }
+        }
+      },
+      "OriginDenied": {
+        "description": "Cross-origin reads are denied",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "error": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["ok", "error"]
+            }
+          }
+        }
+      }
+    }
+  }
+}

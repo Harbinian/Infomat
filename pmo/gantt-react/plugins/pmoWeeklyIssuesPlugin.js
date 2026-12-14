@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { errorJson, json } from './jsonResponse.js';
 import {
   applyWeeklyIssuePatch,
   createWeeklyIssueItem,
@@ -48,16 +49,6 @@ function statusFromError(error) {
   if (error?.code === 'NOT_FOUND') return 404;
   if (error?.code === 'RULE_VIOLATION') return 422;
   return 500;
-}
-
-function json(res, statusCode, payload) {
-  res.statusCode = statusCode;
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.end(JSON.stringify(payload));
-}
-
-function errorJson(res, statusCode, code, message, extra = {}) {
-  json(res, statusCode, { ok: false, error: { code, message, ...extra } });
 }
 
 async function readJsonRequest(req) {

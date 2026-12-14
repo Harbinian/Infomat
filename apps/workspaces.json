@@ -1,0 +1,271 @@
+{
+  "apps": [
+    {
+      "id": "portal",
+      "title": "工作门户、字段有值分析与数据更正",
+      "kind": "portal",
+      "root": "apps/infomat-portal",
+      "main": "server.mjs",
+      "compose": "compose.yaml",
+      "routes": [
+        "reference-data"
+      ],
+      "input": "公开导航目录、网页标识及本机汇总快照。更正模块另接收受信身份、中台目录、申请与回执",
+      "output": "导航和网页检查结果、浏览器收藏及静态分析。启用更正模块后另保存工单、凭证与审计事件",
+      "limit": "分析快照单独保管。数据更正默认关闭，仅通过中台接口办理，不直连业务库。",
+      "verify": "核对 /api/health、/api/services 及页面。更正模块按 changes/README.md 单独执行隔离联测。"
+    },
+    {
+      "id": "organization",
+      "kind": "service",
+      "root": "apps/organization-directory-service",
+      "main": "server.cjs",
+      "routes": [
+        "organization-directory"
+      ],
+      "input": "经授权的员工与部门资料、账号身份",
+      "output": "生效目录、变更记录与同源工时统计入口",
+      "limit": "行政人事维护目录。账号和员工资料分开办理。",
+      "verify": "核对 DIRECTORY_PORT 与正式来源端口、/api/health、登录页和工时统计。与配对的 MDM 一起复核恢复。"
+    },
+    {
+      "id": "mdm",
+      "kind": "service",
+      "root": "apps/mdm-platform",
+      "main": "server/index.js",
+      "compose": "compose.yaml",
+      "routes": [
+        "mdm"
+      ],
+      "input": "生效组织人员目录及获授权的各类主数据资料",
+      "output": "盘点与认定结果、标准、质量及使用记录、分发数据",
+      "limit": "按授权类别发放。存货由指定技术员确认。制度明确前治理仅设台账。",
+      "verify": "核对 /api/ready 与应用入口。保留现有账号状态和旧数据。"
+    },
+    {
+      "id": "authoring",
+      "kind": "service",
+      "root": "apps/structured-output-service",
+      "main": "server.js",
+      "compose": "compose.yaml",
+      "routes": [
+        "authoring"
+      ],
+      "input": "用户输入、选择的文件和只读录入提示",
+      "output": "用户主动下载的单流程 JSON 草稿，供人工交接",
+      "limit": "页面无状态。没有向 3000 或 3090 自动写入的通道。",
+      "verify": "核对 /api/health、工作台、旧文件兼容及下载往返。"
+    },
+    {
+      "id": "review",
+      "kind": "service",
+      "root": "apps/process-review-service",
+      "main": "server.mjs",
+      "compose": "compose.yaml",
+      "routes": [
+        "process-review"
+      ],
+      "input": "单独准备的评审材料与隔离身份",
+      "output": "走查意见、问题跟进和版本核对记录",
+      "limit": "独立办理流程联合评审。演练记录不能代替线下确认。",
+      "verify": "核对 /api/health、评审页与隔离身份边界。"
+    },
+    {
+      "id": "pmo",
+      "kind": "service",
+      "root": "pmo/gantt-react",
+      "main": "vite.config.js",
+      "compose": "compose.yaml",
+      "routes": [
+        "pmo"
+      ],
+      "input": "PMO 计划及生成的任务、来源清单和增补记录",
+      "output": "甘特图、交付物与周会协作入口",
+      "limit": "看板独立维护。任务数据须同步核对两处共六份输出。",
+      "verify": "检查首页 PMO 标识和任务读取位置，另核对奖励演练子路径。"
+    },
+    {
+      "id": "rewards",
+      "title": "里程碑奖励演练",
+      "kind": "embedded",
+      "root": "apps/project-rewards-service",
+      "main": "server.mjs",
+      "routes": [],
+      "input": "合成身份、人员和里程碑演练数据",
+      "output": "独立演练库内的评价及结算演练结果",
+      "limit": "仅限演练，正式结算关闭。演练批准和发放不能作为付款依据。",
+      "verify": "从看板进入 /project-rewards/，核对演练说明和正式结算关闭标志。"
+    },
+    {
+      "id": "attendance",
+      "title": "研发工时统计",
+      "kind": "embedded",
+      "root": "apps/research-attendance-tool",
+      "main": "index.html",
+      "routes": [],
+      "input": "目录授权范围及本机选择的打卡文件",
+      "output": "浏览器预览和用户下载的工时核对表",
+      "limit": "原表在本机处理。刷新后清除预览，勤哲目标表对接暂缓。",
+      "verify": "从组织目录进入 /research-attendance/，用合成表核对筛选及下载。"
+    },
+    {
+      "id": "map",
+      "kind": "service",
+      "root": "apps/data-map-service",
+      "main": "server.mjs",
+      "compose": "compose.production.yaml",
+      "routes": [
+        "data-map"
+      ],
+      "input": "系统元数据、字段关系与治理记录",
+      "output": "对象和字段地图、血缘查询及治理记录",
+      "limit": "沿用应用权限和发布包。字段职责矩阵由专门的评审入口维护。",
+      "verify": "核对 /api/health、地图页面和矩阵跳转。"
+    },
+    {
+      "id": "lineage",
+      "kind": "service",
+      "root": "apps/data-lineage-review-service",
+      "main": "server.mjs",
+      "compose": "compose.yaml",
+      "routes": [
+        "lineage-review"
+      ],
+      "input": "字段和岗位资料、原评审卷中的历史信息",
+      "output": "字段职责矩阵与独立修订记录",
+      "limit": "职责模式保留原卷。宿主端口与容器端口不同。",
+      "verify": "核对 /api/health、/matrix 与地图跳转，检查职责模式叠加配置。"
+    },
+    {
+      "id": "data-platform",
+      "title": "共享数据中台",
+      "kind": "service",
+      "root": "apps/data-platform",
+      "main": "cli.mjs",
+      "routes": [],
+      "input": "数据地图与字段血缘的固定结构快照、隔离接入契约、离线变更消息和版本化模型",
+      "output": "资产目录、影响分析、分层批次、质量记录、独立只读网关联测和更正事务回执",
+      "limit": "只在本机处理。网关与更正接口分开联测，使用合成记录。无正式采集、业务写入或生产授权。",
+      "verify": "在仓库根运行 node apps/data-platform/cli.mjs verify，再按应用说明复核批次、血缘、权限与审计。"
+    },
+    {
+      "id": "orders",
+      "title": "订单核对与齐套性检查",
+      "kind": "service",
+      "root": "apps/order-reconciliation-service",
+      "main": "server.mjs",
+      "compose": "compose.yaml",
+      "routes": [
+        "orders",
+        "material-readiness"
+      ],
+      "input": "用友、KFU 和勤哲的只读数据及手工粘贴的核对范围",
+      "output": "独立的批次快照、差异记录与齐套检查结果",
+      "limit": "两个页面共用一个服务。独立结果库与主数据平台分开。",
+      "verify": "核对 /api/health、批次选择页和齐套性检查页，避免触发采集。"
+    },
+    {
+      "id": "u8",
+      "kind": "local",
+      "root": "apps/u8-stock-order-query",
+      "main": "server.mjs",
+      "routes": [
+        "u8-query"
+      ],
+      "input": "获授权查询的用友单据及订单关联信息",
+      "output": "订单归属及销售质量编号查询结果",
+      "limit": "只读核查。源码和维护说明仅本机保存。",
+      "verify": "本机具备资料时按应用说明核对入口和返回内容。"
+    },
+    {
+      "id": "quality",
+      "title": "子件质量编号调整",
+      "kind": "service",
+      "root": "apps/quality-sync-service",
+      "main": "server.mjs",
+      "compose": "compose.yaml",
+      "routes": [],
+      "input": "经授权的用友、KFU、勤哲记录及指定新编号",
+      "output": "预览、确认后的调整和回读，专用平台库保存台账",
+      "limit": "本机 Windows 入口 3009 转至后端 3010。预览和正式调整分开授权。",
+      "verify": "按应用说明核对桌面入口和健康接口，不触发调整。"
+    },
+    {
+      "id": "collection",
+      "title": "信息表收集",
+      "kind": "paused",
+      "root": "apps/information-collection-service",
+      "main": "server/index.js",
+      "routes": [],
+      "input": "只读身份链路和经授权的表单输入",
+      "output": "独立 collection_* 表和专用附件目录",
+      "limit": "4000 管理端和 4001 填报端暂缓开发与正式启用。无运行中的 MDM 服务依赖。",
+      "verify": "仅核对管理端与填报端的配置、权限和数据边界。"
+    },
+    {
+      "id": "sql",
+      "title": "SQL 列表转换",
+      "kind": "offline",
+      "root": "apps/sql-in-tool",
+      "main": "index.html",
+      "routes": [],
+      "input": "粘贴的一列数据",
+      "output": "页面内的 SQL IN 列表，供人工核对和复制",
+      "limit": "离线单文件，不连接数据库。",
+      "verify": "断网后打开副本，用合成数据核对转义、复制和清空。"
+    },
+    {
+      "id": "slack",
+      "title": "Slack 问答机器人",
+      "kind": "worker",
+      "root": "apps/slack-bot",
+      "main": "src/index.js",
+      "compose": "compose.yaml",
+      "routes": [],
+      "input": "获授权的提问和许可范围内的资料",
+      "output": "依提问者权限处理的回答或操作",
+      "limit": "独立后台进程，真实消息和外部写入须另有授权。",
+      "verify": "本地检查入口和授权规则，使用替身隔离外部调用。"
+    },
+    {
+      "id": "functions",
+      "kind": "reference",
+      "routes": [
+        "functions"
+      ],
+      "input": "部门职能参考材料",
+      "output": "职能原文、能力分类和建议",
+      "limit": "门户只登记参考入口。分类建议仍需业务确认。",
+      "verify": "核对目录、页面标识和本机生成入口。保留在用参考页与构建工具。"
+    },
+    {
+      "id": "code-map",
+      "kind": "reference",
+      "routes": [
+        "code-map"
+      ],
+      "input": "生成时的源码及接口信息",
+      "output": "静态依赖和源码定位快照",
+      "limit": "按快照日期解读，不能据此推断实时运行关系。",
+      "verify": "核对入口、页面标识、快照日期和本机刷新脚本。"
+    }
+  ],
+  "links": [
+    ["map","data-platform","构建输入","中台从固定概念地图及快照配置读取对象、属性和关系。无需地图服务在线。"],
+    ["lineage","data-platform","代码复用","中台使用字段目录与血缘加载器复核结构依据，未接入运行卷中的人工修订。"],
+    ["data-platform","portal","更正接口","隔离中台提供目录、快照和签名回执。申请人提交后由数字工程室审核、总经理终审，8080 在执行窗口内下发幂等命令。"],
+    ["organization","mdm","生效目录","3000 读取生效记录，按授权发放工号、姓名、所属部门和在职状态。"],
+    ["mdm","organization","账号","3130 通过回环核对配对的 MDM 账号和会话，目录权限另行核验。"],
+    ["mdm","organization","代码复用","目录服务加载主数据平台的依赖和接口模块。修改时同步核对目录服务打包范围。"],
+    ["authoring","mdm","兼容打包","3000 的镜像构建清单包含编制服务的兼容代码。两个服务不自动交换流程文件。"],
+    ["organization","attendance","同源挂载","提供页面、登录范围和组织筛选资料，不接收打卡表。"],
+    ["pmo","rewards","路径挂载","看板通过子路径转发演练页面及接口。演练库独立保管。"],
+    ["portal","rewards","演练副本","独立预览复制门户页面与服务端模块，临时添加奖励入口。正式门户目录保持不变。"],
+    ["mdm","collection","只读身份","复用 person 与 user_accounts 身份链路，不要求 3000 服务在线。"],
+    ["orders","portal","离线导入","核对字段汇总结果后显式导入静态快照，页面没有实时采集链路。"],
+    ["lineage","map","代码复用","地图构建包使用字段评审的部分模块。改动时核对打包清单。"],
+    ["lineage","map","构建输入","地图使用评审基础镜像和固定快照。两套默认数据卷独立，不能由此推断需要同时在线。"],
+    ["lineage","map","网页跳转","职责矩阵把模型和血缘查询引向地图，保留定位参数。"],
+    ["map","lineage","网页跳转","地图可定位职责矩阵。跳转本身不写评审记录。"]
+  ]
+}

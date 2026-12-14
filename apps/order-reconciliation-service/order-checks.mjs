@@ -1,7 +1,7 @@
+import {readPagination,validateQueryKeys} from './check-query.mjs';
 import {spawn} from 'node:child_process';
 import {readFile,writeFile} from 'node:fs/promises';
-import {createReadStream} from 'node:fs';
-import {createInterface} from 'node:readline';
+import {readCheckReport} from './check-report.mjs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
@@ -21,10 +21,7 @@ export function validateOrderChecks(report,rows,batch){
  return report;
 }
 export async function readOrderChecks(folder,batch){
- const report=JSON.parse(await readFile(join(folder,'review.json'),'utf8')),rows=[],hash=createHash('sha256');
- for await(const chunk of createReadStream(join(folder,'rows.ndjson')))hash.update(chunk);
- if(hash.digest('hex')!==report.rows?.sha256)invalid();
- for await(const line of createInterface({input:createReadStream(join(folder,'rows.ndjson')),crlfDelay:Infinity}))if(line)rows.push(JSON.parse(line));
+ const {report,rows}=await readCheckReport(folder,invalid);
  validateOrderChecks(report,rows,batch);return {report,rows};
 }
 export async function buildOrderChecks(stage,batch,options={}){
@@ -43,10 +40,10 @@ export async function buildOrderChecks(stage,batch,options={}){
 }
 export function checkFilters(params){
  const allowed=['batch','classification','salesOrder','productionOrder','page','pageSize'];
- for(const key of params.keys())if(!allowed.includes(key)||params.getAll(key).length!==1)throw new Error('INVALID_QUERY');
+ validateQueryKeys(params,allowed);
  const batch=params.get('batch');if(!/^[\w-]{1,80}$/.test(batch||''))throw new Error('INVALID_BATCH');
  const classification=params.get('classification')||'all';if(classification!=='all'&&!checkClasses.includes(classification))throw new Error('INVALID_QUERY');
  const salesOrder=params.get('salesOrder')||'',productionOrder=params.get('productionOrder')||'';if(salesOrder.length>128||productionOrder.length>128)throw new Error('INVALID_QUERY');
- const page=Number(params.get('page')||1),pageSize=Number(params.get('pageSize')||50);if(!Number.isSafeInteger(page)||page<1||page>1000000||![20,50,100].includes(pageSize))throw new Error('INVALID_PAGE');
+ const {page,pageSize}=readPagination(params);
  return {batch,classification,salesOrder,productionOrder,page,pageSize};
 }

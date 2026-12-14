@@ -6,13 +6,14 @@ const { withMysqlTransactionDeadline } = require('./boundedMysql');
 const { identityInteger, sameIdentityInteger } = require('./sessionSubject');
 const { identityError, readEnterpriseAccess } = require('./enterpriseIdentity');
 const { availableCategories, managedCategories } = require('./enterpriseCategories');
+const directory = require('./pairedRelations').relations('master');
 
 const selectAccount = `SELECT CAST(p.person_id AS CHAR) personId, p.employee_no employeeNo,
   p.person_name name, p.status personStatus, p.employment_status employmentStatus,
   d.name departmentName, d.status departmentStatus, CAST(a.account_id AS CHAR) accountId,
   CAST(a.auth_version AS CHAR) authVersion, COALESCE(a.account_status,'none') status
-  FROM person p LEFT JOIN user_accounts a ON a.person_id=p.person_id
-  LEFT JOIN departments d ON d.id=p.current_department_id`;
+  FROM ${directory.person} p LEFT JOIN user_accounts a ON a.person_id=p.person_id
+  LEFT JOIN ${directory.departments} d ON d.id=p.current_department_id`;
 
 function publicAccount(row, categoryGrants, grantRevisions = {}) {
   const { personId, employeeNo, name, departmentName, accountId, authVersion, status } = row;
@@ -97,8 +98,8 @@ function makeEnterpriseAccountRepository(pool, { env = process.env } = {}) {
         const [accounts] = await db.execute(`SELECT CAST(a.account_id AS CHAR) accountId, p.employee_no employeeNo,
           p.person_name name, d.name departmentName, a.account_status status, x.access_level level,
           COALESCE(CAST(x.decision_id AS CHAR),'0') revision
-          FROM user_accounts a JOIN person p ON p.person_id=a.person_id
-          LEFT JOIN departments d ON d.id=p.current_department_id
+          FROM user_accounts a JOIN ${directory.person} p ON p.person_id=a.person_id
+          LEFT JOIN ${directory.departments} d ON d.id=p.current_department_id
           LEFT JOIN enterprise_directory_decisions x ON x.decision_id=(
             SELECT MAX(h.decision_id) FROM enterprise_directory_decisions h WHERE h.target_account_id=a.account_id)
           ORDER BY p.employee_no, a.account_id`);

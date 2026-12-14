@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "generate:ops": "node scripts/generate-ops-contract.mjs",
+    "check:ops": "node scripts/generate-ops-contract.mjs --check",
+    "test": "node --test scripts/verify-ops.mjs scripts/verify-batch-maintenance.mjs scripts/verify-source-gateway.mjs"
   },
   "engines": {
     "node": ">=24.21.0"

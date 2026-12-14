@@ -236,7 +236,8 @@ export function buildWeeklyIssueSuggestions({ tasks = [], deliverables = [], pha
       const finish = parseDate(deliverable.plannedFinish);
       const daysOverdue = finish ? Math.max(0, daysBetween(referenceDate, finish)) : 0;
       suggestions.push(createWeeklyIssueItem({
-        id: `SUG-DLV-${deliverable.deliverableId}`,
+        // The suggestion ID is discarded on registration. Projections have no DLV number.
+        id: `SUG-DLV-${deliverable.deliverableId || deliverable.projectionKey}`,
         type: 'issue',
         title: `${deliverable.deliverableId || ''} ${deliverable.deliverableName || '延期交付物'}`.trim(),
         owner: deliverable.department || deliverable.reviewer || 'PMO',

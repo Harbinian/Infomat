@@ -1,7 +1,7 @@
 import {sourceName, formName, fieldName, fieldValue, issueName, issueValues, businessText, batchState, batchFailure} from './business-terms.js';
 
 const $ = id => document.getElementById(id);
-const state = { batches: [], selected: '', kind: 'all', query: '', page: 1, pageSize: 50, total: 0, rows: [], active: false, loading: false, requestId: 0, starting: false, detailTrigger: null, detailRequestId: 0 };
+const state = { batches: [], selected: '', kind: 'all', query: '', page: 1, pageSize: 50, total: 0, rows: [], active: false, loading: false, requestId: 0, detailTrigger: null, detailRequestId: 0 };
 const labels = {productionNumber:'生产编号',salesOrder:'销售订单号',productionOrder:'生产订单号',qualitySales:'销售质量编号',qualityProduction:'生产质量编号',qualityMes:'勤哲质量编号原值',inventoryCode:'存货编码'};
 const formatNumber = value => value === null || value === undefined ? '—' : Number(value).toLocaleString('zh-CN');
 const raw = value => value === null ? '未填写（空值）' : value === undefined ? '未采集' : value === '' ? '未填写（空文本）' : Array.isArray(value) ? value.map(raw).join('；') : typeof value === 'object' ? '详见导出原始资料' : String(value);
@@ -20,14 +20,11 @@ function renderBatches() {
   const batch = selectedBatch(); const status = $('batch-status');
   $('statistics-link').href = state.selected ? `/statistics?batch=${encodeURIComponent(state.selected)}` : '/statistics';
   $('quantity-link').href = state.selected ? `/quantity-review?batch=${encodeURIComponent(state.selected)}` : '/quantity-review';
-  $('checks-link').href = state.selected ? `/order-checks?batch=${encodeURIComponent(state.selected)}` : '/order-checks';
   $('materials-link').href = state.selected ? `/material-checks?batch=${encodeURIComponent(state.selected)}` : '/material-checks';
   status.textContent = batch ? batchState(batch.status) : '尚未开始';
   status.className = `badge ${batch ? ({running:'running',succeeded:'success',failed:'failed'})[batch.status] || 'neutral' : 'neutral'}`;
-  $('batch-time').textContent = batch ? `${time(batch.startedAt)}${batch.finishedAt ? ` → ${time(batch.finishedAt)}` : ''}（北京时间）` : '手动发起，完整读取后发布本次盘点结果';
+  $('batch-time').textContent = batch ? `${time(batch.startedAt)}${batch.finishedAt ? ` → ${time(batch.finishedAt)}` : ''}（北京时间）` : '请在结果发布后查看。';
   state.active = state.batches.some(item => item.status === 'running');
-  $('start-batch').disabled = state.active || state.starting;
-  $('start-batch').textContent = state.starting ? '正在启动…' : state.active ? '全量盘点执行中…' : '开始全量盘点';
   $('export-button').disabled = batch?.status !== 'succeeded';
   $('coverage-button').disabled = batch?.status !== 'succeeded';
   for (const key of ['sales','production','interface','mes','findings','unmatched']) $('count-' + key).textContent = batch?.status === 'succeeded' ? formatNumber(batch.summary?.[key]) : '—';
@@ -38,10 +35,10 @@ function renderBatches() {
     for (const read of groups.values()) reads.append(element('span', `${sourceName(read.source)} · ${read.objects} 类资料 / ${formatNumber(read.count)} 条 · ${shortTime(read.startedAt)}—${shortTime(read.finishedAt)}`, 'source-read'));
   }
   else reads.textContent = batch?.status === 'failed' ? '本次盘点失败，未发布有效业务结果。' : batch?.status === 'running' ? '正在读取并核对，全部成功后展示来源记录。' : '尚无完整读取记录。';
-  if (batch?.status === 'failed') setNotice('本次盘点失败，没有有效业务盘点结果。请选择已完成的盘点记录查看以往证据，或重新发起盘点。');
+  if (batch?.status === 'failed') setNotice('本次盘点失败，没有有效业务盘点结果。请选择已完成的盘点记录查看以往证据。');
   else if (batch?.status === 'running') setNotice('本次盘点正在执行。三套系统全部必需资料读取、逐项核查、全域统计及依据保存成功后，才展示本次盘点结果。');
   else if (state.active) setNotice('另有盘点正在执行。当前展示的是所选历史盘点记录，结果不会随原单据变化自动更新。');
-  else if (batch) setNotice('当前展示所选盘点记录保存的数据；如需核对原单据最新状态，请手动发起新的盘点。');
+  else if (batch) setNotice('当前展示所选盘点记录保存的数据，原单据后续变化不会更新本批快照。');
   else setNotice('首次盘点会完整读取已确认范围。原单据内容中的空值、编号冲突等会作为问题保留，不会自动补填。');
   if (batch?.status === 'failed') setError(`本次盘点失败：${batchFailure}`);
 }
@@ -66,7 +63,7 @@ function renderRows(rows) {
 function renderPagination() { const pages = Math.max(1, Math.ceil(state.total / state.pageSize)); $('page-label').textContent = state.total ? `${state.page} / ${pages}` : '—'; $('previous-page').disabled = state.loading || state.page <= 1 || !state.total; $('next-page').disabled = state.loading || state.page >= pages || !state.total; $('result-summary').textContent = selectedBatch()?.status === 'succeeded' ? `共 ${formatNumber(state.total)} 条记录` : '等待有效盘点结果'; }
 async function loadRecords() {
   const requestId = ++state.requestId; const batch = selectedBatch();
-  if (!batch || batch.status !== 'succeeded') { emptyTable(batch?.status === 'failed' ? '本次盘点失败' : batch?.status === 'running' ? '正在完成全量盘点' : '从第一次全量盘点开始', batch?.status === 'failed' ? '没有发布部分业务结果，可重新盘点或选择已完成的盘点记录。' : batch?.status === 'running' ? '完整读取三套系统、保存原始数据并核对完成后展示结果。' : '完整读取三套系统后，查看订单关联、差异和原始资料。'); return; }
+  if (!batch || batch.status !== 'succeeded') { emptyTable(batch?.status === 'failed' ? '本次盘点失败' : batch?.status === 'running' ? '正在完成全量盘点' : '尚无可查询的盘点记录', batch?.status === 'failed' ? '没有发布部分业务结果，请选择已完成的盘点记录。' : batch?.status === 'running' ? '完整读取三套系统、保存原始数据并核对完成后展示结果。' : '完整读取三套系统后，查看订单关联、差异和原始资料。'); return; }
   state.loading = true; renderPagination(); $('result-summary').textContent = '正在加载…';
   const params = new URLSearchParams({ batch:state.selected,kind:state.kind,q:state.query,page:String(state.page),pageSize:String(state.pageSize) });
   try { const data = await api(`/api/records?${params}`); if (requestId !== state.requestId) return; state.rows = data.rows || []; state.total = data.total || 0; state.page = data.page || state.page; if (state.rows.length) renderRows(state.rows); else { const total = state.total; emptyTable('当前范围没有记录', state.query ? '可调整查询线索，或清空条件查看完整范围。' : state.kind === 'all' ? '本次盘点在当前范围内未取得业务记录，请检查范围与原单据资料。' : '本次盘点在当前分类下没有记录。'); state.total = total; } } catch (error) { if (requestId !== state.requestId) return; setError(error.message); emptyTable('结果未能加载', '本次查询失败，请保留当前线索并重试。'); } finally { if (requestId === state.requestId) { state.loading = false; renderPagination(); } }
@@ -168,11 +165,10 @@ $('reset-search').addEventListener('click', () => { $('query-input').value = '';
 $('previous-page').addEventListener('click', () => { if (state.page > 1 && !state.loading) { state.page--; loadRecords(); } });
 $('next-page').addEventListener('click', () => { if (state.page * state.pageSize < state.total && !state.loading) { state.page++; loadRecords(); } });
 $('export-button').addEventListener('click', () => { if (selectedBatch()?.status !== 'succeeded') return; const params = new URLSearchParams({batch:state.selected,kind:state.kind,q:state.query}); const link = element('a'); link.href = `/api/export?${params}`; link.download = ''; document.body.append(link); link.click(); link.remove(); });
-$('start-batch').addEventListener('click', async () => { if (state.active || state.starting) return; state.starting = true; setError(''); renderBatches(); try { const data = await api('/api/batches', {method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'order-reconciliation'},body:'{}'}); state.selected = data.batchId; state.page = 1; await refreshBatches({reload:true}); } catch (error) { setError(error.message); } finally { state.starting = false; renderBatches(); } });
 async function poll() { try { await refreshBatches(); } catch (error) { setError(`服务状态读取失败：${error.message} 当前展示的内容不代表一次新的成功读取。`); } finally { setTimeout(poll, state.active ? 2500 : 10000); } }
 async function initialize() { try { await api('/api/health'); await refreshBatches({reload:true}); } catch (error) { setError(error.message); } poll(); }
 initialize();
 
-const chainLink=document.getElementById("chain-link"),chainAnchor=document.getElementById("checks-link")||document.getElementById("quantity-link");
+const chainLink=document.getElementById("chain-link"),chainAnchor=document.getElementById("quantity-link");
 function syncChainLink(){const batch=new URL(chainAnchor.href).searchParams.get("batch");chainLink.href="/chain-checks"+(batch?"?batch="+encodeURIComponent(batch):"");document.getElementById("processing-link").href="/processing-checks"+(batch?"?batch="+encodeURIComponent(batch):"");}
 new MutationObserver(syncChainLink).observe(chainAnchor,{attributes:true,attributeFilter:["href"]});syncChainLink();

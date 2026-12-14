@@ -1,8 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { Buffer } from 'node:buffer';
 import { fileURLToPath } from 'node:url';
+import { errorJson, json } from './jsonResponse.js';
 import mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 import {
@@ -93,16 +95,6 @@ function sanitizeUploadFileName(fileName) {
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '') || 'upload.bin';
-}
-
-function json(res, statusCode, payload) {
-  res.statusCode = statusCode;
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.end(JSON.stringify(payload));
-}
-
-function errorJson(res, statusCode, code, message, extra = {}) {
-  json(res, statusCode, { ok: false, error: { code, message, ...extra } });
 }
 
 function statusFromError(error) {
@@ -525,6 +517,16 @@ export function pmoDeliverablesPlugin({
     // 保护：raw PUT 可能只提交正文或部分字段，不得因此静默清空磁盘上的行动项记录
     if (!parsed.frontmatter.action && item?.frontmatter?.action) {
       parsed.frontmatter.action = item.frontmatter.action;
+    }
+    // Partial document saves must retain the recorded workflow, including prior deadlines.
+    const history = item?.frontmatter?.workflowHistory;
+    if (history?.length) {
+      const incoming = parsed.frontmatter.workflowHistory;
+      if (incoming === undefined) parsed.frontmatter.workflowHistory = history;
+      else if (!isDeepStrictEqual(incoming.slice(0, history.length), history)) {
+        errorJson(res, 409, 'WRITE_CONFLICT', '办理历史与正本不一致，请重新读取正本后再保存');
+        return;
+      }
     }
     validateDeliverableFrontmatter(parsed.frontmatter);
     if (parsed.frontmatter.deliverableId !== id) {

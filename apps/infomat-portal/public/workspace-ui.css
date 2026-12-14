@@ -1,0 +1,83 @@
+@import url('/foundation/tokens.css');
+:root {
+  color-scheme: light;
+  --bg: var(--ui-bg);
+  --ink: var(--ui-text);
+  --line: var(--ui-border);
+  --green: var(--ui-primary);
+  --focus: var(--ui-focus);
+  --sans: var(--ui-font);
+  font: var(--ui-body) var(--sans);
+  color: var(--ink);
+  background: var(--bg);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 1200px;
+}
+[hidden] {
+  display: none !important;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+summary {
+  cursor: pointer;
+}
+:is(button, a, input, select, summary):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.shortcut {
+  display: inline-block;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-strong);
+  padding: var(--ui-space-px) var(--ui-space-1-5);
+  font: 600 var(--ui-xs)/1.25 var(--sans);
+}
+.load-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-4);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  margin: 0 0 var(--ui-space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  color: var(--green);
+  font-size: var(--ui-sm);
+}
+.load-state[data-state='error'] {
+  background: var(--ui-danger-bg);
+  color: var(--ui-danger);
+  border-color: var(--ui-danger-border);
+}
+.load-state button {
+  flex: none;
+  font-weight: 600;
+  padding: var(--ui-space-2) var(--ui-space-3-5);
+  background: var(--ui-surface);
+  border: 1px solid currentColor;
+  border-radius: var(--ui-radius-sm);
+}
+.load-state button:hover {
+  text-decoration: underline;
+}
+.load-state button[aria-disabled='true'] {
+  cursor: wait;
+  opacity: 0.65;
+}

@@ -32,6 +32,22 @@
 #map-sidebar .map-brand-mark::after {left:21px;height:7px;box-shadow:0 11px 0 #20392c}
 #map-sidebar .map-group {margin:24px 0 9px;padding:0 14px;color:#b1c4b3;font-size:12px;line-height:1.4}
 #map-sidebar .map-links {display:grid;gap:3px}
+#map-sidebar .map-perspectives {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-1);
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  padding: var(--ui-space-1);
+}
+#map-sidebar .map-perspectives .map-nav-link {
+  justify-content: center;
+  padding: var(--ui-space-2) var(--ui-space-1);
+  font-size: var(--ui-sm);
+}
+#map-sidebar .map-perspectives .map-nav-link[aria-current="page"] {
+  background: var(--ui-accent);
+  color: var(--ui-strong);
+}
 #map-sidebar .map-examples summary{cursor:pointer}
 #map-sidebar .map-nav-link {
   display:flex;align-items:center;min-height:42px;padding:9px 15px;

@@ -4,17 +4,33 @@
 
 ## 门户与增量质量检查
 
-以下门户、质量检查及工作空间命令使用当前工作区的工具。新检出先核对根脚本及配套文件，未跟踪的入口不会随 Git 分发。本机工作流 `.github/workflows/quality.yml` 使用 Node.js 24.22.1，按仓库根、`apps/order-reconciliation-service`、`apps/mdm-platform`、`apps/mdm-platform/frontend`、`apps/process-review-service`、`pmo/gantt-react`、`apps/structured-output-service` 各自的锁文件安装依赖。已有开发环境先核对依赖，避免覆盖在用目录。
+以下门户、质量检查及文末工作空间命令使用当前工作区的工具。新检出先核对根脚本及配套文件，未跟踪的入口不会随 Git 分发。本机工作流 `.github/workflows/quality.yml` 使用 Node.js 24.22.1，按仓库根、`apps/order-reconciliation-service`、`apps/mdm-platform`、`apps/mdm-platform/frontend`、`apps/process-review-service`、`pmo/gantt-react`、`apps/structured-output-service` 各自的锁文件安装依赖。已有开发环境先核对依赖，避免覆盖在用目录。
 
-暂存检查比较 HEAD 与 Git 索引。架构检查读取索引中的 `architecture/domains.json` 和 `apps/infomat-portal/portal-catalog.json`。存在暂存文件时，前端项目检查还读取索引中的 `tsconfig.json`。仅在工作区具备这些文件不能满足暂存检查。缺少基线时记录缺项和已完成的专项检查，不为通过检查而暂存无关改动。工作树预演、单项检查与完整钩子的结果分别报告。
+新检出在以上目录分别运行 `npm ci --ignore-scripts --no-audit --no-fund`，再从仓库根运行 `npm run hooks:install`。安装器只在本仓库的私有钩子目录写入转发器。遇到自定义目录或已有不同内容的钩子时停止。Windows 检出由根目录 `.gitattributes` 保证 `.githooks/pre-commit` 使用 LF。安装不会修改 Git 配置或其他开发者的检出。
+
+暂存检查比较 HEAD 与 Git 索引。非空暂存区依次执行架构、前端项目、契约兼容和应用接口契约检查，任一步失败即停止。架构检查从索引读取 `architecture/domains.json` 与 `apps/infomat-portal/portal-catalog.json`。TypeScript 从索引读取 `tsconfig.json` 和项目源码，从本机已安装的 `node_modules` 解析依赖。空暂存区直接退出。用 `git diff --cached --check` 和 `git hook run pre-commit` 复核选定的非空候选，另在干净检出核对依赖及提交比较模式。工作树预演、单项检查与完整钩子的结果分别报告。
 
 | 命令 | 输入、产出和适用范围 |
 | --- | --- |
+| `npm run sync:catalog` | 从门户目录生成兼容清单和业务动作索引，不操作运行服务。只读核对用 `node apps/infomat-portal/scripts/catalog-sync.mjs` |
 | `npm run release:catalog -- --plan` | 只读比对 8080 当前容器、挂载文件、三项 HTTP 响应和工作区目录。取得目录发布授权后才使用[门户说明](../apps/infomat-portal/README.md)中“正式目录同步与回退”的 `--apply`，只更新该实例的目录副本 |
 | `npm run sync:foundation` | 按本机 `packages/foundation/README.md` 将组件、令牌和共用模块复制到相应部署目录。加 `-- --check` 只校验 |
+| `npm run contracts:generate` | 根据门户、运维、业务 OpenAPI 和只读供数 JSON Schema 更新生成的类型、校验器及受控副本。其他应用客户端产出到 `artifacts/app-contracts/` |
+| `npm run test:http` | [统一接口回归](verify-http-contracts.mjs)生成业务契约客户端，逐应用核对回环 HTTP 的操作与状态。合成存储位于内存、临时目录或 `artifacts/`，汇总写入 `artifacts/quality/http-*/coverage.json`。范围与可选源码规则见[接口说明](../architecture/contracts/README.md#办理请求与响应回归)。由 `test:core` 调用 |
+| `npm run quality` | 按顺序检查领域、锁、契约和生成物，执行核心前端静态检查、严格类型检查、3000 与 5173 编译及隔离回归。构建及测试数据写到 `artifacts/` 和临时目录，部分测试使用合成 SQLite，不连接正式库 |
+| `node scripts/verify-increment.mjs` | 在临时 Git 仓库生成合成页面与索引，核对已暂存差异、主干差异、未提交依赖、跨行样式变更、组件复用和项目类型检查。用不同的工作区、索引和提交内容核对应用契约的检查对象及新增路由。测试结束后清理自身临时夹具。已纳入 `npm run quality` |
+| `npm run verify:portal-desktop` | 在 Windows 本机按桌面基线依次核对 8080 检索与快照，3130、3090、5173 的兼容和直达入口，3000 授权与历史，3001 V1 至 V9 合成文件导入、迁移和重新下载，3088 归属、告警和唯一性明细，9998 数量、逐单与齐套导出，9997 和 9992 的字段跳转与 JSON 下载。使用临时回环服务、合成身份与隔离数据，不运行正式应用或运维动作。结果见 `artifacts/infomat-portal/suite-*/result.json` 及同目录日志。需本机 Edge、Playwright、3088 本机源码、3001 兼容样例和各应用依赖，不在 Linux CI 中执行 |
+| `npm run verify:portal-desktop -- --images` | 在上述检查后使用本机 Docker 镜像 `infomat-dcmm/functions:20261125` 和 `infomat-dcmm/code-map:20261125` 验证 9999 内部操作及 18080 源站、网关和隔离候选。断网、禁拉取、不映射端口，不挂载现有快照。镜像缺失时失败。查看 `reference.log` 区分原镜像风险与候选测试结果 |
+| `node architecture/contracts/verify-reference-edge.mjs --code-map-only --require-source-denial` | 仅执行代码地图隔离测试。原镜像匿名或普通身份能直接读取时退出码为 1，候选成功也不抵消该阻断。该检查未连接正式源站 |
+| `node --test scripts/verify-workbench-assets.mjs` | 对照组件源文件检查公共样式变量和可选页面资源。用临时回环验证 8080 更正页拒绝、允许和撤回，核对本机已分发的共享数据中台工作台静态响应和只读限制。已纳入 `npm run quality` |
+| `node apps/infomat-portal/scripts/verify-gateway.mjs` | 工作流的镜像联测。仅在没有网络出口的临时容器中对空库执行维护，核对恢复副本和拒绝路径。需 Docker 及构建镜像所需的依赖 |
+| `npm run check:changes -- --base REF` | 对比 Git 合并基准和 HEAD 的领域、ADR、RFC、增量前端与契约。未提交文件不纳入比较。无可用基准时失败 |
 | `node scripts/check-app-contracts.mjs --base HEAD --generate` | 比对 HEAD 和本地工作区并生成应用契约客户端。核对已提交的版本用 `--committed --base REF`，其中 REF 为合并基准。三种模式分别见本机 `architecture/contracts/README.md` 的“检查和生成” |
-
-本机维护说明见 `apps/WORKSPACES.md`。本机有对应测试时，从仓库根执行 `node --test scripts/workspaces.test.mjs`。离线检查不替代运行证据。
+| `npm run hooks:install` | 仅在本仓库私有 hooks 目录安装 pre-commit 转发器。已存在其他钩子时停止并保留。用 `git hook run pre-commit` 验证。手工检查暂存区用 `npm run check:changes -- --staged` |
+| `node scripts/architecture-guard.mjs --working` 与 `node scripts/frontend-gate.mjs --working --details` | 附加诊断工作树，包含符合范围的未跟踪文件。不会暂存或改写文件。核心检查与全工作树预演分别报告 |
+| `npm run inventory` | 输出复核日期、兼容路径、开关期限、废弃操作、未见静态调用的候选项、跨清单依赖版本分歧及定位依据。按月结合业务使用证据复查，无自动删除 |
+| `node scripts/verify-mainline.mjs` | 使用 GitHub CLI 只读核对仓库、默认分支、保护规则、必过检查来源及最新提交的合入记录。加 `--since BASE_SHA` 按第一父提交链核对基准之后的每一项。无完整证据返回非零。加 `--self-test` 只用合成记录核对判断逻辑 |
+| `node scripts/contract-compatibility.mjs --working --base REF` | 从指定历史版本到工作区，核对旧门户入口编号、目标地址与已存在的契约。只读取文件，不替代实际暂存或合并基准检查 |
 
 ## 编制与格式兼容
 
@@ -118,8 +134,8 @@ npm run build:work-role-data -- --legacy-display `
 | `test-ocr-source.mjs` | 校验 OCR 包装脚本的输出边界、复核登记和非结论化规则 | 一个扫描 PDF 样例 | 每次写新的被忽略目录 `artifacts/ocr/test-ocr-source-<随机值>/`，不清理旧批次 |
 | `.agents/skills/process-evidence-mapping/scripts/run-process-input-baseline-review-workflow.mjs` | 串联来源覆盖检查、证据切块、可选向量检索及降级、候选抽取、v2 编译、引用校验和问题视图；可读部分继续，未读取来源和未复核视觉转录进入草稿问题及 `source_coverage.json`，无可用内容时非零退出；退出码为 0 不表示完整通过 | 用户指定资料或目录、部门名、比较用映射；可选 `--visual-transcripts <json>` 复用 OCR 的 source/blocks 记录或 `process-visual-transcripts-v1`，核对原文件 SHA-256、路径及页码/块定位，不调用识别引擎；旧纯文本参数兼容 | 只写 `artifacts/process-input-baseline-review/<run-id>/`，不写回 `docs/norms/`，视觉转录保持待复核 |
 | `.agents/skills/process-evidence-mapping/scripts/update-input-baseline-review-todo-md.mjs` | 从 v2 生成未解决问题视图；只有“不是问题”且有理由时移除，同名匹配或派生 Markdown 状态不能关闭问题 | v2 JSON；兼容旧问题数组，保留 `--mapping` 命令参数但不据此关闭问题 | 写指定的人工待办 Markdown，不修改输入 JSON |
-| `build-input-baseline-review-sankey-preview.mjs` | 为问题识别批次生成部门待确认预览页 | `artifacts/process-input-baseline-review/<run-id>/mapping_diff_items.json` | 默认写入同一问题识别批次目录的 `preview.html`；只有显式 `--out` 才会写指定路径 |
-| `test-input-baseline-review-sankey-preview.mjs`、`test-sankey-preview-status.mjs` | 校验预览页生成和旧状态标记脚本的安全边界 | 预览生成器、兼容入口和临时夹具 | 只读校验；夹具写入系统临时目录 |
+| `build-input-baseline-review-sankey-preview.mjs` | 从仓库根运行 `node scripts/build-input-baseline-review-sankey-preview.mjs --review-run <输入批次目录>` | 读取该目录的 `mapping_diff_items.json`。省略 `--review-run` 时仍使用脚本指定的历史输入批次 | 每次默认新建 `artifacts/sankey-preview/run-<随机值>/preview.html`，引用根目录 `echarts.min.js`，不写输入批次。显式 `--out <文件>` 按指定路径写入或覆盖，渲染时需在该文件旁提供 `echarts.min.js`。不写数据库 |
+| `test-input-baseline-review-sankey-preview.mjs`、`test-sankey-preview-status.mjs` | 校验预览页生成和旧状态标记脚本的安全边界 | 在本机运行 `node scripts/test-input-baseline-review-sankey-preview.mjs` 核对输出路径、保留输入和图表内容。旧状态测试另需已有部门页面 | 生成测试使用系统临时目录和合成输入，旧状态测试只读核对页面 |
 | `mark-sankey-preview-status.mjs` | 旧批量预览标记脚本的安全兼容入口 | 无 | 不再批量修改正式部门桑基图，只输出 deprecated/no-op 提示 |
 | `rebuild-department-sankey-page.mjs` | 从部门已确认流程映射 Markdown 重建单个部门桑基图 HTML | `docs/norms/{部门}部门-能力-流程-系统映射关系.md` | 写 `docs/norms/{部门}部门能力流程系统桑基图.html`，不读取待确认产物 |
 | `init-input-baseline-review-mysql.mjs` | 初始化输入基线问题复核 MySQL 表结构 | MySQL 连接环境变量 | 写入 MySQL schema，不写仓库真源 |
@@ -177,3 +193,15 @@ node scripts/process-governance/validate-chain.mjs --registry scripts/process-go
 | RL-02、RL-03 | 用 `sod_rules` 的互斥操作和 `sod_checks` 的两个作用端点核对角色级互斥，绑定须命中实际数据操作。人员级互斥需要同一办件的办理人，当前离线文件仅报证据不足。固定和动态执行主体分别检查，后者需按办件解析。 |
 
 **报告证据。** `inputs` 给出原生版本、稳定标识、摘要与单流程校验结果。`handoffs` 展示节点系统声明、原生操作、字段取值来源及跨流程来源文字，V8 缺少的属性显示为 `null`。`findings[].evidence` 以 `manifest#`、`registry#` 或 `process_ref#` 加 JSON Pointer 定位。规则覆盖范围是 manifest 已声明的交接、并发场景与政策，报告不是实际交易审计。试点输入位于本地 `artifacts/`，独立检出需提供同摘要快照。
+
+## 应用关系检查和离线图
+
+在仓库根使用 Node.js 22 或更高版本。脚本读取公开的应用清单、门户目录、指定的部署文件、相关代码及可选本机参考路径。校验和生成均不启动应用、不访问数据库、不读取私有配置，不改写原始清单。
+
+| 命令 | 作用和输出 |
+|---|---|
+| `npm run check:workspaces` | 只读核对入口归属、部署端口、应用维护文件、跨应用依赖和门户资源。可追加 `-- <id>` 查看某个工作空间或入口 |
+| `npm run watch:workspaces` | Windows 前台检查。保存工作空间清单或门户目录后重跑，按 Ctrl+C 结束 |
+| `npm run map:workspaces` | 校验通过后用 `workspace-map.html` 模板在 `artifacts/workspace-map/map-*/index.html` 创建独立离线图，既有批次保留 |
+
+本机维护说明见 `apps/WORKSPACES.md`。本机有对应测试时，从仓库根执行 `node --test scripts/workspaces.test.mjs`。离线检查不替代运行证据。

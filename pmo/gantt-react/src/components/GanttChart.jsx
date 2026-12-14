@@ -184,13 +184,18 @@ export default function GanttChart({ tasks, monthWidth, onSelect, onZoomChange, 
     const tooltip = tooltipRef.current;
     if (!canvas || !panel || !tooltip) return;
 
-    const onMove = (e) => {
+    const barAt = (e) => {
+      // The canvas rectangle already moves with both scroll axes.
       const rect = canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left + panel.scrollLeft;
-      const my = e.clientY - rect.top + panel.scrollTop;
-      const hit = positionsRef.current.find(p =>
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      return positionsRef.current.find(p =>
         mx >= p.x && mx <= p.x + p.width && my >= p.y && my <= p.y + p.height
       );
+    };
+
+    const onMove = (e) => {
+      const hit = barAt(e);
       if (hit) {
         const task = tasks.find(t => t.nodeKey === hit.nodeKey);
         if (task) {
@@ -215,12 +220,7 @@ export default function GanttChart({ tasks, monthWidth, onSelect, onZoomChange, 
     };
 
     const onClick = (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left + panel.scrollLeft;
-      const my = e.clientY - rect.top + panel.scrollTop;
-      const hit = positionsRef.current.find(p =>
-        mx >= p.x && mx <= p.x + p.width && my >= p.y && my <= p.y + p.height
-      );
+      const hit = barAt(e);
       onSelect(hit ? hit.nodeKey : null);
     };
 
@@ -261,8 +261,18 @@ export default function GanttChart({ tasks, monthWidth, onSelect, onZoomChange, 
   useEffect(() => {
     const panel = panelRef.current;
     const tree = document.getElementById('taskTreePanel');
+    const rows = document.getElementById('taskTree');
+    const canvas = canvasRef.current;
     const wrap = monthWrapRef.current;
-    if (!panel || !tree) return;
+    if (!panel || !tree || !rows || !canvas) return;
+    // Equal scroll ranges keep the final bar above the horizontal scrollbar.
+    const alignRows = () => {
+      rows.style.minHeight = (canvas.offsetHeight + panel.offsetHeight - panel.clientHeight) + 'px';
+    };
+    const observer = new ResizeObserver(alignRows);
+    observer.observe(panel);
+    observer.observe(canvas);
+    alignRows();
     let syncing = false;
     const onPanelScroll = () => {
       if (syncing) return;
@@ -280,6 +290,8 @@ export default function GanttChart({ tasks, monthWidth, onSelect, onZoomChange, 
     panel.addEventListener('scroll', onPanelScroll);
     tree.addEventListener('scroll', onTreeScroll);
     return () => {
+      observer.disconnect();
+      rows.style.minHeight = '';
       panel.removeEventListener('scroll', onPanelScroll);
       tree.removeEventListener('scroll', onTreeScroll);
     };

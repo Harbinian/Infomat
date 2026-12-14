@@ -1,23 +1,9 @@
 import { useMemo } from 'react';
-import { applyFilters, formatDate, parseDate } from '../utils/dateUtils';
+import { formatDate, parseDate } from '../utils/dateUtils';
 import { getExecutionStandardDiagnostics, isExecutionStandardGap } from '../utils/deliverableWorkflow';
 import { resolveTaskOwner } from '../utils/taskOwnerUtils';
 import { AmendmentBadge } from './TaskAmendments';
 import { taskAmendment } from '../utils/taskAmendments';
-
-const TASK_FILTER_DEFAULTS = {
-  year: 'all',
-  mainline: 'all',
-  department: 'all',
-  vendor: 'all',
-  risk: 'all',
-  type: 'all',
-  milestone: 'all',
-  search: '',
-  wbsDepth: 'all',
-  taskKind: 'all',
-  standardGap: 'all',
-};
 
 function compareWbs(a, b) {
   const la = String(a || '').split('.').map(Number);
@@ -52,23 +38,9 @@ function describeExecutionStandard(task) {
 }
 
 export default function TaskLedger({ tasks = [], filters = {}, amendmentIndex, amendmentBatch, highlightAmended, onSelectTask }) {
-  const mergedFilters = useMemo(
-    () => ({ ...TASK_FILTER_DEFAULTS, ...filters }),
-    [filters]
-  );
-
-  const filtered = useMemo(() => {
-    if (!tasks.length) return [];
-    let result = applyFilters(tasks, mergedFilters, 'all');
-    if (mergedFilters.standardGap === 'yes') {
-      result = result.filter(task => isExecutionStandardGap(task));
-    }
-    return result;
-  }, [tasks, mergedFilters]);
-
   const sorted = useMemo(
-    () => [...filtered].sort((a, b) => compareWbs(a.wbs, b.wbs)),
-    [filtered]
+    () => [...tasks].sort((a, b) => compareWbs(a.wbs, b.wbs)),
+    [tasks]
   );
 
   const summary = useMemo(() => {
@@ -81,15 +53,15 @@ export default function TaskLedger({ tasks = [], filters = {}, amendmentIndex, a
 
   const activeFilterChips = useMemo(() => {
     const chips = [];
-    if (mergedFilters.taskKind && mergedFilters.taskKind !== 'all') {
+    if (filters.taskKind && filters.taskKind !== 'all') {
       const map = { normal: '普通任务', summary: '摘要任务' };
-      chips.push(map[mergedFilters.taskKind] || mergedFilters.taskKind);
+      chips.push(map[filters.taskKind] || filters.taskKind);
     }
-    if (mergedFilters.milestone === 'yes') chips.push('里程碑');
-    if (mergedFilters.risk && mergedFilters.risk !== 'all') chips.push(`风险=${mergedFilters.risk}`);
-    if (mergedFilters.standardGap === 'yes') chips.push('执行标准缺口');
+    if (filters.milestone === 'yes') chips.push('里程碑');
+    if (filters.risk && filters.risk !== 'all') chips.push(`风险=${filters.risk}`);
+    if (filters.standardGap === 'yes') chips.push('执行标准缺口');
     return chips;
-  }, [mergedFilters]);
+  }, [filters]);
 
   return (
     <div className="task-ledger-view">
@@ -106,7 +78,7 @@ export default function TaskLedger({ tasks = [], filters = {}, amendmentIndex, a
         </span>
       </div>
       {sorted.length === 0 ? (
-        <div className="empty-view">无匹配任务</div>
+        <div className="empty-view ui-empty">无匹配任务</div>
       ) : (
         <div className="dlv-table-wrap">
           <table className="dlv-table">

@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>组织与员工目录 | Infomat</title>
+  <link rel="stylesheet" href="/foundation/tokens.css">
+  <link rel="stylesheet" href="/foundation/components.css">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" type="module"></script>
 </head>
-<body>
+<body class="ui-shell">
   <header class="masthead"><div><strong>Infomat</strong><span>组织与员工目录</span></div><div id="session-actions" hidden>
     <span id="signed-in-name"></span><button type="button" id="logout">退出登录</button>
   </div></header>
@@ -25,25 +27,26 @@
     <div id="workspace" class="workspace" hidden>
       <nav aria-label="组织与员工目录导航">
         <button type="button" data-view="person" aria-current="page">员工</button>
-        <button type="button" data-view="department">部门</button>
-        <button type="button" data-view="office">办公室</button>
-        <a href="/research-attendance/">研发工时统计</a>
+        <button type="button" data-view="department">部门与办公室</button>
+        <button id="transfer-nav" type="button" data-view="transfer" hidden>调岗办理</button>
         <button id="batch-nav" type="button" data-view="batch">批量导入</button>
-        <button type="button" data-transfer-import="transfer_apply" hidden>批量办理调岗</button>
-        <button type="button" data-transfer-import="transfer_history" hidden>历史调岗补录</button>
         <button id="audit-nav" type="button" data-view="audit">变更记录</button>
+        <strong class="nav-section">专项工作</strong>
+        <a href="/research-attendance/">研发工时统计</a>
       </nav>
       <section class="content" aria-labelledby="view-heading">
-        <div class="page-heading"><h1 id="view-heading">员工</h1><div class="heading-actions">
+        <div class="page-heading ui-toolbar"><h1 id="view-heading">员工</h1><div class="heading-actions">
+          <button type="button" data-transfer-import="transfer_apply" hidden>批量办理调岗</button>
+          <button type="button" data-transfer-import="transfer_history" hidden>历史调岗补录</button>
           <a id="export-transfers" href="/api/directory/transfers/export" hidden>导出全部调岗记录</a>
           <button id="refresh" type="button">刷新目录</button>
         </div></div>
         <p id="workspace-status" class="message" role="status"></p>
         <div id="directory-view" class="columns">
-          <section class="panel" aria-label="目录列表">
-            <div class="list-controls"><label for="search">搜索</label><input id="search" type="search" placeholder="姓名、工号或部门"><button id="add" class="primary" type="button">新增员工</button></div>
+          <section class="panel ui-panel" aria-label="目录列表">
+            <div class="list-controls"><label for="search">搜索</label><input id="search" type="search" placeholder="姓名、工号或部门"><button id="add" class="primary ui-button" type="button">新增员工</button><button id="add-office" type="button" hidden>新增办公室</button></div>
             <div class="list-controls" id="person-department-filter"><label for="person-department">按部门查看</label><select id="person-department"><option value="">全部部门</option></select></div>
-            <div id="records" class="records"></div>
+            <div id="records" class="records ui-list"></div>
           </section>
           <section id="editor" class="panel editor" aria-labelledby="editor-title">
             <div class="editor-heading">
@@ -53,8 +56,8 @@
                 <button id="show-transfer-history" type="button" aria-controls="transfer-history" aria-expanded="false">调岗记录</button>
               </div>
             </div>
-            <p id="editor-empty">选择左侧记录查看详情。</p>
-            <form id="editor-form" hidden>
+            <p id="editor-empty" class="ui-empty">选择左侧记录查看详情。</p>
+            <form id="editor-form" class="ui-form" hidden>
               <fieldset id="editor-fields" class="fields"></fieldset>
               <div id="comparison" hidden></div>
               <div id="editor-actions" class="actions">

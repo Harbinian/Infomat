@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {resolve,join} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {readNodeDataset} from '../source-node.mjs';
+import {createOrderGateway} from '../source-gateway.mjs';
 import {SupplyTraceStore,fileHash} from '../supply-trace.mjs';
 const app=fileURLToPath(new URL('../',import.meta.url)),args=process.argv.slice(2),root=resolve(args.shift()||''),batch=args.shift();
 if(!/^[\w-]{1,100}$/.test(batch||''))throw new Error('INVALID_BATCH');
@@ -43,8 +44,10 @@ if(options['--publish-folder']){
    association:'exact-stock-key-and-unique-audited-production-receipt-or-corroborated-explicit-reference',
    exclusions:'no-same-material-only-matching; no-assumed-physical-consumption; no-historical-rewrite'};
   await writeFile(join(folder,'policy.json'),JSON.stringify(policy,null,2),{flag:'wx'});
+  if(process.env.ORDER_DB_DRIVER&&!['node','powershell','gateway','embedded'].includes(process.env.ORDER_DB_DRIVER))throw new Error('SOURCE_DRIVER_INVALID');
+  const read=['gateway','embedded'].includes(process.env.ORDER_DB_DRIVER)?createOrderGateway(process.env).snapshot:readNodeDataset;
   for(let offset=0;offset<sources.length;offset+=2){
-   const results=await Promise.allSettled(sources.slice(offset,offset+2).map(key=>readNodeDataset({key,source:'u8',queryFile:join(app,'sql',key+'.sql'),outputFile:join(folder,key+'.ndjson'),expectedHash:queryHashes[key],retainRows:false})));
+   const results=await Promise.allSettled(sources.slice(offset,offset+2).map(key=>read({key,source:'u8',batch,queryFile:join(app,'sql',key+'.sql'),outputFile:join(folder,key+'.ndjson'),expectedHash:queryHashes[key],retainRows:false})));
    for(const result of results)if(result.status==='rejected')throw result.reason;
    console.log(JSON.stringify({phase:'read',datasets:sources.slice(offset,offset+2),counts:results.map(r=>r.value.audit.count)}));
   }

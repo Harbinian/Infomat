@@ -1,0 +1,556 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "process-editor",
+    "version": "1.1.0"
+  },
+  "x-port": 3001,
+  "x-sources": ["apps/structured-output-service/server.js"],
+  "x-signature": "11b2859f7c52888497591e3a8e5f3be5ab275e46862099654d0d9c7df46c31d6",
+  "paths": {
+    "/api/validate": {
+      "post": {
+        "operationId": "postApiValidate",
+        "responses": {
+          "200": {
+            "description": "The handler returns the original document with valid and errors. An invalid document can still receive HTTP 200.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "schema_version": {
+                          "type": "string",
+                          "enum": [
+                            "document-structured-output-v2",
+                            "process-governance-v1",
+                            "process-governance-v2",
+                            "process-governance-v3",
+                            "process-governance-v4",
+                            "process-governance-v5",
+                            "process-governance-v6",
+                            "process-governance-v7",
+                            "process-governance-v8",
+                            "process-governance-v9"
+                          ]
+                        }
+                      },
+                      "required": ["schema_version"]
+                    }
+                  },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON, missing or unsupported document, incompatible profile or safety limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_JSON",
+                        "VALIDATION_DATA_REQUIRED",
+                        "SCHEMA_VERSION_REQUIRED",
+                        "UNSUPPORTED_SCHEMA_VERSION",
+                        "UNSUPPORTED_VALIDATION_PROFILE",
+                        "VALIDATION_PROFILE_VERSION_MISMATCH",
+                        "JSON_NODE_LIMIT_EXCEEDED",
+                        "JSON_DEPTH_EXCEEDED",
+                        "JSON_TEXT_TOO_LONG",
+                        "INVALID_UNICODE"
+                      ]
+                    },
+                    "error": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "path": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON request exceeds 10 MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": ["REQUEST_TOO_LARGE"]
+                    },
+                    "error": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["code", "error"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "schema_version": {
+                        "type": "string",
+                        "enum": [
+                          "document-structured-output-v2",
+                          "process-governance-v1",
+                          "process-governance-v2",
+                          "process-governance-v3",
+                          "process-governance-v4",
+                          "process-governance-v5",
+                          "process-governance-v6",
+                          "process-governance-v7",
+                          "process-governance-v8",
+                          "process-governance-v9"
+                        ]
+                      }
+                    },
+                    "required": ["schema_version"]
+                  },
+                  "validation_profile": {
+                    "type": "string",
+                    "enum": ["", "early-v7-data-fields"]
+                  }
+                },
+                "required": ["data"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/schema": {
+      "get": {
+        "operationId": "getApiSchema",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "",
+                "document-structured-output-v2",
+                "process-governance-v1",
+                "process-governance-v2",
+                "process-governance-v3",
+                "process-governance-v4",
+                "process-governance-v5",
+                "process-governance-v6",
+                "process-governance-v7",
+                "process-governance-v8",
+                "process-governance-v9"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "properties": {
+                      "type": "object"
+                    },
+                    "$schema": {
+                      "type": "string"
+                    },
+                    "$defs": {
+                      "type": "object"
+                    }
+                  },
+                  "required": ["properties"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/UnsupportedVersion"
+          }
+        },
+        "description": "按请求版本返回原始结构定义，保留版本特有的关键字。"
+      }
+    },
+    "/api/template": {
+      "get": {
+        "operationId": "getApiTemplate",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "",
+                "process-governance-v5",
+                "process-governance-v6",
+                "process-governance-v7",
+                "process-governance-v8",
+                "process-governance-v9"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "app_commit": {
+                      "type": "string"
+                    },
+                    "schema_version": {
+                      "type": "string",
+                      "enum": [
+                        "process-governance-v5",
+                        "process-governance-v6",
+                        "process-governance-v7",
+                        "process-governance-v8",
+                        "process-governance-v9"
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "schema_version": {
+                          "type": "string",
+                          "enum": [
+                            "process-governance-v5",
+                            "process-governance-v6",
+                            "process-governance-v7",
+                            "process-governance-v8",
+                            "process-governance-v9"
+                          ]
+                        }
+                      },
+                      "required": ["schema_version"]
+                    },
+                    "schema_digest": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    }
+                  },
+                  "required": ["app_commit", "schema_version", "data", "schema_digest"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/UnsupportedVersion"
+          }
+        }
+      }
+    },
+    "/api/version-history": {
+      "get": {
+        "operationId": "getApiVersionHistory",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "current_version": {
+                      "type": "string"
+                    },
+                    "current_status": {
+                      "type": "string"
+                    },
+                    "versions": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": ["current_version", "versions"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        },
+        "description": "透传已装载的版本清单。保留各版本扩展信息，当前状态可缺省。"
+      }
+    },
+    "/api/ui-config": {
+      "get": {
+        "operationId": "getApiUiConfig",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "compact_task_ui_enabled": {
+                      "type": "boolean"
+                    },
+                    "compact_task_ui_status": {
+                      "type": "string"
+                    },
+                    "internal_workflow_step_count": {
+                      "type": "integer"
+                    },
+                    "visible_task_count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "compact_task_ui_enabled",
+                    "compact_task_ui_status",
+                    "internal_workflow_step_count",
+                    "visible_task_count"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/enums": {
+      "get": {
+        "operationId": "getApiEnums",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "departments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "department_name": {
+                            "type": "string"
+                          },
+                          "domain": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["department_name", "domain"]
+                      }
+                    },
+                    "rosterRolesByDepartment": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "organizationCatalogSource": {
+                      "type": "object"
+                    },
+                    "workRoles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "workRolesByDepartment": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "workRoleDataVersion": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "departments",
+                    "rosterRolesByDepartment",
+                    "organizationCatalogSource",
+                    "workRoles",
+                    "workRolesByDepartment",
+                    "workRoleDataVersion"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An internal directory read failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": ["INTERNAL_ERROR"]
+                    },
+                    "error": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["code", "error"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "getApiHealth",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "",
+                "process-governance-v5",
+                "process-governance-v6",
+                "process-governance-v7",
+                "process-governance-v8",
+                "process-governance-v9"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    },
+                    "service": {
+                      "type": "string",
+                      "const": "structured-output-service"
+                    },
+                    "app_commit": {
+                      "type": "string"
+                    },
+                    "schema_version": {
+                      "type": "string",
+                      "enum": [
+                        "process-governance-v5",
+                        "process-governance-v6",
+                        "process-governance-v7",
+                        "process-governance-v8",
+                        "process-governance-v9"
+                      ]
+                    },
+                    "release_status": {
+                      "type": "string",
+                      "enum": ["candidate", "released"]
+                    },
+                    "schema_digest": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "port": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 65535
+                    },
+                    "host": {
+                      "type": "string"
+                    },
+                    "uptime": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "service",
+                    "app_commit",
+                    "schema_version",
+                    "release_status",
+                    "schema_digest",
+                    "port",
+                    "host",
+                    "uptime"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/UnsupportedVersion"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "UnsupportedVersion": {
+        "description": "Unsupported version for this endpoint",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": ["UNSUPPORTED_SCHEMA_VERSION"]
+                },
+                "error": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["code", "error"]
+            }
+          }
+        }
+      }
+    }
+  }
+}

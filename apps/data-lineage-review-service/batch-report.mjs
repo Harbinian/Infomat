@@ -1,3 +1,5 @@
+import { reportCsv } from './report-csv.mjs';
+
 const noteLabels = { writeRule: '写入或取值时点', changeRule: '上游变更后的处理' };
 const statusLabels = { unreviewed: '未收', pending: '已收待确认', completed: '已确认' };
 const actions = { create: '新建', read: '查询', update: '更新', retire: '删除或停用' };
@@ -13,12 +15,6 @@ export function batchTaskProgress(review, references) {
   return { status, missing };
 }
 
-function csvCell(value) {
-  const text = String(value ?? '');
-  const literal = /^[\s\uFEFF]*[=+\-@＝＋－＠]|^[\t\r\n]/u.test(text) ? "'" + text : text;
-  return '"' + literal.replaceAll('"', '""') + '"';
-}
-
 export function responsibilityReportCsv(batch, tasks, exportedAt) {
   const names = new Map(batch.groups?.flatMap(group => group.fieldIds.map(id => [id, group.name])));
   const headers = ['批次编号', '批次名称', '导出时间', '字段标识', '系统', batch.groups ? '数据对象' : '表名', '字段',
@@ -30,7 +26,7 @@ export function responsibilityReportCsv(batch, tasks, exportedAt) {
       field.name, statusLabels[status], review?.version || '', review?.savedAt, review?.legacyVersion,
       ...Object.keys(actions).flatMap(action => roles.map(role => review?.matrix?.[action]?.[role]))];
   });
-  return '\uFEFF' + [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return reportCsv([headers, ...rows]);
 }
 
 export function batchReportCsv(batch, tasks, exportedAt) {
@@ -59,5 +55,5 @@ export function batchReportCsv(batch, tasks, exportedAt) {
       review?.masterData === true ? '已标记' : '未标记',
     ];
   });
-  return '\uFEFF' + [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return reportCsv([headers, ...rows]);
 }

@@ -1,10 +1,22 @@
 # 数据地图与治理工作台
 
-本目录维护 [9997 三维数据地图与治理工作台](http://127.0.0.1:9997/)。首页展示 MDM、PLM、ERP、MES 四个系统的对象、字段和关系。首次打开时展示全图，点选对象或连线后可查依据、办治理。原图中的物料案例作为独立的“物料生命周期范例”保存在侧栏“范例资料”中。准确字段的 CRUD × RACI 职责评审由 [9992 工作台](http://127.0.0.1:9992/matrix) 承接。
+本目录维护 [9997 三维数据地图与治理工作台](http://127.0.0.1:9997/)。首页展示 MDM、PLM、ERP、MES 四个系统的对象、字段和关系。首次打开时展示全图，点选对象或连线后可查依据、办治理。原图中的物料 26112702 作为独立的“物料生命周期范例”保存在侧栏“范例资料”中。准确字段的 CRUD × RACI 职责评审由 [9992 工作台](http://127.0.0.1:9992/matrix) 承接。
 
 运行实例使用独立 Docker 项目 `infomat-data-map-governance` 和数据卷 `infomat-data-map-governance-data`，镜像内包含只读来源快照。本机与局域网均从 9997 进入，原三系统专题从“数据地图 → 三系统专题”或 [/legacy-map](http://127.0.0.1:9997/legacy-map) 打开。镜像构建、运行配置和恢复办法见[部署说明](DEPLOYMENT.md)。
 
-## 切换标签与继续填写
+在仓库根运行 `node apps/data-map-service/verify-workspace.mjs --edge`，核对字段职责、血缘与有值分析之间的跳转。使用本机 Edge、Playwright 模块、隔离存储和临时回环端口。可通过 `PLAYWRIGHT_MODULE` 指定模块入口的绝对路径。浏览器看到测试域名，测试脚本将请求转给本地候选网关，不访问正式服务。检查结果保存在 `artifacts/map-workspace/fixture-*/desktop.json`。不带 `--edge` 时只运行资源和接口检查。
+
+## 切换视角与继续填写
+
+左栏「地图视角」在同一工作区切换三维数据地图、企业总览和三系统专题。仅配置 MES 业务流快照时显示该视角。原有专题地址和范例链接继续有效。
+
+「数据治理专题」集中提供字段血缘、治理底册、字段职责评审和字段有值分析。带字段标识的血缘、底册和职责链接优先定位该字段。职责评审和静态分析在新标签页打开。血缘页读取到明确的来源表名和原字段名后，分析入口将两者传给同一主机的 8080 静态快照。已有物理字段标识时同时传递 `fieldId` 供返回定位。未确定原名时只打开分析首页。快照的覆盖范围与本页的字段目录可能不同。
+
+从仓库根目录运行 `node apps/data-map-service/verify-workspace.mjs` 检查入口、字段参数、配对界面资源和打包清单。脚本还调用[跨应用回归](../../architecture/contracts/verify-handoffs.mjs)，通过本机随机回环端口验证地图和职责评审之间的旧链接、字段定位、历史、导出及跨入口写入拒绝。它使用 `artifacts/map-workspace/` 下独立的合成目录和两份临时 SQLite，跳过三维渲染资源，不读取正式快照或业务库。地图服务使用的静态资源同时由 `server.mjs` 和 `prepare-image.mjs` 限定。
+
+先运行 `node scripts/check-app-contracts.mjs --generate`，再运行 `node apps/data-map-service/verify-workspace.mjs --contracts`，按 9997、9992 各自的 OpenAPI 核对实际查询、取值说明、岗位矩阵、旧记录、导出和失败响应。独立的 `--edge` 可与 `--contracts` 合用。
+
+9997 的 `/api/export` 和 `/api/governance/export` 返回同一范围的治理记录，各次下载的导出时间独立生成。9992 的 `/api/export` 保留原联合评审格式，`/api/responsibilities/export` 仅导出职责历史和沿用的岗位。核对时分别检查各自范围。
 
 点击左栏标签会在同一窗口切换工作区。首次进入时加载该页，再次点击时回到上次查看的位置。查看血缘或底册后，可以返回原地图，继续使用原来的选中项、视角、查询条件和打开的弹窗。字段页上的具体对象链接会定位到链接指定的对象。浏览器后退、前进和复制地址均使用当前公开地址。
 
@@ -29,10 +41,8 @@
 
 在仓库根目录运行。需要包含 node:sqlite 的本机 Node、原服务的 three 依赖及本机归档快照。
 
-本机准备的销售订单模型放在 `artifacts/data-lineage-review-service/architecture/sales-order-review.json`。其余只读快照的相对路径见 [config.mjs](config.mjs) 中的 `snapshotPaths`。原图和业务快照均由维护人员在本地提供。
-
 ~~~powershell
-node apps/data-map-service/prepare-desktop-atlas.mjs '<已核对的三维数据地图 HTML 文件路径>'
+node apps/data-map-service/prepare-desktop-atlas.mjs 'C:/Users/charl/Desktop/数据架构与流转关系20261128-三维数据地图.html'
 $env:DATA_MAP_MATRIX_PORT = '19992'
 node apps/data-map-service/server.mjs
 ~~~

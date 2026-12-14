@@ -1,4 +1,4 @@
-import { fieldSourceLocation, tableLabel } from '/field-presentation.js';
+import { fieldSourceLocation, snapshotLink, tableLabel } from '/field-presentation.js';
 
 const $=id=>document.getElementById(id), form=$('review-form');
 const names=['status','nature','direction','reviewer','evidence','method','joinKey','timing','changeRule','reason'];
@@ -56,7 +56,15 @@ function edgeButton(edge,fromId){const button=node('button',undefined,'edge-chip
   const effectiveFrom=edge.direction==='reverse'?edge.target:edge.source;
   button.append(node('span',association?'↔':effectiveFrom===fromId?'→':'←','arrow'));if(edge.direction==='unspecified')button.append(node('small','方向待核对'));button.addEventListener('click',()=>openRelation(edge.id));return button;}
 function renderTrace(data){trace=data;summary(data.summary);$('add-relation').disabled=data.root.excluded;$('subject').replaceChildren(node('h1',data.root.label),node('p',locationLabel(data.root)),node('small',data.root.excluded?'全空字段的历史追溯，不能新增或确认关系':'按本字段出现位置与来源快照追溯'));
-  const matrix=node('a','打开此字段的数据矩阵 ↗');matrix.href='/matrix?field='+encodeURIComponent(root);matrix.target='_blank';matrix.rel='noopener';$('subject').append(matrix);
+  const matrix=node('a',mapView?'字段职责评审 ↗':'打开此字段的数据矩阵 ↗');matrix.href='/matrix?field='+encodeURIComponent(root);matrix.target='_blank';matrix.rel='noopener';$('subject').append(matrix);
+  if (mapView) {
+    const snapshot = node('a','字段有值分析 ↗');
+    snapshot.href = snapshotLink(data.root);
+    snapshot.target = '_blank';
+    snapshot.rel = 'noopener';
+    $('subject').append(document.createTextNode('　'),snapshot);
+    window.parent.mapWorkspace?.setSnapshot(window,data.root.id,snapshot.href);
+  }
   if (Number.isInteger(data.summary.directEvidence)) {
     const governance = node('a','字段治理记录');
     governance.href='/governance?'+new URLSearchParams({field:root});

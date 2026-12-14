@@ -15,8 +15,9 @@ import {removalFor,activeBatchMaterialIds,activeBatchVersion,isBatchReviewMateri
 import {currentBatchQuestions, questionStep, renderBatchQuestionList} from './step-questions.js';
 import {openPmoArchive} from './pmo-archive.js';
 import {planProcessNames} from './plan-departments.js';
+import {initialSection,workspaceSection} from './workspace.js';
 
-const routes = [['overview','◫','评审总览'],['feedback','☑','待办事项'],['joint','◉','联合评审事项'],['materials','▤','材料与版本'],['history','◷','历史快照'],['batches','▦','批次计划'],['lineage','▥','数据血缘评审'],['walk','◇','流程走查'],['opinions','▧','我的意见'],['issues','☷','问题台账'],['observations','◎','系统性问题观察']];
+const routes = [['overview','◫','评审首页'],['joint','◉','联合评审事项'],['materials','▤','材料与版本'],['batches','▦','批次计划'],['lineage','▥','数据血缘评审'],['walk','◇','流程走查'],['issues','☷','问题台账'],['observations','◎','系统性问题观察']];
 const emptyState = {revision:0,users:[],themes:[],materials:[],batches:[],opinions:[],feedbackReplies:[],issueLedgerOpinionReplies:undefined,issueLedgerBatchReplies:undefined,issues:[],observations:[],jointReviews:[],audit:[],currentUser:null,organizationCatalog:null,reviewRound:null};
 const state = {...emptyState};
 let session;
@@ -46,7 +47,7 @@ function readWheelZoomSpeed() {
   }
   return 'standard';
 }
-const view = {route:'overview',feedbackQueue:'pending',materialId:'',batchId:'',walkThemeId:'',materialScope:'current',selectedNode:null,selectedRelation:null,laneId:'',detailTab:'node',follow:false,issueId:'',compare:false,compareLeft:'',compareRight:'',projection:false,handoffFocus:false,wheelZoomSpeed:readWheelZoomSpeed()};
+const view = {route:initialSection(location),feedbackQueue:'pending',materialId:'',batchId:'',walkThemeId:'',materialScope:'current',selectedNode:null,selectedRelation:null,laneId:'',detailTab:'node',follow:false,issueId:'',compare:false,compareLeft:'',compareRight:'',projection:false,handoffFocus:false,wheelZoomSpeed:readWheelZoomSpeed()};
 let lastFollowedPosition;
 const main = document.querySelector('#main');
 const frontendUpdate = document.querySelector('#frontend-update');
@@ -236,8 +237,19 @@ function openPlannedWalk(){
   setWalkScope({batchId:selected?.value});
   return navigate('walk');
 }
-function navigate(route){
-  view.route=route;view.compare=false;if(route!=='walk')view.projection=false;const rendering=render();main.scrollTop=0;return rendering;
+async function navigate(route){
+  view.route=route;view.compare=false;if(route!=='walk')view.projection=false;
+  const rendering=render();
+  main.scrollTop=0;
+  await rendering;
+  if(!state.currentUser||identityChanging||identityUnavailable||view.route!==route)return;
+  const section=workspaceSection(route);
+  if(section!=='overview'&&section!=='materials')return;
+  const url=new URL(location.href);
+  url.pathname=section==='overview'?'/review-home':'/materials';
+  if(route===section)url.searchParams.delete('view');
+  else url.searchParams.set('view',route);
+  if(url.href!==location.href)history.replaceState(history.state,'',url);
 }
 function focusIssue(id){
   if(view.route!=='issues'||view.issueId!==id)return;
@@ -259,7 +271,11 @@ async function render({preserveWalk=false}={}){
   }
   syncVersionTaskAlert();
   const availableRoutes=routes.filter(([id])=>id!=='joint'||array(state.jointReviews).length);
-  document.querySelector('#navigation').innerHTML=availableRoutes.map(([id,symbol,label])=>`${({materials:'会前准备',walk:'会议进行',issues:'会后跟进'})[id]?`<span class="nav-group">${({materials:'会前准备',walk:'会议进行',issues:'会后跟进'})[id]}</span>`:''}<button class="nav-button ${view.route===id?'active':''}" data-route="${id}" ${view.route===id?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${symbol}</span>${label}</button>`).join('');
+  const section=workspaceSection(view.route);
+  document.querySelector('#navigation').innerHTML=availableRoutes.map(([id,symbol,label])=>{
+    const group=({materials:'会前准备',walk:'会议进行',issues:'会后跟进'})[id];
+    return `${group?`<span class="nav-group">${group}</span>`:''}<button class="nav-button ${section===id?'active':''}" data-route="${id}" ${section===id?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${symbol}</span>${label}</button>`;
+  }).join('');
   if(!retained){destroyGraph();graph=null;}
   document.body.classList.toggle('meeting-mode',Boolean(state.currentUser&&view.projection&&view.route==='walk'&&!view.compare));
   document.querySelector('#export-button').disabled=!state.currentUser;
@@ -768,7 +784,13 @@ async function saveOpinion(submit){
 }
 document.addEventListener('click',async event=>{
   const route=event.target.closest('[data-route]');
-  if(route)return route.dataset.route==='walk'?openPlannedWalk():navigate(route.dataset.route);
+  if(route){
+    if(route.dataset.route==='walk')return openPlannedWalk();
+    const subview=route.closest('.workspace-sections');
+    await navigate(route.dataset.route);
+    if(subview)main.querySelector('.workspace-sections [aria-pressed="true"]')?.focus({preventScroll:true});
+    return;
+  }
   const tab=event.target.closest('[data-detail-tab]');if(tab){const changed=view.detailTab!==tab.dataset.detailTab;view.detailTab=tab.dataset.detailTab;renderDetails({resetScroll:changed});return;}
   const filter=event.target.closest('[data-question-filter]');
   if(filter){view.questionFilter=filter.dataset.questionFilter;await syncBatchQuestionList();main.querySelector('#walk-detail').scrollTop=0;return;}

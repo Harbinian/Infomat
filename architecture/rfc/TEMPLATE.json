@@ -1,0 +1,19 @@
+{
+  "id": "",
+  "status": "proposed",
+  "domain": "",
+  "module": "",
+  "decision": "",
+  "targetSha256": "",
+  "newService": false,
+  "ports": [],
+  "proposer": "",
+  "owner": "",
+  "reviewer": "",
+  "reason": "",
+  "justification": "",
+  "boundary": "",
+  "alternatives": "",
+  "rollback": "",
+  "signature": ""
+}

@@ -1,0 +1,2123 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "org-directory",
+    "version": "1.1.0"
+  },
+  "x-port": 3130,
+  "x-sources": [
+    "apps/organization-directory-service/server.cjs",
+    "apps/organization-directory-service/batch-import.cjs",
+    "apps/mdm-platform/server/routes/directoryIntegration.js",
+    "apps/mdm-platform/server/directoryRepository.js",
+    "apps/mdm-platform/server/directoryEmployeeFeed.js",
+    "apps/mdm-platform/server/directoryContract.js",
+    "apps/mdm-platform/server/publicationRepository.js",
+    "apps/mdm-platform/server/officePublication.js",
+    "apps/organization-directory-service/transfer-batch.cjs",
+    "apps/mdm-platform/server/directoryIntegrationAuth.js",
+    "apps/organization-directory-service/mdm-session.cjs",
+    "apps/mdm-platform/server/publicationSpreadsheet.js"
+  ],
+  "x-signature": "e997260ea05295ae07df9e20d4755404d0a24c32df0efbcf41f27b07c4851b7e",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getApiHealth",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "storage": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["status", "service", "storage", "mode"]
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        }
+      }
+    },
+    "/api/session/login": {
+      "post": {
+        "operationId": "postApiSessionLogin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "canMaintain": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["name", "canMaintain"]
+                    },
+                    "csrfToken": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": ["user", "csrfToken"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "429": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "loginName": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": ["loginName", "password"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "operationId": "getApiSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "canMaintain": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["name", "canMaintain"]
+                    },
+                    "csrfToken": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": ["user", "csrfToken"]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        }
+      }
+    },
+    "/api/session/logout": {
+      "post": {
+        "operationId": "postApiSessionLogout",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        }
+      }
+    },
+    "/api/directory/v1": {
+      "get": {
+        "operationId": "getApiDirectoryV1",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_contacts",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "canMaintain": {
+                      "type": "boolean"
+                    },
+                    "departments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "parent_id": {
+                            "type": ["string", "null"]
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "name", "parent_id", "code", "status"]
+                      }
+                    },
+                    "persons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "employee_no": {
+                            "type": "string"
+                          },
+                          "person_name": {
+                            "type": "string"
+                          },
+                          "current_department_id": {
+                            "type": ["string", "null"]
+                          },
+                          "office_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "person_id": {
+                            "type": "string"
+                          },
+                          "employment_status": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "mobile": {
+                            "type": ["string", "null"]
+                          },
+                          "email": {
+                            "type": ["string", "null"]
+                          },
+                          "job_title": {
+                            "type": ["string", "null"]
+                          },
+                          "oa_no": {
+                            "type": ["string", "null"]
+                          },
+                          "hire_date": {
+                            "type": ["string", "null"]
+                          },
+                          "gender": {
+                            "type": ["string", "null"]
+                          },
+                          "personnel_category": {
+                            "type": ["string", "null"]
+                          }
+                        },
+                        "required": [
+                          "employee_no",
+                          "person_name",
+                          "current_department_id",
+                          "office_ids",
+                          "person_id",
+                          "employment_status",
+                          "status"
+                        ]
+                      }
+                    },
+                    "offices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "department_id": {
+                            "type": ["string", "null"]
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "name", "department_id", "code", "status"]
+                      }
+                    },
+                    "schema_version": {
+                      "type": "string"
+                    },
+                    "snapshot_hash": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "canMaintain",
+                    "departments",
+                    "persons",
+                    "offices",
+                    "schema_version",
+                    "snapshot_hash"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        }
+      }
+    },
+    "/api/research-attendance/directory": {
+      "get": {
+        "operationId": "getApiResearchAttendanceDirectory",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "departments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "parent_id": {
+                            "type": ["string", "null"]
+                          }
+                        },
+                        "required": ["id", "name", "parent_id"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "offices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "department_id": {
+                            "type": ["string", "null"]
+                          }
+                        },
+                        "required": ["id", "name", "department_id"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "persons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "employee_no": {
+                            "type": "string"
+                          },
+                          "person_name": {
+                            "type": "string"
+                          },
+                          "current_department_id": {
+                            "type": ["string", "null"]
+                          },
+                          "office_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": ["employee_no", "person_name", "current_department_id", "office_ids"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["departments", "persons", "offices"]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        }
+      }
+    },
+    "/api/directory/persons/{id}/transfers": {
+      "get": {
+        "operationId": "getApiDirectoryPersonsIdTransfers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,19}(?::[1-9][0-9]{0,3})?$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "audit_id": {
+                            "type": "string"
+                          },
+                          "person_id": {
+                            "type": "string"
+                          },
+                          "employee_no": {
+                            "type": "string"
+                          },
+                          "person_name": {
+                            "type": "string"
+                          },
+                          "operated_at": {
+                            "type": "string"
+                          },
+                          "effective_date": {
+                            "type": "string"
+                          },
+                          "actor_name": {
+                            "type": ["string", "null"]
+                          },
+                          "reason": {
+                            "type": ["string", "null"]
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": ["applied", "historical"]
+                          },
+                          "source_row": {
+                            "type": ["integer", "null"]
+                          },
+                          "source_file_name": {
+                            "type": ["string", "null"]
+                          },
+                          "source_sheet_name": {
+                            "type": ["string", "null"]
+                          },
+                          "before": {
+                            "type": "object",
+                            "properties": {
+                              "department_name": {
+                                "type": ["string", "null"]
+                              },
+                              "department_code": {
+                                "type": ["string", "null"]
+                              },
+                              "job_title": {
+                                "type": ["string", "null"]
+                              }
+                            },
+                            "required": ["department_name", "department_code", "job_title"]
+                          },
+                          "after": {
+                            "type": "object",
+                            "properties": {
+                              "department_name": {
+                                "type": ["string", "null"]
+                              },
+                              "department_code": {
+                                "type": ["string", "null"]
+                              },
+                              "job_title": {
+                                "type": ["string", "null"]
+                              }
+                            },
+                            "required": ["department_name", "department_code", "job_title"]
+                          }
+                        },
+                        "required": [
+                          "audit_id",
+                          "person_id",
+                          "employee_no",
+                          "person_name",
+                          "operated_at",
+                          "effective_date",
+                          "actor_name",
+                          "reason",
+                          "mode",
+                          "source_row",
+                          "source_file_name",
+                          "source_sheet_name",
+                          "before",
+                          "after"
+                        ]
+                      }
+                    },
+                    "next_cursor": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["rows", "next_cursor"]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        }
+      }
+    },
+    "/api/directory/transfers/export": {
+      "get": {
+        "operationId": "getApiDirectoryTransfersExport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "person_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/directory/preview": {
+      "post": {
+        "operationId": "postApiDirectoryPreview",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "snapshot_hash": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "request_hash": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": ["added", "updated", "unchanged"]
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string"
+                                },
+                                "before": {
+                                  "type": "string"
+                                },
+                                "after": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["field", "before", "after"]
+                            }
+                          }
+                        },
+                        "required": ["row", "key", "action", "fields"]
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": ["integer", "null"]
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["row", "message"]
+                      }
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "added": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "updated": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "removed": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "unchanged": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": ["added", "updated", "removed", "unchanged"]
+                    }
+                  },
+                  "required": ["snapshot_hash", "request_hash", "changes", "errors", "summary"]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"]
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "422": {
+            "description": "Invalid transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity": {
+                    "type": "string",
+                    "enum": ["person", "department", "office"]
+                  },
+                  "operation": {
+                    "type": "string",
+                    "enum": ["create", "update"]
+                  },
+                  "id": {},
+                  "values": {
+                    "type": "object"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "expected_snapshot_hash": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "record_transfer": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["entity", "operation", "values", "reason", "expected_snapshot_hash"],
+                "if": {
+                  "type": "object",
+                  "properties": {
+                    "record_transfer": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": ["record_transfer"]
+                },
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "entity": {
+                      "type": "string",
+                      "const": "person"
+                    },
+                    "operation": {
+                      "type": "string",
+                      "const": "update"
+                    },
+                    "id": {},
+                    "values": {
+                      "type": "object",
+                      "properties": {
+                        "current_department_id": {},
+                        "job_title": {}
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["entity", "operation", "id", "values"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/directory/changes": {
+      "post": {
+        "operationId": "postApiDirectoryChanges",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "publication_ref": {
+                      "type": "string"
+                    },
+                    "idempotent": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "entity": {
+                      "type": "string",
+                      "enum": ["person", "department", "office"]
+                    },
+                    "entity_id": {
+                      "type": "string"
+                    },
+                    "operation": {
+                      "type": "string",
+                      "enum": ["create", "update"]
+                    },
+                    "snapshot_hash": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": ["id", "publication_ref", "idempotent"]
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "publication_ref": {
+                      "type": "string"
+                    },
+                    "idempotent": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "entity": {
+                      "type": "string",
+                      "enum": ["person", "department", "office"]
+                    },
+                    "entity_id": {
+                      "type": "string"
+                    },
+                    "operation": {
+                      "type": "string",
+                      "enum": ["create", "update"]
+                    },
+                    "snapshot_hash": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "publication_ref",
+                    "idempotent",
+                    "entity",
+                    "entity_id",
+                    "operation",
+                    "snapshot_hash"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"]
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity": {
+                    "type": "string",
+                    "enum": ["person", "department", "office"]
+                  },
+                  "operation": {
+                    "type": "string",
+                    "enum": ["create", "update"]
+                  },
+                  "id": {},
+                  "values": {
+                    "type": "object"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "expected_snapshot_hash": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "record_transfer": {
+                    "type": "boolean"
+                  },
+                  "request_hash": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "entity",
+                  "operation",
+                  "values",
+                  "reason",
+                  "expected_snapshot_hash",
+                  "request_hash",
+                  "request_id"
+                ],
+                "if": {
+                  "type": "object",
+                  "properties": {
+                    "record_transfer": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": ["record_transfer"]
+                },
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "entity": {
+                      "type": "string",
+                      "const": "person"
+                    },
+                    "operation": {
+                      "type": "string",
+                      "const": "update"
+                    },
+                    "id": {},
+                    "values": {
+                      "type": "object",
+                      "properties": {
+                        "current_department_id": {},
+                        "job_title": {}
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["entity", "operation", "id", "values"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/directory/audit": {
+      "get": {
+        "operationId": "getApiDirectoryAudit",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["organization", "roster"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]+$"
+                              }
+                            ]
+                          },
+                          "publication_ref": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": ["organization", "roster"]
+                          },
+                          "published_at": {
+                            "type": "string"
+                          },
+                          "version_no": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "source_file_name": {
+                            "type": "string"
+                          },
+                          "row_count": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "publication_ref",
+                          "kind",
+                          "published_at",
+                          "version_no",
+                          "source_file_name",
+                          "row_count",
+                          "title"
+                        ]
+                      }
+                    }
+                  },
+                  "required": ["rows"]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        }
+      }
+    },
+    "/api/directory/audit/{id}": {
+      "get": {
+        "operationId": "getApiDirectoryAuditId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        }
+                      ]
+                    },
+                    "publication_ref": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["organization", "roster"]
+                    },
+                    "published_at": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "object"
+                    },
+                    "audit": {
+                      "type": ["object", "null"]
+                    },
+                    "version_no": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "source_file_name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "publication_ref", "kind", "published_at", "content"],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        }
+      }
+    },
+    "/api/directory/import/template": {
+      "get": {
+        "operationId": "getApiDirectoryImportTemplate",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["organization", "roster", "transfer_apply", "transfer_history"]
+            }
+          }
+        ]
+      }
+    },
+    "/api/directory/import/parse": {
+      "post": {
+        "operationId": "postApiDirectoryImportParse",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "headers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "sheets": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "sheetName": {
+                      "type": "string"
+                    },
+                    "rowCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "sample": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "required": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["key", "label", "required"]
+                      }
+                    },
+                    "suggestedMapping": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "headers",
+                    "sheets",
+                    "sheetName",
+                    "rowCount",
+                    "sample",
+                    "fields",
+                    "suggestedMapping"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["organization", "roster", "transfer_apply", "transfer_history"]
+                  },
+                  "sheetName": {
+                    "type": "string"
+                  }
+                },
+                "required": ["file", "kind"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/directory/import/preview": {
+      "post": {
+        "operationId": "postApiDirectoryImportPreview",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "added": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "updated": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "removed": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "unchanged": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": ["added", "updated", "removed", "unchanged"]
+                    },
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": ["added", "updated", "unchanged"]
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string"
+                                },
+                                "before": {
+                                  "type": "string"
+                                },
+                                "after": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["field", "before", "after"]
+                            }
+                          }
+                        },
+                        "required": ["row", "key", "action", "fields"]
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": ["integer", "null"]
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["row", "message"]
+                      }
+                    },
+                    "checked": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "expectedLatestId": {
+                          "oneOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]+$"
+                            }
+                          ]
+                        },
+                        "contentHash": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "baseHash": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "sourceHashVersion": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId",
+                        "expectedLatestId",
+                        "contentHash",
+                        "baseHash",
+                        "sourceHashVersion"
+                      ]
+                    },
+                    "checkToken": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": ["summary", "changes", "errors", "checked", "checkToken"]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["organization", "roster", "transfer_apply", "transfer_history"]
+                  },
+                  "sheetName": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "mapping": {
+                    "type": "string"
+                  }
+                },
+                "required": ["file", "kind", "reason", "mapping", "title"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/directory/import/commit": {
+      "post": {
+        "operationId": "postApiDirectoryImportCommit",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        }
+                      ]
+                    },
+                    "publication_ref": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["organization", "roster"]
+                    },
+                    "published_at": {
+                      "type": "string"
+                    },
+                    "version_no": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "source_file_name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "idempotent": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "publication_ref",
+                    "kind",
+                    "published_at",
+                    "version_no",
+                    "source_file_name",
+                    "title",
+                    "idempotent"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        }
+                      ]
+                    },
+                    "publication_ref": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["organization", "roster"]
+                    },
+                    "published_at": {
+                      "type": "string"
+                    },
+                    "version_no": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "source_file_name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "idempotent": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "publication_ref",
+                    "kind",
+                    "published_at",
+                    "version_no",
+                    "source_file_name",
+                    "title"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "409": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["organization", "roster", "transfer_apply", "transfer_history"]
+                  },
+                  "sheetName": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "mapping": {
+                    "type": "string"
+                  },
+                  "confirmed": {
+                    "type": "string",
+                    "const": "true"
+                  },
+                  "checked": {
+                    "type": "string"
+                  },
+                  "checkToken": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "file",
+                  "kind",
+                  "reason",
+                  "mapping",
+                  "confirmed",
+                  "checked",
+                  "checkToken",
+                  "title"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integration/v1/directory": {
+      "get": {
+        "operationId": "getApiIntegrationV1Directory",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "snapshot_hash": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "departments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "parent_id": {
+                            "type": ["string", "null"]
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "name", "parent_id", "code", "status"]
+                      }
+                    },
+                    "persons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "employee_no": {
+                            "type": "string"
+                          },
+                          "person_name": {
+                            "type": "string"
+                          },
+                          "current_department_id": {
+                            "type": ["string", "null"]
+                          },
+                          "office_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "person_id": {
+                            "type": "string"
+                          },
+                          "employment_status": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "employee_no",
+                          "person_name",
+                          "current_department_id",
+                          "office_ids",
+                          "person_id",
+                          "employment_status",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "offices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "department_id": {
+                            "type": ["string", "null"]
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "name", "department_id", "code", "status"]
+                      }
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "source",
+                    "snapshot_hash",
+                    "departments",
+                    "persons",
+                    "offices"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClientForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        },
+        "security": [
+          {
+            "DirectoryClient": []
+          }
+        ]
+      }
+    },
+    "/api/integration/v1/directory/employees": {
+      "get": {
+        "operationId": "getApiIntegrationV1DirectoryEmployees",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "protocol": {
+                          "type": "string",
+                          "const": "employee-directory-changes-v1"
+                        },
+                        "mode": {
+                          "type": "string",
+                          "const": "baseline"
+                        },
+                        "cursor": {
+                          "type": "string"
+                        },
+                        "employees": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "values": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "minItems": 4,
+                                "maxItems": 4
+                              }
+                            },
+                            "required": ["id", "values"]
+                          }
+                        }
+                      },
+                      "required": ["protocol", "mode", "cursor", "employees"]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "protocol": {
+                          "type": "string",
+                          "const": "employee-directory-changes-v1"
+                        },
+                        "mode": {
+                          "type": "string",
+                          "const": "changes"
+                        },
+                        "cursor": {
+                          "type": "string"
+                        },
+                        "after": {
+                          "type": "string"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "ref": {
+                                "type": "string"
+                              },
+                              "employees": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "values": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "minItems": 4,
+                                      "maxItems": 4
+                                    }
+                                  },
+                                  "required": ["id", "values"]
+                                }
+                              }
+                            },
+                            "required": ["ref", "employees"]
+                          }
+                        },
+                        "hasMore": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["protocol", "mode", "cursor", "after", "events", "hasMore"]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/DirectoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ClientForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryError"
+          }
+        },
+        "security": [
+          {
+            "DirectoryClient": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "DirectoryError": {
+        "description": "Directory request rejected",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "row": {
+                        "type": ["integer", "null"]
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["row", "message"]
+                  }
+                }
+              },
+              "required": ["code", "error"]
+            }
+          }
+        }
+      },
+      "ClientForbidden": {
+        "description": "Client scope denied",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string",
+              "const": "Forbidden"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "DirectoryClient": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

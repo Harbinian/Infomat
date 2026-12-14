@@ -1,4 +1,5 @@
 const { mdmMysqlSchemaSql, splitSqlStatements } = require('./mysqlSchema');
+const {paired,interfaces}=require('./pairedRelations');
 
 // These are runtime dependency groups, not a second schema. Column names come from
 // the existing schema source; version migrations remain the migration scripts' job.
@@ -22,6 +23,10 @@ function runtimeSchemaProbes(domain) {
   if (!tables) throw new Error(`Unknown runtime schema domain: ${domain}`);
   const statements = splitSqlStatements(mdmMysqlSchemaSql());
   return tables.map(table => {
+    if (domain==='identity' && paired() && Object.hasOwn(interfaces.master,table)) {
+      const [view,fields]=interfaces.master[table];
+      return `SELECT ${fields} FROM ${view} LIMIT 0`;
+    }
     const statement = statements.find(sql => new RegExp(`^CREATE TABLE IF NOT EXISTS ${table}\\s*\\(`, 'i').test(sql.trim()));
     if (!statement) throw new Error(`Runtime dependency is absent from schema source: ${table}`);
     const columns = [...statement.matchAll(/^\s{2}([a-z_][a-z0-9_]*)\s+(?:BIGINT|INT|VARCHAR|TEXT|LONGTEXT|JSON|TIMESTAMP|DATETIME|DATE|ENUM|BOOLEAN|TINYINT|DECIMAL|CHAR|DOUBLE|FLOAT|MEDIUMTEXT)\b/gim)].map(match => match[1]);

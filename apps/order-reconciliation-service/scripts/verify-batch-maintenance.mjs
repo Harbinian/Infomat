@@ -29,10 +29,14 @@ const inserts = {
 };
 
 function createFixture(t) {
-  const root = mkdtempSync(join(tmpdir(),'infomat-batch-maintenance-'));
+  const workspace = mkdtempSync(join(tmpdir(),'infomat-batch-maintenance-'));
+  const root=join(workspace,'results'), recovery=join(workspace,'recover');
+  mkdirSync(root);
+  mkdirSync(recovery);
   t.after(async () => {
     const {rm} = await import('node:fs/promises');
-    await rm(root,{recursive:true,force:true});
+    assert(workspace.startsWith(join(tmpdir(),'infomat-batch-maintenance-')));
+    await rm(workspace,{recursive:true,force:true});
   });
   const path = join(root,'results.sqlite');
   const store = new Store(path);
@@ -53,7 +57,7 @@ function createFixture(t) {
   writeFileSync(join(root,'backups','retained.sqlite'),'backup');
   writeFileSync(join(root,'supply-trace.sqlite'),'retained supplemental database');
   store.close();
-  const run = (action,...args) => spawnSync(process.execPath,[worker,action,root,...args],{encoding:'utf8'});
+  const run = (action,...args) => spawnSync(process.execPath,[worker,action,root,...args],{encoding:'utf8',env:{...process.env,ORDER_OPS_RECOVERY_DIR:recovery}});
   return {root,path,run};
 }
 

@@ -1,7 +1,7 @@
 import { bindCandidateBrowser } from '/candidates.js';
 import { bindComparison } from '/comparison.js';
 import { bindAuditViews } from '/audit-ui.js';
-import { fieldLabel, tableLabel, referenceLabel, jsonReviewLabels, fieldSourceLocation,
+import { fieldLabel, tableLabel, referenceLabel, jsonReviewLabels, fieldSourceLocation, snapshotLink,
   reviewReferencePresentation } from '/field-presentation.js';
 import { actions, roles, lineageInputs, recordState, noteComplete, notesComplete, createSubmissionId, selectionLabels,
   mergeReview, reviewPayload, matrixMatchesBase, onlyMasterDataChanged, masterDataSavedMessage, mapLink } from '/review-model.js';
@@ -871,6 +871,12 @@ function pathFor(id) {
   return '/api/fields/' + encodeURIComponent(id) + '/matrix';
 }
 
+function updateTopicLinks(field) {
+  if (!catalog?.responsibilityOnly) return;
+  byId('map-trace').href = mapLink(catalog, '/trace', field?.id);
+  byId('population-analysis').href = snapshotLink(field);
+}
+
 function setActive(id, record, draft) {
   const references = catalog.collection.tasks[id] ?? [];
   const state = recordState(record, references);
@@ -885,6 +891,7 @@ function setActive(id, record, draft) {
   byId('load-message').textContent = '';
   const field = catalog.fields.find(option => option.id === id);
   byId('field-title').textContent = fieldLabel(field);
+  updateTopicLinks(field);
   byId('field-space').hidden = false;
   byId('field-space').href = mapLink(catalog, '/architecture', field.id);
   byId('field-trace').href = mapLink(catalog, '/trace', field.id);
@@ -908,6 +915,7 @@ function setActive(id, record, draft) {
 }
 
 async function selectField(id) {
+  updateTopicLinks();
   byId('excluded-field').hidden = true;
   const ticket = ++loading;
   selectedFieldId = id || '';
@@ -1244,6 +1252,7 @@ function useResponsibilityWorkspace(data) {
   byId('open-overview').textContent = '职责评审进度';
   byId('open-catalog').textContent = '选择表单';
   byId('map-home').href = mapLink(data, '/');
+  updateTopicLinks();
   document.querySelector('header.top').replaceChildren(document.createTextNode('工作空间　/　字段职责评审'));
   completion.parentNode.lastChild.textContent = '确认本字段职责';
   masterDataControl.parentNode.hidden = true;
@@ -1311,6 +1320,7 @@ async function initializeCatalog() {
     const field = matches.length === 1 ? matches[0] : null;
     const excluded = data.excludedFields?.find(option => option.id === requested);
     if (excluded) {
+      updateTopicLinks(excluded);
       showTableFields(excluded);
       byId('field-context').textContent = excluded.system + ' / ' + tableLabel(excluded);
       byId('field-title').textContent = fieldLabel(excluded);

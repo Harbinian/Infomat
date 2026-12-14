@@ -1,0 +1,15 @@
+# Optional signing capability for the protected operations origin only.
+# Combine with compose.gateway.yaml and the separate backend recovery overlay.
+services:
+  portal:
+    environment:
+      PORTAL_GATEWAY_DOMAIN: ${PORTAL_GATEWAY_DOMAIN:?The separate gateway overlay is required}
+      PORTAL_OPS_SIGNING_KEY_FILE: /run/portal/orders-signing.pem
+      ORDER_OPS_ISSUER: ${ORDER_OPS_ISSUER:?Set the issuer trusted by the orders service}
+    volumes:
+      - type: bind
+        source: ${PORTAL_OPS_SIGNING_KEY_FILE:?Provide the protected signing key file}
+        target: /run/portal/orders-signing.pem
+        read_only: true
+        bind:
+          create_host_path: false
