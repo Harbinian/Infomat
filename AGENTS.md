@@ -12,6 +12,11 @@
 
 <!-- codex-context-routing:authoritative -->
 
+- 业务问答优先查用户指定的材料或系统。默认只查主责入口，保留搜索工具的忽略规则，不跨工作区或用 `--no-ignore` 全库搜业务词。PMO 计划、演示数据、代码和依赖清单只在问题涉及相应对象时查阅。
+- 查流程节点、职责和交接，先看 3090 对应批次的当前走查图及节点详情，核对所选材料和共享修订。查争议时看该版本的评审意见、回复和办理记录。认定已确认规则须核对相应版本的确认依据及适用的正式业务文件。走查内容和评审建议单独标明，无法核实时说明缺口。
+- 查企业主数据先核对 3000 当前有效目录及发放范围，员工资料按职责查 3130。查字段及系统关联，按授权核对目标系统的当前数据与元数据，区分技术关联和业务含义。
+- 默认跳过 `tmp/`、`artifacts/`、`output/`、`outputs/`、`pmo/archive/` 及其他历史快照。用户指定、现行入口明确引用或需追溯决策、版本差异、兼容问题时，按具体路径或批次查阅，标明用途和版本。历史副本不能替代当前状态。
+
 - 主责明确时直接查目标目录的局部指令和现行说明。仅在归属不清或维护注册时按路径查 [DIRECTORY_OWNERSHIP.md](DIRECTORY_OWNERSHIP.md)。收纳查 [REPOSITORY_BOUNDARY.md](REPOSITORY_BOUNDARY.md)，派生链查 [MAINLINE_MAP.md](MAINLINE_MAP.md)。
 - 开发目录用 `apps/infomat-portal/portal-catalog.json`，运行目录查 `/api/catalog`，兼容清单查 `/api/services`。结构、字段、权限或格式变化查应用兼容条款。跨资产实施、迁移或发布准备选读 [CODEX.md](CODEX.md)，新增集成查本机 `architecture/README.md`。运行查目标 README 和包命令。
 - 术语变更同步本机 `docs/glossary.md`。工程技能配置见 [CLAUDE.md](CLAUDE.md#agent-skills)。项目技能见 [.agents/README.md](.agents/README.md)。
