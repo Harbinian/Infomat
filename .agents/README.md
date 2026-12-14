@@ -7,7 +7,7 @@
 | [process-evidence-mapping](skills/process-evidence-mapping/SKILL.md) | 从用户指定材料生成 `document-structured-output-v2` 证据草稿和待确认问题；无法读取的来源保留缺口，不自动写回业务基线或发布 |
 | [single-process-authoring](skills/single-process-authoring/SKILL.md) | 编制或续修单流程，交付制度正文、候选流程 JSON、工作平衡报告和待确认事项；V9 候选与 V7/V8 兼容分开，目标结构和接收支持须实际核对 |
 | [database-to-process-json](skills/database-to-process-json/SKILL.md) | 显式调用的 V7 兼容转换工具；从指定结构快照生成未审核草稿，默认不连接数据库，不充当 V9 编制或正式发布入口 |
-| [technical-chinese-writer](skills/technical-chinese-writer/SKILL.md) | 正式、受控或可执行中文内容的起草与审校；保留事实、责任、编号和执行条件 |
+| [technical-chinese-writer](skills/technical-chinese-writer/SKILL.md) | 仅在用户明确要求使用 `$technical-chinese-writer` 或点名“中文技术写作与审校”时，提供补充思路。普通写作、正式文件和其他技能都不自动调用 |
 | [humanizer-zh](skills/humanizer-zh/SKILL.md) | 用户明确点名时清理中文文风；不添加事实，不替代受控写作 |
 | [business-behavior-mapping](skills/business-behavior-mapping/SKILL.md)、[department-capability-mapping](skills/department-capability-mapping/SKILL.md) | 旧技能名兼容别名，仅路由至证据映射技能，无独立写回或发布流程 |
 

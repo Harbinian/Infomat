@@ -14,4 +14,5 @@
 
 - 主责明确时直接查目标目录的局部指令和现行说明。仅在归属不清或维护注册时按路径查 [DIRECTORY_OWNERSHIP.md](DIRECTORY_OWNERSHIP.md)。收纳查 [REPOSITORY_BOUNDARY.md](REPOSITORY_BOUNDARY.md)，派生链查 [MAINLINE_MAP.md](MAINLINE_MAP.md)。
 - 开发目录用 `apps/infomat-portal/portal-catalog.json`，运行目录查 `/api/catalog`，兼容清单查 `/api/services`。结构、字段、权限或格式变化查应用兼容条款。跨资产实施、迁移或发布准备选读 [CODEX.md](CODEX.md)，新增集成查本机 `architecture/README.md`。运行查目标 README 和包命令。
-- 术语变更同步本机 `docs/glossary.md`。工程技能配置见 [CLAUDE.md](CLAUDE.md#agent-skills)。正式、受控或可执行中文按 `.agents/skills/technical-chinese-writer/SKILL.md`，仅点名时读本库 `humanizer-zh`。其他项目技能按需查 [.agents/README.md](.agents/README.md)。
+- 术语变更同步本机 `docs/glossary.md`。工程技能配置见 [CLAUDE.md](CLAUDE.md#agent-skills)。项目技能见 [.agents/README.md](.agents/README.md)。
+- 中文写作和审校默认由模型直接完成。只有用户在当前请求中明确点名要求使用 `technical-chinese-writer` 时，才按项目技能目录读取它，供补充思路。讨论技能、引用材料或其他技能提到它，都不算调用。仅在用户明确点名要求使用时读取本库 `humanizer-zh`。

@@ -34,7 +34,7 @@ description: 编制或续修一个业务流程，默认产出Markdown制度正�
 | 工作平衡报告 | `<流程短名>-workload-report.md` | 六维评分、主责与协作、典型路径、周期负荷、缺项与建议；独立于 JSON |
 | 待确认事项 | `<流程短名>-pending-items.md` | 问题号稳定，含来源、影响、需确认主体和状态 |
 
-默认交付三份 Markdown 和一份 JSON。按[四项成果模板](references/output-templates.md)及其[表达规范](references/output-templates.md#表达风格与可读性规范)编制，正式、受控中文遵循本库[受控中文写作要求](../technical-chinese-writer/SKILL.md)。仅在用户指定 Word 时，由同源 Markdown 按指定模板或[制度编写规范](references/document-standard.md)生成，不手改 Word。
+默认交付三份 Markdown 和一份 JSON。按[四项成果模板](references/output-templates.md)及其[表达规范](references/output-templates.md#表达风格与可读性规范)编制，准确保留已确认的事实、责任、编号和执行条件。仅在用户指定 Word 时，由同源 Markdown 按指定模板或[制度编写规范](references/document-standard.md)生成，不手改 Word。
 
 写入指定目录，未指定时为每次运行新建 `artifacts/single-process-authoring/<批次>/`，不覆盖已有成果。逐个输出完整文件，不截断。JSON 不含接口包装、Markdown、注释或尾逗号。
 

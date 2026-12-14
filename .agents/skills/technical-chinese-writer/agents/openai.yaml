@@ -1,6 +1,6 @@
 interface:
-  display_name: "中文技术文档受控写作"
-  short_description: "用常用字词和必要实例审校中文文档，并保持事实与责任不变"
-  default_prompt: "使用 $technical-chinese-writer 审校以下中文技术文档，保持事实、责任、术语、条件和时序不变，优先使用常用字词，抽象概念难以理解时补充明确标记的生活化实例。"
+  display_name: "中文技术写作与审校"
+  short_description: "仅在明确点名时，为中文文稿提供另一种写法或指出容易误解的地方"
+  default_prompt: "请用 $technical-chinese-writer 从读者的角度给下面的文稿提些补充建议，先不改正文。"
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false
