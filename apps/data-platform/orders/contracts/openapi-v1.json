@@ -1,0 +1,461 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Infomat Orders",
+    "version": "1.0.0",
+    "description": "Isolated read-only service. Reject unknown and duplicate parameters. Numeric query values are unsigned decimal strings without leading zeroes except 0."
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "paths": {
+    "/api/orders/v1/line": {
+      "get": {
+        "operationId": "line",
+        "summary": "Latest accepted snapshot for one order line",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Trace-ID",
+            "required": false,
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Trace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ledger",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "orderId",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "lineId",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest accepted snapshot for one order line",
+            "headers": {
+              "Trace-ID": {
+                "required": true,
+                "schema": {
+                  "$ref": "orders-v1.schema.json#/$defs/Trace"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "orders-v1.schema.json#/$defs/Line"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BAD_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/FORBIDDEN"
+          },
+          "404": {
+            "$ref": "#/components/responses/NOT_FOUND"
+          },
+          "405": {
+            "$ref": "#/components/responses/METHOD"
+          },
+          "429": {
+            "$ref": "#/components/responses/RATE_LIMIT"
+          },
+          "503": {
+            "$ref": "#/components/responses/UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/api/orders/v1/history": {
+      "get": {
+        "operationId": "history",
+        "summary": "Last accepted line snapshot at or before at, breaking ties by highest position",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Trace-ID",
+            "required": false,
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Trace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ledger",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "orderId",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "lineId",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "at",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "minLength": 24,
+              "maxLength": 24,
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Last accepted line snapshot at or before at, breaking ties by highest position",
+            "headers": {
+              "Trace-ID": {
+                "required": true,
+                "schema": {
+                  "$ref": "orders-v1.schema.json#/$defs/Trace"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "orders-v1.schema.json#/$defs/Line"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BAD_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/FORBIDDEN"
+          },
+          "404": {
+            "$ref": "#/components/responses/NOT_FOUND"
+          },
+          "405": {
+            "$ref": "#/components/responses/METHOD"
+          },
+          "429": {
+            "$ref": "#/components/responses/RATE_LIMIT"
+          },
+          "503": {
+            "$ref": "#/components/responses/UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/api/orders/v1/changes": {
+      "get": {
+        "operationId": "changes",
+        "summary": "Accepted snapshots in a ledger after the exclusive position. Resume at the last returned position, or the same position when empty.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Trace-ID",
+            "required": false,
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Trace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ledger",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accepted snapshots in a ledger after the exclusive position. Resume at the last returned position, or the same position when empty.",
+            "headers": {
+              "Trace-ID": {
+                "required": true,
+                "schema": {
+                  "$ref": "orders-v1.schema.json#/$defs/Trace"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "orders-v1.schema.json#/$defs/Changes"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BAD_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/FORBIDDEN"
+          },
+          "404": {
+            "$ref": "#/components/responses/NOT_FOUND"
+          },
+          "405": {
+            "$ref": "#/components/responses/METHOD"
+          },
+          "409": {
+            "$ref": "#/components/responses/STALE_CURSOR"
+          },
+          "429": {
+            "$ref": "#/components/responses/RATE_LIMIT"
+          },
+          "503": {
+            "$ref": "#/components/responses/UNAVAILABLE"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    },
+    "responses": {
+      "BAD_REQUEST": {
+        "description": "BAD_REQUEST",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "UNAUTHENTICATED": {
+        "description": "UNAUTHENTICATED",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "FORBIDDEN": {
+        "description": "FORBIDDEN",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "NOT_FOUND": {
+        "description": "NOT_FOUND",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "METHOD": {
+        "description": "METHOD",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "STALE_CURSOR": {
+        "description": "STALE_CURSOR",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "RATE_LIMIT": {
+        "description": "RATE_LIMIT",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "UNAVAILABLE": {
+        "description": "UNAVAILABLE",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "orders-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      }
+    }
+  }
+}

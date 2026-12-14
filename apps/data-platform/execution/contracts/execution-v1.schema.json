@@ -1,0 +1,407 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:infomat:execution:1.0.0",
+  "title": "Production execution read model",
+  "version": "1.0.0",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/OrderResponse"
+    },
+    {
+      "$ref": "#/$defs/ResourceResponse"
+    },
+    {
+      "$ref": "#/$defs/Failure"
+    }
+  ],
+  "$defs": {
+    "Symbol": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 96,
+      "format": "infomat-symbol",
+      "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+    },
+    "Time": {
+      "type": "string",
+      "format": "date-time",
+      "minLength": 24,
+      "maxLength": 24,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "Trace": {
+      "type": "string",
+      "format": "uuid",
+      "minLength": 36,
+      "maxLength": 36,
+      "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+    },
+    "Code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^\\S(?:[^\\u0000-\\u001f]*\\S)?(?![\\s\\S])",
+      "not": {
+        "pattern": "[\\u0000-\\u001f]"
+      }
+    },
+    "Position": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "State": {
+      "enum": [
+        "planned",
+        "released",
+        "issued",
+        "running",
+        "suspended",
+        "resumed",
+        "completed",
+        "closed"
+      ]
+    },
+    "Kind": {
+      "type": "string",
+      "enum": [
+        "equipment",
+        "tooling"
+      ]
+    },
+    "Quantity": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,9})\\.[0-9]{6}(?![\\s\\S])",
+      "description": "Six decimal places, magnitude at most 9007199254.740991.",
+      "format": "infomat-nonnegative-six"
+    },
+    "Required": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,9})\\.[0-9]{6}(?![\\s\\S])",
+      "description": "Six decimal places, magnitude at most 9007199254.740991.",
+      "not": {
+        "const": "0.000000"
+      },
+      "format": "infomat-nonnegative-six"
+    },
+    "Meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "traceId",
+        "contract",
+        "revision",
+        "asOf",
+        "mode",
+        "position"
+      ],
+      "properties": {
+        "traceId": {
+          "$ref": "#/$defs/Trace"
+        },
+        "contract": {
+          "const": "1.0.0"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "asOf": {
+          "$ref": "#/$defs/Time"
+        },
+        "mode": {
+          "enum": [
+            "current",
+            "snapshot"
+          ]
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        }
+      }
+    },
+    "Report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "position",
+        "at",
+        "operation",
+        "good",
+        "scrap"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "at": {
+          "$ref": "#/$defs/Time"
+        },
+        "operation": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "good": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "scrap": {
+          "$ref": "#/$defs/Quantity"
+        }
+      }
+    },
+    "Transfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "position",
+        "at",
+        "from",
+        "to"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "at": {
+          "$ref": "#/$defs/Time"
+        },
+        "from": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Symbol"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Symbol"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "not": {
+        "properties": {
+          "from": {
+            "type": "null"
+          },
+          "to": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "Line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "line",
+        "code",
+        "state",
+        "operation",
+        "planned",
+        "actual",
+        "scrap",
+        "position",
+        "at",
+        "reports",
+        "transfers"
+      ],
+      "properties": {
+        "line": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "code": {
+          "$ref": "#/$defs/Code"
+        },
+        "state": {
+          "$ref": "#/$defs/State"
+        },
+        "operation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Symbol"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "planned": {
+          "$ref": "#/$defs/Required"
+        },
+        "actual": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "scrap": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "at": {
+          "$ref": "#/$defs/Time"
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Report"
+          }
+        },
+        "transfers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Transfer"
+          }
+        }
+      }
+    },
+    "Resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "resourceId",
+        "status",
+        "line",
+        "operation",
+        "eventId",
+        "position",
+        "at"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "resourceId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "status": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "line": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Symbol"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Symbol"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eventId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "at": {
+          "$ref": "#/$defs/Time"
+        }
+      },
+      "if": {
+        "properties": {
+          "line": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "operation": {
+            "$ref": "#/$defs/Symbol"
+          }
+        }
+      }
+    },
+    "OrderResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meta",
+        "item"
+      ],
+      "properties": {
+        "meta": {
+          "$ref": "#/$defs/Meta"
+        },
+        "item": {
+          "$ref": "#/$defs/Line"
+        }
+      }
+    },
+    "ResourceResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meta",
+        "item"
+      ],
+      "properties": {
+        "meta": {
+          "$ref": "#/$defs/Meta"
+        },
+        "item": {
+          "$ref": "#/$defs/Resource"
+        }
+      }
+    },
+    "Failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "traceId",
+        "error"
+      ],
+      "properties": {
+        "traceId": {
+          "$ref": "#/$defs/Trace"
+        },
+        "error": {
+          "enum": [
+            "BAD_REQUEST",
+            "UNAUTHENTICATED",
+            "FORBIDDEN",
+            "NOT_FOUND",
+            "METHOD",
+            "STALE_CURSOR",
+            "RATE_LIMIT",
+            "UNAVAILABLE"
+          ]
+        }
+      }
+    }
+  }
+}

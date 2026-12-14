@@ -1,0 +1,457 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Infomat Inventory",
+    "version": "1.0.0"
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "paths": {
+    "/api/inventory/v1/item": {
+      "get": {
+        "operationId": "exact",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Trace-ID",
+            "required": false,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Trace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "\\S"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "exact",
+            "headers": {
+              "Trace-ID": {
+                "required": true,
+                "schema": {
+                  "$ref": "inventory-v1.schema.json#/$defs/Trace"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "inventory-v1.schema.json#/$defs/ItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BAD_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/FORBIDDEN"
+          },
+          "404": {
+            "$ref": "#/components/responses/NOT_FOUND"
+          },
+          "405": {
+            "$ref": "#/components/responses/METHOD"
+          },
+          "409": {
+            "$ref": "#/components/responses/STALE_CURSOR"
+          },
+          "429": {
+            "$ref": "#/components/responses/RATE_LIMIT"
+          },
+          "503": {
+            "$ref": "#/components/responses/UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/api/inventory/v1/items": {
+      "get": {
+        "operationId": "search",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Trace-ID",
+            "required": false,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Trace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "enabled",
+                "disabled"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "unit",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{20,512}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "search",
+            "headers": {
+              "Trace-ID": {
+                "required": true,
+                "schema": {
+                  "$ref": "inventory-v1.schema.json#/$defs/Trace"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "inventory-v1.schema.json#/$defs/Page"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BAD_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/FORBIDDEN"
+          },
+          "404": {
+            "$ref": "#/components/responses/NOT_FOUND"
+          },
+          "405": {
+            "$ref": "#/components/responses/METHOD"
+          },
+          "409": {
+            "$ref": "#/components/responses/STALE_CURSOR"
+          },
+          "429": {
+            "$ref": "#/components/responses/RATE_LIMIT"
+          },
+          "503": {
+            "$ref": "#/components/responses/UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/api/inventory/v1/changes": {
+      "get": {
+        "operationId": "changes",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Trace-ID",
+            "required": false,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Trace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": true,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{20,512}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "changes",
+            "headers": {
+              "Trace-ID": {
+                "required": true,
+                "schema": {
+                  "$ref": "inventory-v1.schema.json#/$defs/Trace"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "inventory-v1.schema.json#/$defs/Changes"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BAD_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/FORBIDDEN"
+          },
+          "404": {
+            "$ref": "#/components/responses/NOT_FOUND"
+          },
+          "405": {
+            "$ref": "#/components/responses/METHOD"
+          },
+          "409": {
+            "$ref": "#/components/responses/STALE_CURSOR"
+          },
+          "429": {
+            "$ref": "#/components/responses/RATE_LIMIT"
+          },
+          "503": {
+            "$ref": "#/components/responses/UNAVAILABLE"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    },
+    "responses": {
+      "BAD_REQUEST": {
+        "description": "BAD_REQUEST",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "UNAUTHENTICATED": {
+        "description": "UNAUTHENTICATED",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "FORBIDDEN": {
+        "description": "FORBIDDEN",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "NOT_FOUND": {
+        "description": "NOT_FOUND",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "METHOD": {
+        "description": "METHOD",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "STALE_CURSOR": {
+        "description": "STALE_CURSOR",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "RATE_LIMIT": {
+        "description": "RATE_LIMIT",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "UNAVAILABLE": {
+        "description": "UNAVAILABLE",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "inventory-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-topic": {
+    "name": "inventory.v1.changed",
+    "message": {
+      "$ref": "inventory-v1.schema.json#/$defs/Notification"
+    },
+    "delivery": "at-least-once",
+    "key": "eventId"
+  }
+}

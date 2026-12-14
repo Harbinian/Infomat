@@ -256,12 +256,31 @@ try {
   const input = { accountSet: '333', erpCode: '0003', basis: 'fixture' };
   await call(mapping, input);
   assert.deepEqual((await call(mapping)).rows, [input]);
+  const lookup = mapping + '/333';
+  assert.deepEqual((await call(lookup)).rows, [input]);
+  await call(stock + '/unknown/mappings/333', undefined, 404);
+  await call(stock + '/%20/mappings/333', undefined, 422);
+  for (const [code, status] of [
+    ['ER_NO_SUCH_TABLE', 503],
+    ['fixture', 500],
+  ]) {
+    store.fail(code);
+    await call(lookup, undefined, status);
+  }
+  store.fail(null);
+  store.pool
+    .getConnection()
+    .execute(
+      "INSERT INTO enterprise_inventory_erp(account_set,erp_code,inventory_code) VALUES('333','0003','other')"
+    );
+  await call(lookup, undefined, 409);
   const version = editions + '/' + saved.editionId;
   assert.equal((await call(editions + '?category=inventory')).rows[0].id, saved.editionId);
   assert.deepEqual(await download(version + '/download'), await call(version));
   assert.equal((await download(editions + '/employees/current/download')).rows[0].length, 4);
   await login(1);
   await call(version + '/download?format=json', undefined, 404);
+  await call(lookup, undefined, 403);
   await call(stock + '/preview', item, 403);
   await call('org/me/password-status');
   await call('org/me/password', { current_password: password, new_password: generate() });

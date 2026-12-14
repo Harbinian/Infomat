@@ -207,6 +207,30 @@ async function mappings(db, actor, env, code) {
     WHERE inventory_code=? ORDER BY account_set`,[code]);
   return {rows};
 }
+async function mappings333(db, actor, env, code) {
+  if (!actor.canConfirmInventory && !canMap(actor,env)) throw denied();
+  const key = stringField(code,'存货编码',128);
+  const [[item]] = await db.execute('SELECT code FROM enterprise_inventory WHERE code=?',[key]);
+  if (key !== code || item?.code !== code) {
+    throw problem(404,'INVENTORY_NOT_FOUND','未找到该存货档案');
+  }
+  // Compare exact bytes even on collations that ignore trailing spaces.
+  const [rows] = await db.execute(`SELECT m.inventory_code AS code,m.account_set AS accountSet,m.erp_code AS erpCode,m.basis,
+    (SELECT COUNT(*) FROM enterprise_inventory_erp x
+      WHERE x.account_set=CAST(m.account_set AS BINARY) AND x.erp_code=m.erp_code) AS reverseCount
+    FROM enterprise_inventory_erp m
+    WHERE m.inventory_code=CAST(? AS BINARY) AND m.account_set=CAST(? AS BINARY)`,[code,'333']);
+  if (Array.isArray(rows) && rows.length === 0) return {code,rows:[]};
+  const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+  const {accountSet,erpCode,basis,reverseCount} = row ?? {};
+  const exact = (value,max) => typeof value === 'string' && value.length > 0 && value.length <= max &&
+    value === value.trim() && !/[\u0000-\u001f]/.test(value);
+  if (row?.code !== code || accountSet !== '333' || ![1,'1'].includes(reverseCount) ||
+      !exact(erpCode,128) || !exact(basis,255)) {
+    throw problem(409,'ERP_MAPPING_CONFLICT','请核对 333 账套的存货对应关系及登记依据');
+  }
+  return {code,rows:[{accountSet,erpCode,basis}]};
+}
 async function registerMapping(db, actor, env, code, input) {
   if (!canMap(actor,env)) throw denied();
   const accountSet = stringField(input?.accountSet,'账套',128);
@@ -286,4 +310,4 @@ async function recordRule(db,actor,env,input) {
     rule.prefix,rule.suffix,rule.width,rule.firstSerial,rule.firstSerial,rule.lastSerial,JSON.stringify(rule.identityFields),actor.accountId,actor.personId]);
   return rule;
 }
-module.exports = {stockSetup,searchStocks,preview,confirm,mappings,registerMapping,matchCandidate,listRules,recordRule};
+module.exports = {stockSetup,searchStocks,preview,confirm,mappings,mappings333,registerMapping,matchCandidate,listRules,recordRule};

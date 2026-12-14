@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "scope": "isolated",
+  "files": {
+    "openapi-v1.json": "ab5a0c3d7d3828106c37a3e70e60540bf52c2ef57b05c1a15c9006cfe0e16344",
+    "kitting-v1.schema.json": "ea6466a1c195f8f20de65c1912c1ef45d3486d0d1f1799050513c88556b2cb6e",
+    "REVIEW.md": "7775c2ff34c0181d1ab28f06abdec1de9c2c38b5f49ff1fcd9362d837c084f3e"
+  }
+}

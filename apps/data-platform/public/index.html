@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>数据资产与血缘 · 数据中台</title>
+    <link rel="stylesheet" href="/foundation/tokens.css" />
+    <link rel="stylesheet" href="/foundation/components.css" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body class="ui-shell">
+    <header class="ui-toolbar topbar">
+      <div class="identity">
+        <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+          <path fill="currentColor" d="M2 11 18 3l16 8-16 8z" />
+          <path fill="currentColor" d="m2 17 4-2 12 6 12-6 4 2-16 8z" />
+          <path fill="currentColor" d="m2 23 4-2 12 6 12-6 4 2-16 8z" />
+        </svg>
+        <strong>数据中台</strong>
+        <span class="divider"></span>
+        <h1>数据资产与血缘</h1>
+      </div>
+      <div class="edition"><span>只读版本</span><code id="version">—</code></div>
+      <button class="ui-button" id="services" disabled>共享服务</button>
+      <button class="ui-button" id="sources" disabled>来源与范围</button>
+      <button class="ui-button" id="products" disabled>合成演练</button>
+      <button class="ui-button" id="refresh" title="重新读取版本和目录">刷新目录</button>
+    </header>
+    <div class="ui-toolbar summary" aria-label="按资产层筛选" id="layers"></div>
+    <main id="workspace" hidden>
+      <aside class="ui-panel catalog panel" aria-label="资产目录">
+        <div class="filters">
+          <div class="ui-toolbar section-title">
+            <h2>资产目录 <span id="asset-count"></span></h2>
+            <button class="ui-button plain" id="reset">重置筛选</button>
+          </div>
+          <form class="ui-form" id="search-form" role="search">
+            <div class="search">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <circle cx="10" cy="10" r="6" />
+                <path d="m15 15 6 6" />
+              </svg>
+              <input
+                class="ui-input"
+                id="search"
+                type="search"
+                maxlength="256"
+                placeholder="搜索对象、表名或字段"
+                autocomplete="off"
+                aria-label="搜索对象、表名或字段"
+                aria-keyshortcuts="/"
+              />
+              <kbd title="按 / 定位搜索框">/</kbd>
+            </div>
+            <button class="ui-button primary" type="submit">搜索</button>
+          </form>
+          <div class="ui-toolbar filter-line">
+            <select class="ui-input" id="system" aria-label="来源系统"></select>
+            <label><input class="ui-input" type="checkbox" id="excluded" />包含已排除项</label>
+          </div>
+        </div>
+        <div id="list" class="scroller" aria-label="资产列表"></div>
+        <div class="ui-toolbar pager">
+          <span id="range" role="status"></span>
+          <button class="ui-button" id="previous" disabled>上一页</button>
+          <button class="ui-button" id="next" disabled>下一页</button>
+        </div>
+      </aside>
+      <section id="detail" class="ui-panel panel" aria-label="资产详情"></section>
+    </main>
+    <div id="boot" class="ui-empty message" role="status">正在加载资产目录…</div>
+    <footer>
+      <span>仅查看元数据和合成样例，不含真实业务行。候选关系需核实，图中连线不证明实际传值。</span>
+      <span id="totals"></span>
+    </footer>
+    <dialog class="ui-dialog" id="inspector" aria-labelledby="dialog-heading">
+      <header class="ui-toolbar">
+        <h2 id="dialog-heading"></h2>
+        <button class="ui-button" id="dismiss" autofocus>关闭</button>
+      </header>
+      <div class="dialog-body scroller" id="dialog-body"></div>
+    </dialog>
+  </body>
+</html>

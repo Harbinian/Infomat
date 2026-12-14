@@ -165,9 +165,17 @@ async function master() {
   };
   const actor = { personId: '1', accountId: '2', canConfirmInventory: true, categoryGrants: ['inventory'] };
   let edition;
+  const mapping = { accountSet: '333', erpCode: '0003', basis: 'synthetic' };
+  let matches = [];
   const pool = memoryPool(async (sql, args = []) => {
     if (sql.startsWith('SET TRANSACTION')) return [];
     if (sql.includes('FROM enterprise_inventory_rules')) return [[rule]];
+    if (edition && sql.includes('FROM enterprise_inventory WHERE code=?'))
+      return [args[0] === edition.objectKey ? [{ code: edition.objectKey }] : []];
+    if (sql.includes('FROM enterprise_inventory_erp m')) {
+      assert.deepEqual(args, [edition.objectKey, '333']);
+      return [matches];
+    }
     if (sql.includes('FROM enterprise_inventory')) return [[]];
     if (sql.startsWith('INSERT INTO enterprise_editions')) {
       const [id, category, objectKey, version, title, rowCount, , content_json] = args;
@@ -202,7 +210,7 @@ async function master() {
       access: async () => actor,
     })
   );
-  await withApi('mdm-platform', createServer(app), async (api) => {
+  await withApi('mdm-platform', createServer(app), async (api, validators) => {
     const input = {
       name: '样本件',
       categoryName: '演练件',
@@ -219,6 +227,17 @@ async function master() {
     assert(!edition);
     const receipt = await api(route + '/confirm', { body: submit });
     assert.equal(receipt.code, 'TEST001');
+    const lookup = route + '/{code}/mappings/333';
+    const stock = { code: receipt.code };
+    await api(lookup, { params: { code: 'unknown' }, expect: 404 });
+    assert.deepEqual(await api(lookup, { params: stock }), { ...stock, rows: [] });
+    matches = [{ ...stock, ...mapping, reverseCount: 1 }];
+    assert.deepEqual(await api(lookup, { params: stock }), { ...stock, rows: [mapping] });
+    const validate = validators.getApiMasterEditionsInventoryCodeMappings333_response200;
+    for (const rows of [[{ ...mapping, accountSet: '444' }], [mapping, mapping], matches])
+      assert.ok(!validate({ ...stock, rows }));
+    matches[0].reverseCount = 2;
+    await api(lookup, { params: stock, expect: 409 });
     const list = await api(base, { query: { category: 'inventory' } });
     assert.equal(list.rows[0].id, receipt.editionId);
     const params = { id: receipt.editionId };
@@ -230,6 +249,7 @@ async function master() {
     actor.categoryGrants = [];
     await api(download, { params, query, expect: 404 });
     actor.canConfirmInventory = false;
+    await api(lookup, { params: stock, expect: 403 });
     await api(route + '/preview', { body: input, expect: 403 });
   });
 }

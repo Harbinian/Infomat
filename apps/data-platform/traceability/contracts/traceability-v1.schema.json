@@ -1,0 +1,650 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:infomat:traceability:1.0.0",
+  "title": "Quality traceability read model",
+  "version": "1.0.0",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/SerialResponse"
+    },
+    {
+      "$ref": "#/$defs/BatchResponse"
+    },
+    {
+      "$ref": "#/$defs/SupplierResponse"
+    },
+    {
+      "$ref": "#/$defs/Failure"
+    }
+  ],
+  "$defs": {
+    "Symbol": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 96,
+      "format": "infomat-symbol",
+      "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+    },
+    "Time": {
+      "type": "string",
+      "format": "date-time",
+      "minLength": 24,
+      "maxLength": 24,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "Trace": {
+      "type": "string",
+      "format": "uuid",
+      "minLength": 36,
+      "maxLength": 36,
+      "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+    },
+    "Position": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "Text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^\\S(?:[^\\u0000-\\u001f]*\\S)?(?![\\s\\S])",
+      "not": {
+        "pattern": "[\\u0000-\\u001f]"
+      }
+    },
+    "Unit": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^\\S(?:[^\\u0000-\\u001f]*\\S)?(?![\\s\\S])",
+      "not": {
+        "pattern": "[\\u0000-\\u001f]"
+      }
+    },
+    "Reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^\\S(?:[^\\u0000-\\u001f]*\\S)?(?![\\s\\S])",
+      "not": {
+        "pattern": "[\\u0000-\\u001f]"
+      }
+    },
+    "Measurement": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/Text"
+        }
+      ]
+    },
+    "Meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "traceId",
+        "contract",
+        "revision",
+        "asOf",
+        "mode",
+        "position"
+      ],
+      "properties": {
+        "traceId": {
+          "$ref": "#/$defs/Trace"
+        },
+        "contract": {
+          "const": "1.0.0"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "asOf": {
+          "$ref": "#/$defs/Time"
+        },
+        "mode": {
+          "enum": [
+            "current",
+            "snapshot"
+          ]
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        }
+      }
+    },
+    "Parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value",
+        "unit"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/Text"
+        },
+        "value": {
+          "$ref": "#/$defs/Measurement"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      }
+    },
+    "Node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nodeId",
+        "kind",
+        "code",
+        "details",
+        "eventId",
+        "position",
+        "at"
+      ],
+      "properties": {
+        "nodeId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "kind": {
+          "enum": [
+            "supplier",
+            "material-lot",
+            "operation",
+            "finished"
+          ]
+        },
+        "code": {
+          "$ref": "#/$defs/Text"
+        },
+        "details": {
+          "type": "object"
+        },
+        "eventId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "at": {
+          "$ref": "#/$defs/Time"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "supplier"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "details": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "supplierId"
+                ],
+                "properties": {
+                  "supplierId": {
+                    "$ref": "#/$defs/Text"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "material-lot"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "details": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "batch"
+                ],
+                "properties": {
+                  "batch": {
+                    "$ref": "#/$defs/Text"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "operation"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "details": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "orderId",
+                  "operation",
+                  "personId",
+                  "equipmentId",
+                  "toolingId",
+                  "parameters"
+                ],
+                "properties": {
+                  "orderId": {
+                    "$ref": "#/$defs/Symbol"
+                  },
+                  "operation": {
+                    "$ref": "#/$defs/Symbol"
+                  },
+                  "personId": {
+                    "$ref": "#/$defs/Symbol"
+                  },
+                  "equipmentId": {
+                    "$ref": "#/$defs/Symbol"
+                  },
+                  "toolingId": {
+                    "$ref": "#/$defs/Symbol"
+                  },
+                  "parameters": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/Parameter"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "finished"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "details": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "batch",
+                  "serial"
+                ],
+                "properties": {
+                  "batch": {
+                    "$ref": "#/$defs/Text"
+                  },
+                  "serial": {
+                    "$ref": "#/$defs/Text"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to",
+        "kind",
+        "eventId",
+        "position",
+        "at"
+      ],
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "to": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "kind": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "eventId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "at": {
+          "$ref": "#/$defs/Time"
+        }
+      }
+    },
+    "Inspection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inspectionId",
+        "nodeId",
+        "characteristic",
+        "value",
+        "unit",
+        "personId",
+        "equipmentId",
+        "outcome",
+        "corrects",
+        "reason",
+        "eventId",
+        "position",
+        "at"
+      ],
+      "properties": {
+        "inspectionId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "nodeId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "characteristic": {
+          "$ref": "#/$defs/Text"
+        },
+        "value": {
+          "$ref": "#/$defs/Measurement"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "personId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "equipmentId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "outcome": {
+          "enum": [
+            "pass",
+            "fail",
+            "unconfirmed"
+          ]
+        },
+        "corrects": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Symbol"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Reason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eventId": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "at": {
+          "$ref": "#/$defs/Time"
+        }
+      },
+      "if": {
+        "properties": {
+          "corrects": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason": {
+            "$ref": "#/$defs/Reason"
+          }
+        }
+      }
+    },
+    "Failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "traceId",
+        "error"
+      ],
+      "properties": {
+        "traceId": {
+          "$ref": "#/$defs/Trace"
+        },
+        "error": {
+          "enum": [
+            "BAD_REQUEST",
+            "UNAUTHENTICATED",
+            "FORBIDDEN",
+            "NOT_FOUND",
+            "METHOD",
+            "STALE_CURSOR",
+            "RATE_LIMIT",
+            "UNAVAILABLE"
+          ]
+        }
+      }
+    },
+    "SerialResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "direction",
+        "nodes",
+        "edges",
+        "inspections"
+      ],
+      "properties": {
+        "root": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "direction": {
+          "const": "upstream"
+        },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        },
+        "inspections": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/Inspection"
+          }
+        }
+      }
+    },
+    "SerialResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meta",
+        "items"
+      ],
+      "properties": {
+        "meta": {
+          "$ref": "#/$defs/Meta"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/SerialResult"
+          }
+        }
+      }
+    },
+    "BatchResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "direction",
+        "nodes",
+        "edges",
+        "inspections"
+      ],
+      "properties": {
+        "root": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "direction": {
+          "const": "both"
+        },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        },
+        "inspections": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/Inspection"
+          }
+        }
+      }
+    },
+    "BatchResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meta",
+        "items"
+      ],
+      "properties": {
+        "meta": {
+          "$ref": "#/$defs/Meta"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/BatchResult"
+          }
+        }
+      }
+    },
+    "SupplierResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "direction",
+        "nodes",
+        "edges",
+        "inspections"
+      ],
+      "properties": {
+        "root": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "direction": {
+          "const": "downstream"
+        },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        },
+        "inspections": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/Inspection"
+          }
+        }
+      }
+    },
+    "SupplierResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meta",
+        "items"
+      ],
+      "properties": {
+        "meta": {
+          "$ref": "#/$defs/Meta"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/SupplierResult"
+          }
+        }
+      }
+    }
+  }
+}

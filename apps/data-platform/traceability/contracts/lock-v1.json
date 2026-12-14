@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "scope": "isolated",
+  "files": {
+    "openapi-v1.json": "72e08c37bb50c9ada5ad2e6d35c352912d47abbe43440755bdc9646a690f0f21",
+    "traceability-v1.schema.json": "c49d88b489a434cdfee05f7b9c0ee43231c38d0422b56381afd86a3347766d73",
+    "REVIEW.md": "7c6e020882f28cb58bc30bdd272ca3fbaa38bd2be5d1d4bd3539cd6dc72d0c19"
+  }
+}

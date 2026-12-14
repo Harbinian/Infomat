@@ -1,0 +1,390 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Infomat Kitting",
+    "version": "1.0.0",
+    "description": "Isolated read-only service. Unknown or repeated parameters and duplicate lines are invalid. Request-target limit 8192 after URL encoding. minPosition uses unsigned decimal digits without leading zeroes except 0."
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "paths": {
+    "/api/kitting/v1/line": {
+      "get": {
+        "operationId": "line",
+        "summary": "Read one order line in a warehouse",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Trace-ID",
+            "required": false,
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Trace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ledger",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "warehouse",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "minPosition",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one order line in a warehouse",
+            "headers": {
+              "Trace-ID": {
+                "required": true,
+                "schema": {
+                  "$ref": "kitting-v1.schema.json#/$defs/Trace"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "kitting-v1.schema.json#/$defs/Line"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BAD_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/FORBIDDEN"
+          },
+          "404": {
+            "$ref": "#/components/responses/NOT_FOUND"
+          },
+          "405": {
+            "$ref": "#/components/responses/METHOD"
+          },
+          "409": {
+            "$ref": "#/components/responses/STALE_CURSOR"
+          },
+          "429": {
+            "$ref": "#/components/responses/RATE_LIMIT"
+          },
+          "503": {
+            "$ref": "#/components/responses/UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/api/kitting/v1/batch": {
+      "get": {
+        "operationId": "batch",
+        "summary": "Read 1 to 100 unique order lines from one revision, preserving request order",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Trace-ID",
+            "required": false,
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Trace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ledger",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "warehouse",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96,
+              "format": "infomat-symbol",
+              "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "lines",
+            "required": true,
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 96,
+                "format": "infomat-symbol",
+                "description": "Only Unicode letters and numbers, underscore, dot, colon and hyphen. Exact, case-sensitive."
+              }
+            }
+          },
+          {
+            "in": "query",
+            "name": "minPosition",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read 1 to 100 unique order lines from one revision, preserving request order",
+            "headers": {
+              "Trace-ID": {
+                "required": true,
+                "schema": {
+                  "$ref": "kitting-v1.schema.json#/$defs/Trace"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "kitting-v1.schema.json#/$defs/Batch"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BAD_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/FORBIDDEN"
+          },
+          "404": {
+            "$ref": "#/components/responses/NOT_FOUND"
+          },
+          "405": {
+            "$ref": "#/components/responses/METHOD"
+          },
+          "409": {
+            "$ref": "#/components/responses/STALE_CURSOR"
+          },
+          "429": {
+            "$ref": "#/components/responses/RATE_LIMIT"
+          },
+          "503": {
+            "$ref": "#/components/responses/UNAVAILABLE"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    },
+    "responses": {
+      "BAD_REQUEST": {
+        "description": "BAD_REQUEST",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "UNAUTHENTICATED": {
+        "description": "UNAUTHENTICATED",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "FORBIDDEN": {
+        "description": "FORBIDDEN",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "NOT_FOUND": {
+        "description": "NOT_FOUND",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "METHOD": {
+        "description": "METHOD",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "STALE_CURSOR": {
+        "description": "STALE_CURSOR",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "RATE_LIMIT": {
+        "description": "RATE_LIMIT",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      },
+      "UNAVAILABLE": {
+        "description": "UNAVAILABLE",
+        "headers": {
+          "Trace-ID": {
+            "required": true,
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Trace"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "kitting-v1.schema.json#/$defs/Failure"
+            }
+          }
+        }
+      }
+    }
+  }
+}

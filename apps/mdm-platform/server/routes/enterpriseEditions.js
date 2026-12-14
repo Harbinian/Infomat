@@ -3,7 +3,7 @@ const multer = require('multer');
 const {requireAuth} = require('../auth');
 const { readEnterpriseAccess } = require('../enterpriseIdentity');
 const { editionPool, transaction, listEditions, readEdition, problem } = require('../enterpriseEditions');
-const { stockSetup,searchStocks,preview,confirm,mappings,registerMapping,listRules,recordRule } = require('../enterpriseEditionsInventory');
+const { stockSetup,searchStocks,preview,confirm,mappings,mappings333,registerMapping,listRules,recordRule } = require('../enterpriseEditionsInventory');
 const { exportSpreadsheet } = require('../publicationSpreadsheet');
 const {fileSetup,fileCategory,previewFile,confirmFile} = require('../enterpriseEditionsFiles');
 const {currentEmployees} = require('../enterpriseEditionsSync');
@@ -47,6 +47,7 @@ function createEditionRouter({pool, env=process.env, access=readEnterpriseAccess
   router.post('/inventory/preview',handle((db,actor,req) => preview(db,actor,req.body || {})));
   router.post('/inventory/confirm',handle((db,actor,req) => confirm(db,actor,req.body || {})));
   router.get('/inventory/:code/mappings',handle((db,actor,req) => mappings(db,actor,env,req.params.code)));
+  router.get('/inventory/:code/mappings/333',handle((db,actor,req) => mappings333(db,actor,env,req.params.code)));
   router.post('/inventory/:code/mappings',handle((db,actor,req) => registerMapping(db,actor,env,req.params.code,req.body || {})));
   router.get('/',handle((db,actor,req) => listEditions(db,actor.categoryGrants,req.query.category)));
   const download = load => handle(async (db,actor,req) => {

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:infomat:inventory:1.0.0",
+  "title": "Inventory supply",
+  "version": "1.0.0",
+  "oneOf": [
+    {"$ref":"#/$defs/ItemResponse"},{"$ref":"#/$defs/Page"},
+    {"$ref":"#/$defs/Changes"},{"$ref":"#/$defs/Notification"},{"$ref":"#/$defs/Failure"}
+  ],
+  "$defs": {
+    "Text":{"type":"string","minLength":1,"maxLength":255,"pattern":"\\S"},
+    "Time":{"type":"string","format":"date-time","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"},
+    "Trace":{"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"},
+    "Revision":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "Cursor":{"type":["string","null"],"pattern":"^[A-Za-z0-9_-]{20,512}$"},
+    "Item":{
+      "type":"object","additionalProperties":false,
+      "required":["code","name","category","specification","unit","status","version","updatedAt"],
+      "properties":{
+        "code":{"$ref":"#/$defs/Text"},"name":{"$ref":"#/$defs/Text"},"category":{"$ref":"#/$defs/Text"},
+        "specification":{"type":["string","null"],"maxLength":255,"pattern":"\\S"},
+        "unit":{"type":"string","minLength":1,"maxLength":64,"pattern":"\\S"},
+        "status":{"enum":["enabled","disabled"]},"version":{"type":"integer","minimum":1,"maximum":9007199254740991},
+        "updatedAt":{"$ref":"#/$defs/Time"}
+      }
+    },
+    "Meta":{
+      "type":"object","additionalProperties":false,
+      "required":["traceId","contract","revision","asOf","mode"],
+      "properties":{
+        "traceId":{"$ref":"#/$defs/Trace"},"contract":{"const":"1.0.0"},"revision":{"$ref":"#/$defs/Revision"},
+        "asOf":{"$ref":"#/$defs/Time"},"mode":{"enum":["current","snapshot"]}
+      }
+    },
+    "ItemResponse":{"type":"object","additionalProperties":false,"required":["meta","item"],
+      "properties":{"meta":{"$ref":"#/$defs/Meta"},"item":{"$ref":"#/$defs/Item"}}},
+    "Page":{"type":"object","additionalProperties":false,"required":["meta","items","next"],
+      "properties":{"meta":{"$ref":"#/$defs/Meta"},"items":{"type":"array","maxItems":100,"items":{"$ref":"#/$defs/Item"}},"next":{"$ref":"#/$defs/Cursor"}}},
+    "Notification":{"type":"object","additionalProperties":false,"required":["contract","traceId","eventId","kind","item"],
+      "properties":{"contract":{"const":"1.0.0"},"traceId":{"$ref":"#/$defs/Trace"},"eventId":{"$ref":"#/$defs/Revision"},
+        "kind":{"enum":["created","changed","disabled"]},"item":{"$ref":"#/$defs/Item"}}},
+    "Changes":{"type":"object","additionalProperties":false,"required":["meta","changes","next"],
+      "properties":{"meta":{"$ref":"#/$defs/Meta"},"changes":{"type":"array","maxItems":100,"items":{"$ref":"#/$defs/Notification"}},"next":{"$ref":"#/$defs/Cursor"}}},
+    "Failure":{"type":"object","additionalProperties":false,"required":["traceId","error"],
+      "properties":{"traceId":{"$ref":"#/$defs/Trace"},"error":{"enum":["BAD_REQUEST","UNAUTHENTICATED","FORBIDDEN","NOT_FOUND","METHOD","STALE_CURSOR","RATE_LIMIT","UNAVAILABLE"]}}}
+  }
+}

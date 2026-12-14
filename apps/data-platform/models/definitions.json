@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "mappings": [
+    { "source": "production-reference", "code": "ITEM-01", "masterId": "DEMO-M01", "ownerDepartment": "A" },
+    { "source": "production-reference", "code": "ITEM-02", "masterId": "DEMO-M02", "ownerDepartment": "B" },
+    { "source": "inventory-class", "code": "ITEM-01", "masterId": "DEMO-M01", "ownerDepartment": "A" },
+    { "source": "inventory-class", "code": "ALIAS-01", "masterId": "DEMO-M01", "ownerDepartment": "A" },
+    { "source": "inventory-class", "code": "ITEM-02", "masterId": "DEMO-M02", "ownerDepartment": "B" }
+  ],
+  "dwd": [
+    {
+      "id": "production", "name": "生产核对明细", "source": "production-reference", "code": "itemCode",
+      "columns": ["productionReference", "itemCode", "kfuQuantity", "mesQuantity"],
+      "sensitive": ["productionReference", "itemCode"]
+    },
+    {
+      "id": "inventory", "name": "存货分类明细", "source": "inventory-class", "code": "itemCode",
+      "columns": ["itemCode", "itemName", "className"], "sensitive": ["itemCode", "itemName"]
+    }
+  ],
+  "tags": [
+    {
+      "id": "differenceTag", "name": "投产数量有差异", "version": "1.0.0", "unit": "布尔值", "status": "synthetic",
+      "definition": "演练中，同一核对行的 KFU 与勤哲投产数量不相等时标为真。只提示差异，不判断哪一方正确。",
+      "source": "production", "dimensions": ["ownerDepartment"], "fields": ["kfuQuantity", "mesQuantity"],
+      "op": "notEqual"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "rowCount", "name": "核对行数", "version": "1.0.0", "unit": "行", "status": "synthetic",
+      "definition": "演练中，各部门完成来源核对且取得统一标识的生产明细行数。",
+      "source": "production", "dimensions": ["ownerDepartment"], "fields": ["masterId"], "op": "count"
+    },
+    {
+      "id": "differenceCount", "name": "数量差异行数", "version": "1.0.0", "unit": "行", "status": "synthetic",
+      "definition": "演练中，各部门核对行内投产数量有差异标签为真的行数。",
+      "source": "production", "dimensions": ["ownerDepartment"], "fields": ["differenceTag"], "op": "countTrue"
+    },
+    {
+      "id": "itemCount", "name": "存货种数", "version": "1.0.0", "unit": "种", "status": "synthetic",
+      "definition": "演练中，按部门和分类名称分组后，对同组存货的统一标识去重计数。",
+      "source": "inventory", "dimensions": ["ownerDepartment", "className"], "fields": ["masterId"], "op": "countDistinct"
+    }
+  ],
+  "dws": [
+    {
+      "id": "production-totals", "name": "部门生产核对汇总", "source": "production",
+      "dimensions": ["ownerDepartment"], "metrics": ["rowCount", "differenceCount"]
+    },
+    {
+      "id": "inventory-totals", "name": "部门存货分类汇总", "source": "inventory",
+      "dimensions": ["ownerDepartment", "className"], "metrics": ["itemCount"]
+    }
+  ],
+  "ads": [
+    {
+      "id": "production-detail", "name": "生产核对明细", "source": "production",
+      "columns": ["ownerDepartment", "masterId", "productionReference", "itemCode", "kfuQuantity", "mesQuantity", "differenceTag"]
+    },
+    {
+      "id": "production-summary", "name": "生产核对汇总", "source": "production-totals",
+      "columns": ["ownerDepartment", "rowCount", "differenceCount"]
+    },
+    {
+      "id": "inventory-directory", "name": "存货分类目录", "source": "inventory",
+      "columns": ["ownerDepartment", "masterId", "itemCode", "itemName", "className"]
+    },
+    {
+      "id": "inventory-summary", "name": "存货分类汇总", "source": "inventory-totals",
+      "columns": ["ownerDepartment", "className", "itemCount"]
+    }
+  ]
+}

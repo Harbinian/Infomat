@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "scope": "isolated",
+  "files": {
+    "inventory-v1.schema.json": "2d48811ddfbf9ee01e4fcb2ac188e7cd9bf7210ea2f7e0f0b81a2aacddcb038b",
+    "openapi-v1.json": "3f0ed8b0b19ac130a233902ada866c851b9eb9a6a6ee0aaa46874adba2fbf27b",
+    "REVIEW.md": "fd5c60e760e4579df9cb65cba53cca2016159ae9bcc95cee6da721f3cccf9b67"
+  }
+}

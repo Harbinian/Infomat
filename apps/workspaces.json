@@ -139,13 +139,13 @@
     {
       "id": "data-platform",
       "title": "共享数据中台",
-      "kind": "service",
+      "kind": "offline",
       "root": "apps/data-platform",
       "main": "cli.mjs",
       "routes": [],
       "input": "数据地图与字段血缘的固定结构快照、隔离接入契约、离线变更消息和版本化模型",
       "output": "资产目录、影响分析、分层批次、质量记录、独立只读网关联测和更正事务回执",
-      "limit": "只在本机处理。网关与更正接口分开联测，使用合成记录。无正式采集、业务写入或生产授权。",
+      "limit": "工作台在本机 Edge 内查阅，无独立监听。网关与更正接口分开联测，使用合成记录。无正式采集、业务写入或生产授权。",
       "verify": "在仓库根运行 node apps/data-platform/cli.mjs verify，再按应用说明复核批次、血缘、权限与审计。"
     },
     {

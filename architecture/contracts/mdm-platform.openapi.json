@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "mdm-platform",
-    "version": "2.0.0"
+    "version": "2.1.0"
   },
   "x-port": 3000,
   "x-sources": [
@@ -25,7 +25,7 @@
     "apps/mdm-platform/server/mysqlRuntimeSchema.js",
     "apps/mdm-platform/server/processV7M0Baseline.js"
   ],
-  "x-signature": "286c73a9d15f919977e333ecf61da5fe6a118e4d6d04f11e6e14ebff8cfd72a3",
+  "x-signature": "0b5b0d61cc829e4eed998253b35b41f21461028b1ded1683b58fde3a5f9854f6",
   "paths": {
     "/api/health": {
       "get": {
@@ -1777,6 +1777,190 @@
                     }
                   },
                   "required": ["rows"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/master/editions/inventory/{code}/mappings/333": {
+      "get": {
+        "operationId": "getApiMasterEditionsInventoryCodeMappings333",
+        "description": "仅查询 333 账套。需要存货确认或账套对应权限。存货存在且查无对应记录时返回空数组。",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Zero or one verified mapping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "rows": {
+                      "type": "array",
+                      "maxItems": 1,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountSet": {
+                            "type": "string",
+                            "const": "333"
+                          },
+                          "erpCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "basis": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255
+                          }
+                        },
+                        "required": ["accountSet", "erpCode", "basis"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["code", "rows"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Mapping conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid inventory code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Query failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "error"],
+                  "additionalProperties": false
                 }
               }
             }
