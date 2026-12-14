@@ -1,6 +1,20 @@
 # scripts 目录说明
 
-本机专项及隔离夹具按工作目录列在 `.local-tests/commands.json`。选择与目标服务或兼容格式对应的命令，先核对脚本及其运行条件。
+按[仓库级脚本入口](AGENTS.md)核对操作范围。命令从仓库根执行，先查当前 `package.json` 与实际脚本。本机专项和隔离夹具查 `.local-tests/commands.json`，历史别名不保证存在对应 npm 命令。
+
+## 门户与增量质量检查
+
+以下门户、质量检查及工作空间命令使用当前工作区的工具。新检出先核对根脚本及配套文件，未跟踪的入口不会随 Git 分发。本机工作流 `.github/workflows/quality.yml` 使用 Node.js 24.22.1，按仓库根、`apps/order-reconciliation-service`、`apps/mdm-platform`、`apps/mdm-platform/frontend`、`apps/process-review-service`、`pmo/gantt-react`、`apps/structured-output-service` 各自的锁文件安装依赖。已有开发环境先核对依赖，避免覆盖在用目录。
+
+暂存检查比较 HEAD 与 Git 索引。架构检查读取索引中的 `architecture/domains.json` 和 `apps/infomat-portal/portal-catalog.json`。存在暂存文件时，前端项目检查还读取索引中的 `tsconfig.json`。仅在工作区具备这些文件不能满足暂存检查。缺少基线时记录缺项和已完成的专项检查，不为通过检查而暂存无关改动。工作树预演、单项检查与完整钩子的结果分别报告。
+
+| 命令 | 输入、产出和适用范围 |
+| --- | --- |
+| `npm run release:catalog -- --plan` | 只读比对 8080 当前容器、挂载文件、三项 HTTP 响应和工作区目录。取得目录发布授权后才使用[门户说明](../apps/infomat-portal/README.md)中“正式目录同步与回退”的 `--apply`，只更新该实例的目录副本 |
+| `npm run sync:foundation` | 按本机 `packages/foundation/README.md` 将组件、令牌和共用模块复制到相应部署目录。加 `-- --check` 只校验 |
+| `node scripts/check-app-contracts.mjs --base HEAD --generate` | 比对 HEAD 和本地工作区并生成应用契约客户端。核对已提交的版本用 `--committed --base REF`，其中 REF 为合并基准。三种模式分别见本机 `architecture/contracts/README.md` 的“检查和生成” |
+
+本机维护说明见 `apps/WORKSPACES.md`。本机有对应测试时，从仓库根执行 `node --test scripts/workspaces.test.mjs`。离线检查不替代运行证据。
 
 ## 编制与格式兼容
 
@@ -39,18 +53,15 @@
 | `smoke-information-collection.mjs` | 检查两个端口健康状态、登录边界和独立 Cookie 名 | 运行中的 4000/4001 | 只读烟测，不输出凭据 |
 | `invoke-information-collection-migration.ps1` | 执行信息表收集 schema 的 dry-run、apply 或 check | 固定配置、本机数据库凭据、现有身份表 | dry-run/check 只读；apply 仅创建或升级 `collection_*` 表 |
 
-按操作范围选择命令。
+以下命令按任务单独选择。4000/4001 按[应用边界](../apps/information-collection-service/AGENTS.md#修改边界)暂缓开发与正式启用，用户明确恢复后再按授权范围办理。模式检查、迁移预演与启动均需核对数据库目标。应用迁移会写库，不能作为普通测试执行。
 
-
-```bash
-npm run migrate:information-collection:dry-run
-npm run migrate:information-collection:apply
-npm run check:information-collection-schema
-npm run start:information-collection
-npm run verify:norms-source-mapping
-npm run build:pmo-task-data
-npm run sync:process-governance -- --check-env
-```
+| 用途 | 命令与副作用 |
+|---|---|
+| 信息收集预演与检查 | `npm run migrate:information-collection:dry-run` 或 `npm run check:information-collection-schema`，读取指定库 |
+| 信息收集迁移 | `npm run migrate:information-collection:apply`，写入前核实预演、目标授权和可恢复备份 |
+| 信息收集启动 | `npm run start:information-collection` 同时操作 4000 与 4001 |
+| 历史映射核验 | `npm run verify:norms-source-mapping` 写报告及中间文件。可用 `-- --report=<新文件> --out-dir=<新目录>` 指定本次输出位置 |
+| PMO 任务生成 | `npm run build:pmo-task-data` 按[授权的数据更新流程](../pmo/AGENTS.md#数据更新流程)写入六份派生文件，仅读取核对时执行 `node scripts/check-pmo-task-data.mjs` |
 
 `npm run sync:process-governance -- --check-env` 只输出五项 MySQL 配置的脱敏布尔状态，不读取快照、不连接数据库。缺失配置返回非零。旧展示读模型的兼容维护必须显式选定快照；仅规划时不需要数据库配置，也不会启动导入器：
 
@@ -87,7 +98,7 @@ npm run build:work-role-data -- --legacy-display `
 
 ## 3000 与 PMO 的运行入口
 
-3000 使用[应用运行说明](../apps/mdm-platform/README.md)中的 `service:start`、`service:check` 和 `/api/ready`。PMO 按[前端说明](../pmo/gantt-react/README.md)启动，核对页面与任务清单。选择对应服务的端口和配置。
+3000 的构建、启动、依赖核对和正式启用条件见[应用运行说明](../apps/mdm-platform/README.md#本地准备及正式启用条件)。Windows 本机维护工具 `service:start`、`service:check` 定位固定实例，使用前核对授权、端口和配置。PMO 按[看板说明](../pmo/gantt-react/README.md#快速开始)区分开发服务与 5173 容器，核对页面与任务清单。
 
 旧联合启动器会初始化结构、调用旧账号测试并结束监听进程，已退出仓库命令。原脚本以文本保留在 [历史启动器](history/retired-development-start/scripts/start-infomat-services.ps1.txt)。
 
@@ -101,7 +112,7 @@ npm run build:work-role-data -- --legacy-display `
 |---|---|---|---|
 | `check-codex-context.mjs`、`test-codex-context.mjs` | 校验 Codex 根入口、局部入口注册、UTF-8 字节预算、指令链、应用细节泄漏和重复提示 | 根 `AGENTS.md`、`DIRECTORY_OWNERSHIP.md` 注册块和各局部 `AGENTS.md`；夹具测试使用系统临时目录 | 上下文检查只输出结果；不写仓库文件、不连接数据库、不启动服务 |
 | `check-dcm-bbm.mjs` | 校验DCM/BBM规则、部门映射、跨部门证据和驾驶舱数据；已识别流程治理结构块v1的L3/A1计数 | `docs/contracts/dcm-bbm-contract.json`、`docs/norms/`、PMO驾驶舱 | 默认写 `docs/reports/dcm-bbm-quality-report.md`；`--report=...` 可覆盖，`--no-fail` 仅用于历史问题汇总，不是当前治理门禁通过 |
-| `verify-norms-source-mapping.mjs` | 只读盘点 `docs/norms` 源文件和部门映射表，核验 DCM/BBM 证据字段能否回到源文件编号、制度或表单名称、条款/表格/摘录位置 | `docs/contracts/dcm-bbm-contract.json`、`docs/norms/` | 写 `docs/reports/{日期}-norms-source-mapping-verification.md` 和 `artifacts/norms-source-mapping-verify/<run-id>/`，不写数据库，不修改映射基线 |
+| `verify-norms-source-mapping.mjs` | 盘点 `docs/norms` 源文件和部门映射表，核验 DCM/BBM 证据字段能否回到源文件编号、制度或表单名称、条款/表格/摘录位置 | `docs/contracts/dcm-bbm-contract.json`、`docs/norms/` | 默认写 `docs/reports/{日期}-norms-source-mapping-verification.md` 和 `artifacts/norms-source-mapping-verify/<run-id>/`，不写数据库，不修改映射基线 |
 | `audit-a1-transfer-evidence.mjs` | 审计 A1 跨部门输入 / 输出证据 | `docs/contracts/dcm-bbm-contract.json`、`docs/norms/` | 默认写 `docs/reports/{日期}-a1-transfer-evidence-audit.md`；`--no-write` 可只读运行 |
 | `ocr-source.mjs` | 对扫描 PDF 和图片源文件生成 OCR 待确认证据中间件；PaddleOCR 不可用时登记待复核 | `docs/norms/` 或指定文件/目录下的 PDF/图片 | 默认写 `artifacts/ocr/<run-id>/`；可显式写 `build/ocr/`，但不生成流程结论 |
 | `test-ocr-source.mjs` | 校验 OCR 包装脚本的输出边界、复核登记和非结论化规则 | 一个扫描 PDF 样例 | 每次写新的被忽略目录 `artifacts/ocr/test-ocr-source-<随机值>/`，不清理旧批次 |
@@ -152,7 +163,7 @@ node scripts/process-governance/validate-chain.mjs --registry scripts/process-go
 
 省略 `--out` 时向标准输出写完整 JSON。指定输出时，CLI 仅新建报告或原子替换同链报告。退出码 `0` 表示本次所有检查项通过，`1` 表示存在冲突，`2` 表示输入、原生校验或输出失败，`3` 表示无已证实冲突但有证据缺口。输入失败信息写入标准错误，调用方应先读取本次退出码，再消费报告。可用 `python .local-tests/test-process-chain.py` 在临时目录运行本机合成回归。
 
-**文件合同。** `registry` 定义对象、字段语义类型及兼容的本地类型名、角色别名、系统、状态机和职责分离政策。企业组织与人员仍以 MDM 目录为准。试点文件中的别名、类型及对象映射均为候选。已有经确认的治理记录可在 `basis.source` 或具体规则的 `source` 引用。外部业务政策的确认由有权主体提供。校验器只消费声明，不验证签批人身份。
+**文件合同。** `registry` 定义对象、字段语义类型及兼容的本地类型名、角色别名、系统、状态机和职责分离政策。行政人事在 3130 维护组织和员工资料，3000 读取生效目录并按授权发放。确认与交接见[职责分工](../apps/README.md#职责分工)。试点文件中的别名、类型及对象映射均为候选。已有经确认的治理记录可在 `basis.source` 或具体规则的 `source` 引用。外部业务政策的确认由有权主体提供。校验器只消费声明，不验证签批人身份。
 
 `manifest` 固定 registry 的 ID、修订和文件 SHA-256，并固定每份流程的路径、原生版本、`process_ref` 与文件 SHA-256。修订输入后需重新核对绑定及摘要。对象、字段和节点按稳定标识绑定，同名文本只作提示。`bindings.*.complete` 表示对本次全局字段集合是否已完整盘点该局部对象。`role_catalog_complete` 表示岗位别名表是否封闭。候选字典或候选 manifest 下，依赖业务解释的结果进入 `insufficient`，同时保留可算出的 `candidate_result`。原始标识失效、原生枚举非法、重复绑定等输入错误直接拒绝本次校验。
 

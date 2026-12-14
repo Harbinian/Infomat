@@ -2,7 +2,7 @@
 
 测试脚本及夹具仅留本机。本机专项按本应用 `package.json` 的已注册命令和实际存在的测试脚本选择。仓库根 `.local-tests/commands.json` 收录已核验的本机入口，仅在核对工作目录、依赖及隔离条件后执行。
 
-3001 独立编制和检查单个流程，用户主动下载未审核的 JSON 草稿并人工交接。当前 3000 主数据平台已撤下流程评审入口。重构前的平台工作台曾复用本应用的编辑器和校验模块，旧文件与技术兼容条件见[历史编制合同](../mdm-platform/PROCESS_AUTHORING.md)。3001 的部署和恢复见[本应用运行记录](#运行与发布记录)。
+3001 独立编制和检查单个流程，用户主动下载未审核的 JSON 草稿并人工交接。跨部门联合评审由 3090 独立办理，确认主体与交接见[职责分工](../README.md#职责分工)。当前 3000 主数据平台已撤下流程评审入口。重构前的平台工作台曾复用本应用的编辑器和校验模块，旧文件与技术兼容条件见[历史编制合同](../mdm-platform/PROCESS_AUTHORING.md)。3001 的部署和恢复见[本应用运行记录](#运行与发布记录)。
 
 ## 部门和岗位选择
 
@@ -84,7 +84,7 @@ V8与MDM平台的只读兼容专项会引用MDM平台校验模块。在未安装
 - 非法操作和节点类型变更会提示影响，保留原关系和未应用输入；结构检查与草稿下载继续分离。失败导入不替换当前草稿，原文件不修改。
 - 重构前的 MDM 接收端按原生版本核验 V9、V8 和 V7，原文件和接口合同保留供兼容检查。当前 3000 业务入口及数据职责见[企业主数据平台说明](../mdm-platform/README.md)。
 
-本机V8专项为 `node scripts/test-v8-decision-data.js`；`node scripts/test-v8-decision-data.js [用户JSON路径]` 只读取源文件，专项复现在内存中进行；实际浏览器场景见 `scripts/v8-decision-data-browser-scenario.js`，须先向隔离候选导入测试副本。核查旧版 MDM 接收兼容时，可另以 `TEST_PROCESS_FORMAT=process-governance-v8` 执行 `scripts/test-process-v7-preview-review.js`。这些检查不连接正式数据库，也不代表业务验收。
+本机V8专项为 `node scripts/test-v8-decision-data.js`；`node scripts/test-v8-decision-data.js [用户JSON路径]` 只读取源文件，专项复现在内存中进行；实际浏览器场景见 `scripts/v8-decision-data-browser-scenario.js`，须先向隔离候选导入测试副本。这些检查不连接正式数据库，也不代表业务验收。旧版 MDM 接收端的专项须另核对相应版本的脚本与依赖，不能从 3001 的检查结果推定已验证接收。
 
 V9专项检查为 `node ../../scripts/process-governance/test-v9-validator.js`、`node scripts/test-v9-authoring.mjs`、`node scripts/test-v9-data-availability.js`。发布前须核对 3001 目标摘要及回退条件；旧服务不能读取V9时，由用户保留V9原件、恢复旧版本备份或改用受支持候选工具，不生成有损降级文件。当前无兼容截止日期，移除旧格式须另行决定。
 

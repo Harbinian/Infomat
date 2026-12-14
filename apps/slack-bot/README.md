@@ -2,7 +2,7 @@
 
 把 Claude Code CLI 接入 Slack：同事在频道里 `@机器人` 或私聊提问，机器人在 Infomat 仓库内检索材料后用中文作答。
 
-> **默认只读**：所有人只加载 `Read`、`Grep`、`Glob` 三个工具，Bash / Edit / Write 等具备执行或写入能力的工具**根本不存在**，而非仅靠提示词约束。只有 `BOT_WRITE_USERS` 里列出的 Slack 用户能拿到写入档。机器人不联网。
+> **默认只读**。每条消息按提问者本人选择权限。只读档仅向 Claude Code 提供 `Read`、`Grep`、`Glob`。仅列在 `BOT_WRITE_USERS` 的用户进入写入档。机器人连接 Slack 和配置的模型端点，仓库检索在本机或容器内进行。
 
 ## 1. 运行前提
 
@@ -36,14 +36,14 @@
 
 ```bash
 cd apps/slack-bot
-cp .env.example .env      # 填入两个 Slack token
+[ -f .env ] || cp .env.example .env  # Only initialize a missing file. Configure credentials privately.
 npm install
 npm start                 # 前台运行，Ctrl+C 停止
 ```
 
-启动后会打印工作目录、代理、模型通道、白名单状态和 Slack 身份，并输出 `✓ Socket Mode 已连接`。
+启动后核对工作目录、代理、模型通道、访问名单启用状态及 Socket Mode 连接状态。排障时只记录必要的脱敏结果。
 
-冒烟验证：在 Slack 里私聊机器人发一句 `这个仓库是做什么的？`，应看到「正在查阅仓库材料…」被替换为答案。
+已获准使用测试频道或私聊并发送测试消息时，可提问“这个仓库是做什么的？”，核对占位消息是否更新为答案。
 
 ## 3.1 容器化部署（推荐）
 
@@ -55,28 +55,28 @@ docker compose logs -f          # 看启动日志
 docker compose ps               # 应显示 Up (healthy)
 ```
 
-停止与卸载：
+获准停止并移除容器时保留命名卷。删除卷会影响会话、心跳、CLI 状态及仓库镜像，须另核授权和恢复条件。
 
 ```bash
 docker compose down             # 停止并删除容器（命名卷保留）
-docker compose down -v          # 连命名卷一起删（会话记忆清零）
+# Preserve named volumes.
 ```
 
 ### 与直接运行的区别
 
 | 项 | 直接运行 | 容器 |
 |---|---|---|
-| 仓库路径 | `E:/CA001/Infomat` | 挂载到 `/repo`，**只读** |
-| 只读保证 | 仅靠工具集限制 | 工具集限制 + 内核级 `:ro` 拦截 |
+| 仓库路径 | 只读档用 `BOT_WORKDIR`，写入档用 `BOT_WRITE_WORKDIR`，未单设时沿用工作目录 | 只读档访问镜像卷 `/repo`，写入档访问宿主仓库 `/repo-write` |
+| 只读档保护 | 工具集和执行账号的文件权限 | 只读工具集及 `/repo:ro`。同一容器还挂载了可写的 `/repo-write` |
 | 代理 | `HTTP(S)_PROXY` 环境变量 | `BOT_PROXY=http://host.docker.internal:7892` |
-| Claude CLI | 宿主机 Windows 版 | 镜像内 Linux 版，版本号对齐 |
-| 会话记忆 | `apps/slack-bot/sessions.json` | 命名卷 `slack-bot-state` |
+| Claude CLI | 宿主机 PATH 指向的版本 | 构建时按 `CLAUDE_CODE_VERSION` 安装，版本与宿主机分别核对 |
+| 会话状态 | 默认 `apps/slack-bot/sessions.json` | `slack-bot-state` 卷存放会话映射和心跳，`slack-bot-claude-home` 卷保留 CLI 状态 |
 | 健康检查 | 无 | 心跳文件 + Socket Mode 连接状态 |
 
 ### 三个容器特有的坑
 
 1. **`read_only: true` 会锁死 `/tmp`**，而 Claude Code 需要创建 `/tmp/claude-<uid>`，表现为 `EROFS: read-only file system`。已用 `tmpfs: /tmp` 单独放开。
-2. **`.env` 里的 `ANTHROPIC_AUTH_TOKEN` 仍是模板占位符**。宿主机上它被用户级环境变量盖住（Node 的 `--env-file` 不覆盖已存在的变量），所以一直没暴露；容器里没有系统环境变量，会直接 401。`compose.yaml` 的 `environment` 段从宿主机同名变量注入真实值，**密钥不进文件**。若宿主机没有该变量，机器人会在启动时直接失败并说明原因。
+2. 容器通过 [Compose 配置](compose.yaml) 的 `environment` 接收运行环境提供的 `ANTHROPIC_AUTH_TOKEN`。凭据由维护者管理，核对配置入口与运行结果即可，不读取私有配置、打印值或将凭据写入仓库。
 3. **构建期同样需要代理**，且不能用 `127.0.0.1`（构建容器里那是它自己）。已通过 build args 传入 `host.docker.internal` 形式。
 
 ### 开机自启
@@ -182,7 +182,7 @@ docker inspect --format '{{range .Mounts}}{{println .Destination .Type .RW}}{{en
 默认**所有人只读**。给特定的人开写入：
 
 1. 查自己的 Slack 用户 ID：点自己头像 → 个人资料 → 右上角 `⋯` → 复制成员 ID（形如 `U01ABC2DEF3`）。
-2. 写进 `.env`：`BOT_WRITE_USERS=U01ABC2DEF3`
+2. 经批准后，由维护者在受控配置中设置 `BOT_WRITE_USERS`，仅列入获准的 Slack 用户 ID，核对写入工具和实际挂载范围。
 3. `docker compose up -d`（只改 `.env` 不需要 `--build`）。
 
 ### 权限按「提问者」判定，不按「线程」
@@ -196,13 +196,13 @@ docker inspect --format '{{range .Mounts}}{{println .Destination .Type .RW}}{{en
 
 | | 只读档 | 写入档 |
 |---|---|---|
-| 谁能用 | 工作区内所有人 | 仅 `BOT_WRITE_USERS` 列出的用户 |
+| 谁能用 | 通过访问限制且不在写入名单中的提问者 | 通过访问限制且在 `BOT_WRITE_USERS` 中的提问者 |
 | 可用工具 | `Read,Grep,Glob` | `BOT_WRITE_TOOLS`（默认含 `Edit,Write`） |
 | 工作目录 | `/repo`（`:ro` 挂载） | `/repo-write`（可写挂载） |
 | 权限模式 | `dontAsk`（需批准的一律拒绝） | `acceptEdits`（编辑免交互落盘） |
 | 内核级保护 | **有**，`/repo` 物理不可写 | 无（设计如此） |
 
-两档指向**同一份仓库**——compose 把宿主目录挂了两次，只是一个只读、一个可写。你在写入档改的文件，同事在只读档立刻能读到。
+Compose 的 `repo-sync` 从宿主机只读挂载 `/src` 同步到镜像卷。默认同步间隔为 300 秒，实际间隔受 `SLACK_BOT_SYNC_INTERVAL`、同步耗时及排除规则影响。写入档直接访问宿主机仓库，改动在同步完成前可能不会出现在只读档。
 
 ### Bash 能力
 
@@ -225,21 +225,21 @@ BOT_WRITE_TOOLS=Read,Grep,Glob,Edit,Write,Bash
 
 ### 写入档的风险提示
 
-写入档直接改你工作区里的文件，**没有撤销**。这个仓库当前有大量未提交改动，建议先 `git commit` 或 `git stash` 存个档，或者把写入目录指向一个 git worktree，出事好回退。
+写入档会修改实际工作目录。授权前核实目标、影响及可恢复副本。需要隔离时由维护者指定独立工作目录并核对容器挂载，机器人不得代为暂存、提交或 stash。
 
 ## 5. 数据边界
 
-- **不写仓库**：子进程无写入工具；`BOT_WORKDIR` 内的文件只被读取。
-- **不落业务数据**：应用自身只写 `sessions.json`（Slack 线程 → Claude 会话 ID 的映射），已在 `.gitignore` 中。
+- **写入范围**　只读档不提供写入工具。写入档按获准工具直接操作 `BOT_WRITE_WORKDIR`，容器里默认对应宿主仓库。
+- **本地状态**　应用在 `BOT_SESSIONS_FILE` 保存线程、会话标识及档位。配置 `BOT_HEARTBEAT_FILE` 时另写入进程心跳。CLI 会话数据按实际运行目录和挂载单独管理。
 - **凭据不入库**：`.env` 已在 `.gitignore` 中，真实 token 与 API key 不得提交。
-- **不外发**：机器人只把答案发回发起提问的 Slack 线程，不做定时推送或群发。
-- **会话记忆范围**：同一 Slack 线程内追问会接续上下文；不同线程之间互不可见。
+- **信息传递**　问题及模型处理所需的材料可能发送至配置的模型端点。使用前核对材料范围和外部处理授权。机器人只向原提问线程回复，不定时推送或群发。
+- **会话续接**　按线程识别会话。旧版只存会话标识的记录按只读档处理。相同档位可续接会话，档位变化时新建会话。
 
 ## 6. 已知限制
 
 - 只能在有代理出口、且 `slack.com` 可达的机器上运行；电脑休眠或关机即掉线。
 - **最常见故障：WebSocket 连不上而 HTTP 正常。** 表现为启动时刷 `SMWebsocketError` 但 `auth.test` 能成功。原因是 Slack 的 HTTP 走 Node 原生 fetch（会读代理环境变量），而 Socket Mode 的 WebSocket 走 npm 版 undici（不读）。修复方式见 `src/index.js` 中构造 `SocketModeReceiver` 的注释——必须显式注入 `dispatcher`，设置 undici 全局 dispatcher 是无效的，因为 `@slack/socket-mode` 会自建 Agent 顶掉它。
-- 本机 Claude Code 的模型通道是 DeepSeek 兼容端点，`claude -p` 每次会向 stderr 打印一行 `[claude-code:unrecognized_model]` 诊断，属正常现象，不影响解析（stdout 始终是单行纯净 JSON）。
+- 模型通道由运行环境配置。出现 `[claude-code:unrecognized_model]` 时，核对实际 CLI、端点、退出码及返回结构，不能单凭这一行诊断认定请求成功或失败。
 - **响应时间差异很大**：简单问题十几秒；需要全仓库检索的问题实测可跑到 15 轮、4~5 分钟。等待期间占位消息每 45 秒刷新一次时间戳（「已 N 秒」），刷不动才是真卡住。
 - 答案按每段最多 3800 个 JavaScript 字符和 3500 个 UTF-8 字节切分，优先在换行处断开，完整保留文本和 Unicode 字符。首段更新占位消息，其余段在原线程接续发送。字节预算用于避免中文答案在字符数不足 4000 时仍被 `chat.update` 以 `msg_too_long` 拒绝。
 - Slack 仍返回 `msg_too_long` 时，只将被拒绝的那一段按更小的字节预算重新切分并重试；已经发送成功的段不重发。其他错误不自动重发，避免网络结果不明时产生重复回复。若部分答案已经发出，后续失败提示另发到原线程，不覆盖已发出的答案。

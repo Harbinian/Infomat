@@ -1,6 +1,8 @@
 # 数字化底座项目 PMO 管控看板
 
-测试脚本及夹具仅留本机，不随 Git 分发。原命令在仓库根 `.local-tests/commands.json` 按所属 `package` 查询；先核对脚本、依赖和隔离条件，再直接调用。该清单不代表当前 npm 入口；新检出缺少工具时记录未执行项。
+本机具备 `verify-workspace.mjs` 且已安装仓库根和本目录的锁定依赖时，在仓库根运行 `node pmo/gantt-react/verify-workspace.mjs`。
+
+本机专项按所属 `package` 查仓库根 `.local-tests/commands.json`。新检出先核对脚本、锁文件、依赖和隔离条件。缺少未分发的工具时记录未执行项，不能把清单中的别名当成 npm 命令。
 
 基于 React + Vite 的交付物驱动项目管控看板，从甘特图升级为 PMO 周会可用工具。
 
@@ -10,14 +12,15 @@
 
 ## 快速开始
 
-```bash
-npm install
-npm run dev
-npm run build
-npm run preview
-```
+在 `pmo/gantt-react/` 按目标选择命令。先核对依赖与锁文件，避免覆盖在用目录。
 
-开发模式默认访问 `http://localhost:5174`。
+| 命令 | 用途与条件 |
+|---|---|
+| `npm run dev` | 启动带读写插件的开发服务，启动前核对[正本目录及扫描副作用](../deliverables/README.md#扫描与正本) |
+| `npm run build` | 将静态产物写入 `dist/`，确认目标可替换后执行 |
+| `npm run preview` | 预览已有静态构建，不提供开发插件的文件写回能力 |
+
+开发服务默认监听 `0.0.0.0:5174`，仅在受信任的网络使用。本机可访问 `http://localhost:5174`，需另核对页面和任务数据。
 
 ## 本机 Docker 部署（5173）
 
@@ -25,7 +28,7 @@ npm run preview
 
 顶部「里程碑考核（演练）」及`/project-rewards/`打开合成数据工具，支持独立成果、计划分工、截止时点评分、实际贡献及验收、批准的事件及资格、异议、演练审批和版本化结算。奖金按已验收贡献分配，不采用均分或承接系数；调出积分保留分母，PMO取全部有效非PMO角色平均分再扣本人责任，每角色向下取整到分。健康元数据为`/project-rewards/api/deployment`，返回计算版本和规则确认状态，`formalSettlementEnabled`固定为`false`。独立演练库挂载在`artifacts/pmo/project-rewards-demo/`，不连接正式数据库或写入员工目录；演练审批不构成正式审批和真实支付。
 
-本轮增量镜像通过`Dockerfile.rewards`复用已核验的本地PMO镜像，只复制相关代码及页面，构建上下文仍采用白名单。完整`Dockerfile`同步包含奖励工具，以便后续完整构建。回退时按发布记录恢复原镜像并重建PMO容器，保留期间的数据目录；不回退或删除业务数据。
+`Dockerfile.rewards` 供指定基镜像的奖励工具增量构建使用，`Dockerfile` 用于完整构建。回退时按发布记录恢复原镜像并重建 PMO 容器，保留期间的数据目录。
 
 容器保留 Vite 服务及交付物插件，因此读取、上传、状态写回和行动项发布仍可使用。它是原有内部开发服务的容器化运行方式，不是带登录鉴权的生产发布服务。只在受信任的内网使用，不对公网开放。
 
@@ -38,9 +41,9 @@ docker compose -f pmo/gantt-react/compose.yaml up -d --no-build
 
 默认基镜像为 `node:24-bookworm-slim`。本机无法拉取 Docker Hub 镜像时，可复用已存在且验证过的本地 Node 24 镜像：先设置 `$env:PMO_NODE_IMAGE='infomat-node:24.21.0'`，再运行构建命令。镜像必须事先存在；该名称不是公共镜像。
 
-容器名为 `infomat-pmo-5173`，监听 `0.0.0.0:5173`，使用非 root 用户、只读根文件系统和临时 Vite 缓存。Compose将`pmo/deliverables/`、`pmo/weekly-issues/`、`artifacts/pmo/deliverables/`及`artifacts/pmo/project-rewards-demo/`挂载为四个可写目录，分别保存交付物正本、周会事项文件正本、上传/历史产物及合成考核演练；重建容器不会删除这些宿主机文件。`public/`、`信息化项目_部门主备对接人名单.md`、流程地图和ECharts从原路径只读挂载，重新生成任务数据或调整主备对接人后刷新页面即可。
+容器名为 `infomat-pmo-5173`，监听 `0.0.0.0:5173`，使用非 root 用户、只读根文件系统和临时 Vite 缓存。Compose将`pmo/deliverables/`、`pmo/weekly-issues/`、`artifacts/pmo/deliverables/`及`artifacts/pmo/project-rewards-demo/`挂载为四个可写目录，分别保存交付物正本、周会事项文件正本、上传/历史产物及合成考核演练；重建容器不会删除这些宿主机文件。`public/`、`信息化项目_部门主备对接人名单.md`、流程地图和ECharts从原路径只读挂载。任务数据更新后刷新并核对页面与挂载内容。
 
-名册是发布行动项的责任部门来源。它缺失时责任部门下拉会为空（插件启动日志会显式告警），因此修改该文件后无需重建镜像，重启容器或让挂载生效即可。
+名册是发布行动项的责任部门来源。读取失败或没有可用记录时，先核对挂载文件与 `GET /api/pmo/deliverables/roster`。名册更新无需构建新镜像，单文件挂载未反映替换时按目标授权重新挂载并复核。
 
 构建上下文采用白名单，不包含`.env`、无关应用或交付物正本。更新前应备份上述四个可写目录；回退软件不会自动回退期间发生的数据修改。dev/容器中的周会事项写入`pmo/weekly-issues/ledger.json`；静态构建或插件不可用时降级为浏览器`localStorage`，页面标明模式。浏览器数据按访问来源隔离，不能替代文件正本备份。
 
@@ -48,11 +51,11 @@ docker compose -f pmo/gantt-react/compose.yaml up -d --no-build
 
 恢复宿主机运行时，先执行 `docker compose -f pmo/gantt-react/compose.yaml down` 释放5173，再进入 `pmo/gantt-react` 执行 `npm.cmd run dev -- --host 0.0.0.0 --port 5173 --strictPort`。不要同时启动两份服务写入同一交付物目录。
 
-安全限制：当前 XLSX 上传依赖 `xlsx@0.18.5`，npm 审计报告其存在高风险问题且没有 npm 修复版。容器隔离不消除该解析风险，不应上传不可信文件；更换解析库或取消该能力需要单独处理。
+当前锁文件中的工作簿解析依赖是 `xlsx@0.18.5`。既有 npm 审计记录提示高风险，容器隔离不能消除该风险。仅处理可信文件，最新修复情况须另核对。
 
 ## 数据来源
 
-`public/tasks.json` 由 `pmo/build_pmo_task_data.py` 读取八份PMO来源生成，以计划管控Markdown为任务主体，其余七份共同提供WBS、执行标准、协同信息和增补记录，并登记在source manifest中。页面实际读取 `public/tasks.json`，同时保留 `pmo/tasks.json` 作为 PMO 根目录备份。
+`public/tasks.json` 由 `pmo/build_pmo_task_data.py` 读取八份PMO来源生成，以计划管控Markdown为任务主体，其余七份共同提供WBS、执行标准、协同信息和增补记录，并登记在source manifest中。页面实际读取 `public/tasks.json`，同时保留 `pmo/tasks.json` 作为同批生成的根目录副本。
 
 ### WBS增补标记与前后对照
 
@@ -134,7 +137,7 @@ docker compose -f pmo/gantt-react/compose.yaml up -d --no-build
 
 `/transition` 端点保留，与上述行动项端点共用同一分派器，状态迁移与行动项事件都可通过它提交。
 
-启动时扫描所有 `DLV-XXX-*.md`。解析失败、字段缺失或同 DLV 多份的文件不阻塞 dev server，但**不再只写 console.warn** —— 扫描错误随 `GET /ledger` 上报，在台账健康度徽标与对账视图中可见。同 DLV 多份正本时，该编号的读取、写回、状态流转和上传接口返回 409，需先保留唯一 Markdown 正本后再操作。
+启动与重新扫描按[正本扫描说明](../deliverables/README.md#扫描与正本)检查。扫描错误由 `GET /api/pmo/deliverables/ledger` 上报。同号文件全部跳过，相关详情、写回、状态流转和上传请求返回 409。核对文件身份及副本用途，不自动删移任何材料。
 
 ### 交付物 frontmatter 的可选 `action` 块
 
@@ -161,7 +164,7 @@ action:
 
 行动项状态（`action.state`）与交付物状态（`status`）是两条独立的轴：前者表达行动项的承接与关闭，后者表达交付物自身的编制与评审进度。逾期不是状态，而是由 `dueDate < 今天 && state !== '已关闭'` 派生的徽标。
 
-修复历史错配的参考锚点（需 PMO 确认后另行提交）：`DLV-179` 对应 WBS 4.7.1「AI辅助治理文档整理规范制定」，`DLV-006`、`DLV-007` 为 PMO 自持材料、无计划锚点。
+计划任务 WBS 4.7.1 已通过 `deliverableId` 绑定 `DLV-179`。`DLV-006`、`DLV-007` 当前无显式计划锚点。调整绑定须取得 PMO 确认并核对当批计划与正本，不从编号或标题推断。
 
 ### 测试
 
@@ -169,12 +172,14 @@ action:
 
 ## Console 口径
 
-- `Slow network is detected`、`Fallback font`、`A listener indicated an asynchronous response` 多来自浏览器扩展或 Chrome 消息通道，不作为本应用缺陷处理。
+- 遇到 `Slow network is detected`、`Fallback font` 或 `A listener indicated an asynchronous response` 时，核对触发资源与调用栈后再区分浏览器扩展和应用异常。
 - `Download the React DevTools` 是 React 开发提示，生产构建不输出。
 - `analyzeTasks()` 的甘特图诊断仅在 Vite 开发模式运行，生产构建已静默。
-- 已知的 3 个 WBS 里程碑父级误判记录在 `../pmo-gantt-known-issues.md`，MD 真源不因展示误判修改。
+- 本机 `../pmo-gantt-known-issues.md` 保留 2026-06-05 的三条历史误判。当前 [isMilestoneTask](src/utils/dateUtils.js) 按里程碑标记、类型、完整零工作日工期及任务名判断。`10工作日` 不再命中零工期规则，名称匹配仍可能标记有子任务的父级。以当批任务和实际判断复核，不按历史数量或启发式结果改写真源。
 
 ## 功能视图
+
+具备本机测试脚本时，在本目录运行 `node --test scripts/workspace-routes.test.mjs` 核对本机入口与旧链接。
 
 | 视图 | 说明 |
 |------|------|
@@ -192,15 +197,15 @@ action:
 
 “周会事项”页签是《信息化项目协同工作规则》6.1 所说的 **PMO 行动台账**，页面固定五类去向：行动项台账、风险台账、问题台账、变更台账和责任池，每类都显示关闭标准。
 
-登记数据写入 `pmo/weekly-issues/ledger.json`（文件正本），随仓库版本管理；页面标题旁的徽标显示当前存储模式（「文件正本」/「仅本地」）。静态构建下插件不可用，会降级为浏览器 `localStorage` 并显示「仅本地」——该模式在浏览器本地持久化并按访问来源隔离，清除浏览器数据会丢失；它不等于文件正本或服务端备份。
+页面徽标区分「文件正本」和「仅本地」。[文件台账](../weekly-issues/README.md)默认写入 `pmo/weekly-issues/ledger.json`，首次写入时创建。插件保存文件不会自动提交 Git。静态构建或读取插件失败时使用按访问来源隔离的 `localStorage`，清除浏览器数据会丢失本地记录。
 
-规则校验在服务端执行：
+文件模式下由服务端执行以下字段校验。界面提示、校验结果和群内实际决定分别核对。
 
 - **6.4** 关闭需具备结果、材料位置、记录或明确结论，由「登记结果」或关闭结论承载；两者皆空时拒绝关闭。
-- **8.1** 期限调整必须由「期限调整」动作填写同意人，不能直接改日期。
-- **8.2** 逾期是派生徽标（`截止时间 < 今天 && 未关闭`），不是状态；调整期限后原截止时间保留在事项历史中，不追溯消除已经发生的逾期事实。
+- **8.1** 期限调整须取得规定人员的明确同意。代码检查同意人非空，实际决定需另行核对。
+- **8.2** 截止日期早于今天且尚未关闭时，页面显示逾期徽标。原截止时间保留在事项历史中。PMO 按规则在下一个工作日标记并说明逾期，调整不追溯消除既有逾期事实。
 
-每行提供「复制发布文本」，产出与交付物行动项同格式的工作群发布文本。首次接入时若正本为空且浏览器有遗留事项，会自动迁入一次，避免升级即丢数据。
+每行提供「复制发布文本」，复制不会发送消息。加载周会事项时，若文件台账为空，页面会将当前访问来源下有标题的本地事项逐条写入。核对或测试前先隔离浏览器来源与文件目录，中途失败时核对已写入范围。
 
 ### 周会事项端点
 

@@ -2,7 +2,7 @@
 
 > 历史适用范围。本文保留重构前的流程治理技术规格，供旧数据兼容、指定版本维护和恢复时查阅。2026-12-09 起，3000 的开发与运行入口见[企业主数据平台说明](README.md)，当前授权和使用条件按该说明核对。
 
-测试脚本及夹具仅留本机，不随 Git 分发。原命令在历史登记 `artifacts/historical-local-tools/2026-12-11/.local-tests/commands.json` 按所属 `package` 查询；先核对脚本、依赖和隔离条件，再直接调用。该清单不代表当前 npm 入口；新检出缺少工具时记录未执行项。
+本机专项查仓库根 `.local-tests/commands.json` 与实际测试脚本。旧命令按 `artifacts/historical-local-tools/2026-12-11/.local-tests/commands.json` 追溯。核对脚本、依赖、隔离条件及副作用后再执行。新检出缺少本机材料时记录未验证项。
 
 ## MDM平台内编制接口与存储
 
@@ -318,20 +318,20 @@ MDM工作组组长只能在卡口通过后发布，不能以角色权限跳过�
 
 ## 12. 验证
 
-现行本地验证入口（按改动选择，隔离检查不表示运行开启或业务验收）：
+复核重构前版本时，按实际变更和维护目标选择检查。隔离结果不能证明真实运行或业务验收。
 
-按历史登记 `artifacts/historical-local-tools/2026-12-11/.local-tests/commands.json` 选择本主题的本机专项，并核对源脚本的输入及副作用。
+本节命令均从 `apps/mdm-platform/` 执行。现行企业主数据平台的专项见[当前运行说明](README.md#本地准备及正式启用条件)。
 
-以下为连接目标环境的结构维护检查，其中旧承接和统一入口命令保留历史维护用途；必须有具体目标、只读权限或变更授权及恢复条件，不能作为普通文档检查自动执行：
+下列旧版结构检查会加载目标库配置并连接 MySQL。须分别核对获准目标、权限、恢复条件和实际脚本。未获相应授权时不执行。后三项保留直接脚本入口，当前应用包未注册对应的 npm 别名。
 
 ```powershell
 npm run migrate:rbac-raci-v2:dry-run
-npm run migrate:cross-dept-handoff-v2:dry-run
-npm run migrate:process-governance-unified:dry-run
-npm run migrate:process-data-governance:dry-run
+node scripts/migrate-cross-dept-handoff-v2.js --dry-run
+node scripts/migrate-process-governance-unified.js --dry-run
+node scripts/migrate-process-data-governance.js --dry-run
 ```
 
-仅MDM平台的运行操作使用独立入口，并先满足[发布与恢复](../../docs/plans/2026-09-09-mdm-3000-launch/03-发布与恢复.md)的目标环境、版本和授权条件。共同开发启动脚本同时涉及MDM、PMO和初始化，不是仅MDM平台的发布入口：
+仅在受控恢复对应的旧版 MDM 时使用该版本独立运行入口，并先满足[发布与恢复](../../docs/plans/2026-09-09-mdm-3000-launch/03-发布与恢复.md)的目标环境、版本和授权条件。共同开发启动脚本同时涉及MDM、PMO和初始化，不是仅MDM平台的发布入口：
 
 ```powershell
 cd E:\CA001\Infomat\apps\mdm-platform
@@ -339,7 +339,7 @@ npm run service:start
 npm run service:check
 ```
 
-浏览器仅采用Edge100%、1699×828 CSS内容可视区，按当前入口核对登录、首次改密、管理员账号管理、只读角色责任页、角色可见标签、原生V9及受支持V8/V7案例与修订上传、双方核对、正式办理及角色范围。旧四工作区、承接故事链和旧冲突办理不再作为现行验收入口。3001单独核对首页与`/api/health`实际版本，保持独立运行。
+浏览器仅采用Edge100%、1699×828 CSS内容可视区，按该历史版本入口核对登录、首次改密、管理员账号管理、只读角色责任页、角色可见标签、原生V9及受支持V8/V7案例与修订上传、双方核对、正式办理及角色范围。旧四工作区、承接故事链和旧冲突办理不再作为现行验收入口。3001单独核对首页与`/api/health`实际版本，保持独立运行。
 
 第05阶段历史验证在净化环境运行相关回归，再新建隔离MySQL和Edge合成办理验证；当前定向复验按本机命令清单及源脚本选择。实际证据及人工IME、真实历史数据和业务验收的限制见[整改与证据第11节](../../docs/plans/2026-09-09-mdm-3000-launch/02-整改与证据.md#11-第05阶段实际整改与证据2026-09-10)。
 

@@ -1,28 +1,22 @@
 # Infomat 仓库职责边界
 
-Git 分发保留源码、配置示例、运行维护入口、有效契约、技能依赖及必要生成输入。本机测试和历史材料的分发范围按 .gitignore 及对应包核对。现行本机核验入口见 `.local-tests/commands.json`，旧命令清单按历史记录归档；执行前核对依赖、隔离条件与副作用。
-
-3088 U8 查询服务 `apps/u8-stock-order-query/` 整个目录仅在本机保留，由 `.gitignore` 忽略，不随 Git 分发；取消跟踪保留本地源码、配置及运行维护入口。
-
-
-> 状态：仓库维护规则
-> 目的：把 Infomat 从“什么都能放的混合仓库”收口为“有明确职责边界的信息化治理工作仓库”。
+仓库按应用、技术维护、资料和项目管理分工。文件是否随 Git 分发，按目标提交的文件树核对。工作区中存在、列入说明或尚未被忽略，都不能证明新检出已包含该文件。
 
 ## 1. 仓库定位
 
-Infomat 是一个信息化治理工作仓库，不是单一源码仓库。它允许同时保存资料、可运行应用、项目管理页面和自动化脚本，但每类资产必须有清晰归属。
+`docs/`、`ai_materials/`、`.local-tests/` 及 3088 查询服务 `apps/u8-stock-order-query/` 按本机范围保留。测试与夹具按路径核对，本机专项清单为 `.local-tests/commands.json`。历史材料保留既有访问范围。
 
 业务依据查[根规则](AGENTS.md#当前阶段)，确认主体与应用交接查[职责分工](apps/README.md#职责分工)。本文件判断资产收纳和维护位置，历史资料及现有技术消费关系不提供业务治理依据。
 
-当前仓库承担六类职责：
+各类资产按下表维护。
 
 | 资产类型 | 说明 | 主要位置 |
 |---|---|---|
 | 信息化资料库 | 制度、流程地图、数据地图、组织架构、方案文档 | `docs/` |
-| 可运行系统 | [工作门户目录](apps/infomat-portal/services.json)中的用户入口及所需依赖；其他工具按所属目录另行维护 | `apps/`、`pmo/` |
+| 可运行系统 | [应用说明](apps/README.md)区分门户入口、独立服务、挂载页面、离线工具和暂缓项目 | `apps/`、`pmo/` |
 | PMO / 项目管理展示工具 | 流程地图驾驶舱、甘特图、项目管理页面、交付物工作台 | `pmo/` |
-| 仓库级脚本工具 | 跨资料、跨页面、跨 app 的解析、注入、生成、校验脚本 | `scripts/` |
-| AI 协作工作区 | 当前指令、按需执行说明、上下文架构、仓库偏好和项目技能；历史上下文按需追溯 | `AGENTS.md`、`CODEX.md`、`docs/architecture/context-management.md`、`.codex/config.toml`、`.agents/`；历史上下文在 `MEMORY.md` |
+| 工程集成和仓库级工具 | 领域登记、契约、公共组件及跨应用的生成、校验和运行脚本 | `architecture/`、`packages/foundation/`、`scripts/`。配套文件以目标版本为准 |
+| AI 协作工作区 | 根指令、客户端入口、执行手册和项目技能。历史上下文按需追溯 | `AGENTS.md`、`CODEX.md`、`CLAUDE.md`、`.agents/`、`.claude/skills/` 及 `.codex/config.toml`。本机附录在 `docs/agents/` 和 `docs/architecture/` |
 | 历史方案归档 | 旧设计、旧计划、历史输出物、阶段性审查记录 | `docs/superpowers/`、`docs/archives/` |
 
 ## 2. 放入规则
@@ -34,7 +28,7 @@ Infomat 是一个信息化治理工作仓库，不是单一源码仓库。它允
 - 由获准维护的历史资料消费链或 PMO 计划入口生成展示页面所需的仓库级脚本；历史消费不赋予资料当前治理权威。
 - 经过确认需要长期追溯的审计报告、设计记录、ADR 和迁移方案。
 - 用于复现格式和校验规则的最小样例。
-- 主线直接消费、具有固定生成命令和一致性检查，并列入 ADR-0004 拟纳管清单的受控派生消费文件。
+- 获准纳入版本管理的受控派生消费文件，按下节核对来源和消费关系。
 
 ### 不应放入
 
@@ -46,7 +40,7 @@ Infomat 是一个信息化治理工作仓库，不是单一源码仓库。它允
 
 ### 受控派生消费文件例外
 
-[ADR-0004](docs/adr/0004-controlled-derived-consumer-files.md) 保持 `Proposed`，记录受控派生消费文件的例外提议。已有获准维护的消费文件需具备明确来源、固定生成命令、稳定路径、直接消费方和一致性检查，在同一项变更中核对来源、生成器及受影响的消费文件。该提议不能单独作为新增纳管对象的授权；历史快照不因源副本变化自动重造。暂存、提交和推送仍须用户授权。
+本机 ADR-0004（`docs/adr/0004-controlled-derived-consumer-files.md`） 保持 `Proposed`，记录受控派生消费文件的例外提议。已有获准维护的消费文件需具备明确来源、固定生成命令、稳定路径、直接消费方和一致性检查，在同一项变更中核对来源、生成器及受影响的消费文件。该提议不能单独作为新增纳管对象的授权；历史快照不因源副本变化自动重造。暂存、提交和推送仍须用户授权。
 
 该 ADR 尚未 `Accepted`。它不授权把临时输出、缓存、日志、截图、运行状态或一次性预览纳入版本控制，也不授权删除、移动或取消跟踪历史文件。
 
@@ -59,7 +53,7 @@ Infomat 是一个信息化治理工作仓库，不是单一源码仓库。它允
 | 工作角色目录与岗位映射 | 有权主体确认的目录及任命；`docs/organization/`保留旧副本 | 不从原文称谓、岗位同名、人员、RBAC角色或旧副本自动生成正式口径 |
 | 流程编制与评审资料 | 依据指定外部材料、业务说明及确认，由 3001 独立编制文件；3090 的评审材料按其应用说明维护 | 3000 已退出旧流程评审；历史材料和旧驾驶舱没有当前审核效力 |
 | 工作角色只读快照 | `docs/work-role-data.json` | 只由 `scripts/build-work-role-data.mjs` 生成，不手工维护、不包含人员名单 |
-| PMO 流程地图展示 | `pmo/procedure-management/dashboard.html` 内嵌 `#sankey-data` | 不绕过 `scripts/parse-sankey-data.mjs` 手工重造数据 |
+| PMO 流程地图展示 | `pmo/procedure-management/dashboard.html` 内嵌 `#sankey-data` 和 `#cross-dept-data` | 不绕过 `scripts/parse-sankey-data.mjs` 手工重造数据 |
 | PMO 项目计划 | [PMO README](pmo/README.md) 路由到当前计划维护入口及生成器 | 不把 XLSX 备份或展示快照当默认维护入口 |
 | MDM平台源码 | `apps/mdm-platform/server/`、`frontend/`、`public/`、`scripts/` | 不把流程治理资料直接写进平台源码 |
 | MDM MySQL 运行配置 | [应用说明](apps/mdm-platform/README.md)及对应目标的配置入口 | 配置不证明服务可用；`apps/mdm-platform/data/*.db` 为历史或测试数据，数据库及凭据均不得提交 |
@@ -71,14 +65,14 @@ Infomat 是一个信息化治理工作仓库，不是单一源码仓库。它允
 | 任务类型 | 应改位置 | 不应触碰 |
 |---|---|---|
 | 编制或治理流程、能力及系统关系 | 指定外部材料、业务确认和对应门户工具；人工交接由实际接收方核对 | 旧 3000 记录、资料副本和 parser 结果不能确定新的审批归属 |
-| 修改流程地图驾驶舱样式或展示 | `pmo/procedure-management/` | `docs/norms/` 流程输入基线和源文件材料 |
+| 修改流程地图驾驶舱样式或展示 | `pmo/procedure-management/` | 历史资料副本、既有快照及业务原件 |
 | 修改 MDM平台能力 | `apps/mdm-platform/` | `pmo/`、`docs/superpowers/` |
-| 修改信息表收集服务 | `apps/information-collection-service/`；根级固定启动和迁移入口在 `scripts/` | MDM 治理业务表、`docs/norms/`、PMO 真源；身份表只读复用 |
+| 信息表收集服务 | `apps/information-collection-service/`。4000/4001 暂缓开发和正式启用。用户明确恢复后按范围核对 `scripts/` 的启动和迁移入口 | MDM 治理业务表、`docs/norms/`、PMO 真源；身份表只读复用 |
 | 修改项目甘特图或 PMO 看板 | `pmo/` | `apps/mdm-platform/` |
 | 增加仓库级转换或校验 | `scripts/` | app 内部测试脚本，除非脚本只服务该 app |
 | 修改代码、脚本、接口或启动命令 | 主责目录代码及信息已变化的说明 | 行为或合同已变而相关说明仍旧 |
 | 写审计、评审、稳定化报告 | `docs/reports/` | 根目录散放 |
-| 写架构规则或职责说明 | 根目录边界文件、`docs/architecture/`、`docs/adr/` | `docs/norms/` |
+| 写架构规则或职责说明 | 仓库边界维护在根说明。领域接入、技术契约和增量决策查 `architecture/`，本机说明及既有记录查 `docs/architecture/`、`docs/adr/` | `docs/norms/` |
 
 文档同步按根 `AGENTS.md` 和 `CODEX.md` 的影响范围执行，不因内部实现修改而改写仍准确的说明。
 
@@ -100,6 +94,6 @@ Infomat 是一个信息化治理工作仓库，不是单一源码仓库。它允
 
 ## 6. AI 协作入口
 
-根 `AGENTS.md` 是自动加载的任务路由 Interface；`CODEX.md` 是仓库变更任务按需读取的执行 Implementation。具体读取内容由根任务路由和主责目录入口决定，不在本文件复制固定全量顺序或局部入口清单。
+任务按[根指令](AGENTS.md#任务路由)进入主责目录。实施和验证选读 [CODEX.md](CODEX.md)。[目录职责](DIRECTORY_OWNERSHIP.md)维护局部入口注册。
 
-本文件只判断仓库收纳、生成物和历史资产边界。若任务描述跨越多个资产类型，先确认主责资产，再执行；不要因为一个脚本能访问多个目录，就把这些目录视为同一类资产。上下文分层、预算和检查方法见 [上下文管理说明](docs/architecture/context-management.md)，历史原文按需从 [归档索引](docs/archives/README.md) 追溯。
+跨资产任务按各自的来源、修改权限和消费关系办理。本机上下文分层及检查方法见 `docs/architecture/context-management.md`，历史原文查 `docs/archives/README.md`。

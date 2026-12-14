@@ -1,24 +1,27 @@
 # apps 说明
 
-本目录维护应用源码和应用内脚本。开发时在 [portal-catalog.json](infomat-portal/portal-catalog.json) 核对入口、名称、端口和路径。8080 按角色展示的目录查 `/api/catalog`，旧工具使用兼容清单 `/api/services`。实际生效状态核对目标返回和目录摘要，生成与回退见[门户运行说明](infomat-portal/README.md#正式目录同步与回退)。新检出若缺少开发目录，先向维护方核对同版原件，不从兼容清单反推角色和动作。
+本目录维护应用源码和应用内脚本。开发目录为 `apps/infomat-portal/portal-catalog.json`。8080 按角色展示的目录查 `/api/catalog`，兼容清单查 `/api/services`。实际生效状态按[门户说明](infomat-portal/README.md)核对目标返回与目录摘要。
 
-下表同时列出相关服务和本机工具。门户内置页、PMO、部门职能参考和代码地图的入口以门户目录为准。
+下表同时列出服务和本机工具。门户内置页、PMO、部门职能参考和代码地图的入口以门户目录为准。各应用说明中的 `docs/` 技术合同、`artifacts/` 验证记录及本机接入材料按实际工作区查阅。缺少对应版本时，回到应用维护入口核对来源和适用范围。
+
+本机配套文件齐全时，按 `apps/WORKSPACES.md` 核对 `apps/workspaces.json` 中的维护位置和消费关系。仓库根的 `npm run check:workspaces` 检查登记，`npm run map:workspaces` 在 `artifacts/` 新建离线关系图。新检出先核对目录文件、根包命令和脚本是否同版。开发目录缺失时向维护方核对原件，不能从 `services.json` 反推角色和动作。
 
 ## 应用入口
 
 | 应用 | 用途与边界 | 维护入口 |
 |---|---|---|
-| `infomat-portal/` | 8080 桌面工作门户，提供应用导航、搜索、收藏、只读网页状态及内置的字段有值分析 | [运行与维护说明](infomat-portal/README.md) |
+| `infomat-portal/` | 8080 桌面工作门户，提供应用导航、搜索、收藏、网页响应检查及内置字段有值分析。更正模块默认关闭，隔离联测使用合成数据 | [运行与维护说明](infomat-portal/README.md)、本机 `infomat-portal/changes/README.md` |
 | `process-review-service/` | 3090 独立流程联合评审。使用隔离身份查阅材料、会议走查、记录意见和跟进问题；批次评审结论依据线下会议确认 | [应用入口](process-review-service/AGENTS.md)、[运行说明](process-review-service/README.md) |
 | `data-lineage-review-service/` | 9992 字段 CRUD × RACI 职责评审，原评审卷保存历史、岗位矩阵和独立职责修订 | [应用入口](data-lineage-review-service/AGENTS.md)、[运行说明](data-lineage-review-service/README.md) |
 | `data-map-service/` | 9997 三维数据地图。查看 MDM、PLM、ERP、MES 的对象、字段和关系，办理血缘查询、主键核对及治理记录；原三系统专题保留独立入口 | [地图与治理说明](data-map-service/README.md)、[部署说明](data-map-service/DEPLOYMENT.md) |
-| `sql-in-tool/` | Excel 单列粘贴转 SQL `IN (...)`；单文件离线网页，仅在当前页面处理数据 | [使用说明](sql-in-tool/README.md)、双击 `index.html` |
+| `data-platform/` | 共享数据中台。本机从数据地图与字段血缘建立版本目录，按批次加工离线输入。只读供数和更正接口分别验证，质量编号调整仍由原应用办理 | 本机 `data-platform/README.md`、`data-platform/PLAN.md` 和 `data-platform/corrections/README.md` |
+| `sql-in-tool/` | Excel 单列转 SQL `IN (...)`、JSON 转 Excel 单列。仅在当前页面处理输入 | [使用说明](sql-in-tool/README.md)、双击 `index.html` |
 | `mdm-platform/` | 3000 企业主数据平台。办理盘点、目录认定、标准、质量记录、使用登记和按类别发放 | [应用入口](mdm-platform/AGENTS.md)、[README](mdm-platform/README.md) |
 | `organization-directory-service/` | 3130 组织与员工目录。行政人事维护部门和员工资料，3000 读取生效目录 | [目录与权限说明](organization-directory-service/README.md) |
 | `structured-output-service/` | 3001 独立、无状态的单流程编制工具。用户下载未审核的 JSON 草稿后人工交接 | [应用入口](structured-output-service/AGENTS.md)、[README](structured-output-service/README.md) |
 | `u8-stock-order-query/` | 3088 U8 出入库订单归属及销售质量编号核查，只读查询；整个目录仅在本机保留，不随 Git 分发 | 本机目录下的 `README.md` |
 | `order-reconciliation-service/` | 9998 独立订单链路全量盘点；Docker全IP发布，三源只读，独立数据卷保存批次快照和差异结果 | [运行与数据边界](order-reconciliation-service/README.md) |
-| `quality-sync-service/` | 质量编号数据中台。Docker 正式入口使用业务数据库身份登录，可查询三库、按预览确认改号和回读，调整台账与数据目录保存至专用 MySQL | [启动与办理说明](quality-sync-service/README.md) |
+| `quality-sync-service/` | 子件质量编号调整。Windows 账号入口 3009 转发至本机容器 3010。按业务库身份查询、预览、确认和回读，专用 MySQL 保存目录和调整台账 | [办理与隔离说明](quality-sync-service/README.md) |
 | `information-collection-service/` | 4000 管理端与 4001 填报端；当前暂缓开发和正式启用，业务数据使用独立 `collection_*` 表 | [应用入口](information-collection-service/AGENTS.md)、[README](information-collection-service/README.md) |
 | `slack-bot/` | Slack 问答机器人；读取和写入范围按提问者授权控制 | [应用入口](slack-bot/AGENTS.md)、[README](slack-bot/README.md) |
 
@@ -37,7 +40,7 @@
 
 ## 开发边界
 
-- 先进入主责应用，按其局部入口、README 和 `package.json` 选择实现、配置及验证。格式版本、权限、功能开关和恢复条件由应用维护，目录索引不重复保存。
+- 先进入主责应用，按其局部入口、README 和 `package.json` 选择实现、配置及验证。格式版本、权限、功能开关和恢复条件由应用维护。新增服务、监听或跨服务调用时另核对本机 `architecture/README.md`、`architecture/domains.json` 和配套契约。
 - `docs/` 保存技术合同、资料副本及历史记录，不作为业务真源或治理依据。历史消费链只在明确兼容任务中维护，不自动同步数据库。
 - 跨应用、跨 PMO 或跨资料的脚本放在根 `scripts/`。新增应用须有独立 README，写清运行命令、数据边界、验证方式和本地状态的保留规则。
 - 源码能力不证明应用正在运行、功能已经开启或业务已经验收；目标状态按实际实例核对。

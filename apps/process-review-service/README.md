@@ -1,6 +1,6 @@
 # 独立流程评审服务
 
-3090 用于第19周材料的流程走查、会议投屏和意见记录，默认入口为 `http://127.0.0.1:3090`。评审结论由线下会议形成，根据用户在对话中确认的批次固化全票通过的材料。已有线上评审事项可继续查阅和兼容办理。健康检查及桌面页面验证已完成，真实业务验收尚未完成。
+3090 独立办理流程联合评审，默认入口为 `http://127.0.0.1:3090`。第 19 周材料可用于流程走查、会议投屏和意见记录。已有线上评审事项可继续查阅和兼容办理。评审结论依据线下会议记录，按用户明确确认的批次和版本固化全票通过的材料。未确认事项保持待定。当前配置、实际运行和业务验收分别核对。
 
 ## 流程走查
 
@@ -32,9 +32,11 @@
 
 ## 运行与边界
 
-Docker 运行镜像以本目录 `compose.yaml` 中的 `review.image` 为准。局域网实例已开启前端资源热发布。
+[Compose 配置](compose.yaml)中，`review.image` 指定演练镜像。该配置挂载评审卷、前端发布目录和只读的第 19 周评审材料清单。更新前按[局域网运行](#docker-局域网运行)核对实际挂载。健康接口应返回 `jointReviewContract=continuous-joint-review-v1` 和 `opinionEntryContract=pmo-scribe-v2`。
 
-现行镜像沿用 Node v24.21.0 和上一版本的依赖。会议投屏支持查看材料、录入意见和查看讨论记录。 [简化走查发布与回退记录](../../artifacts/process-review-service/meeting-walkthrough-release-20261123-083524/DEPLOYMENT-REPORT.md) · [走查安排发布与回退记录](../../artifacts/process-review-service/walk-arrangement-release-20261121-114533/DEPLOYMENT-REPORT.md) · [走查表决发布与回退记录](../../artifacts/process-review-service/walk-vote-release-20261121-095314/DEPLOYMENT-REPORT.md) · [投屏意见发布与回退记录](../../artifacts/process-review-service/projection-opinions-release-20261120-141248/DEPLOYMENT-REPORT.md) · [会议投屏发布与回退记录](../../artifacts/process-review-service/projection-layout-release-20261120-140743/DEPLOYMENT-REPORT.md) · [页面文案发布与回退记录](../../artifacts/process-review-service/review-wording-release-20261118-182311/DEPLOYMENT-REPORT.md) · [滚轮缩放发布与回退记录](../../artifacts/process-review-service/wheel-preference-release-20261118-164815/DEPLOYMENT-REPORT.md)
+前端热发布和《花名册20261118.xlsx》对应的部门岗位目录见下列发布记录。2026-12-09 的[本机清单](../../artifacts/process-review-service/inventory-mdm-work-20261209/review-round.json)列有 78 份当前材料、23 份保留快照和 2 份补充文件，[当批检查](../../artifacts/process-review-service/inventory-mdm-work-20261209/live-check.json)记录 77 个计划项。ERP存货档案管理主流程及四个子流程各占一项，原单体材料保留供追溯。联合评审流程的三份前版快照单列保留追溯，同批2份补充JSON及原证据包继续保留。输入清单及证据以只读快照挂载。前五项按存货主流程、委外重复关联、分类与编码规则、受控枚举、错码与 DQN 排列，后续72项沿用原有顺序，原12个空主题模板排在材料之后。 [前端热发布启用记录](../../artifacts/process-review-service/frontend-hot-release-20261126/DEPLOYMENT-REPORT.md) · [部门岗位目录发布记录](../../artifacts/process-review-service/organization-catalog-release-20261126/DEPLOYMENT-REPORT.md) · [意见删除与恢复发布记录](../../artifacts/process-review-service/opinion-removal-release-20261126/DEPLOYMENT-REPORT.md) · [走查讨论及更正意见发布记录](../../artifacts/process-review-service/walk-discussion-location-release-20261126/DEPLOYMENT-REPORT.md) · [待办事项发布记录](../../artifacts/process-review-service/feedback-workbench-release-20261126/DEPLOYMENT-REPORT.md) · [材料同步记录](../../artifacts/process-review-service/joint-review-layered-20261120/SYNC-REPORT.md)
+
+原演练镜像记录使用 Node v24.21.0 和当时版本的依赖。当前构建基线查看 [Dockerfile](Dockerfile)，在用版本另核对目标镜像。会议投屏支持查看材料、录入意见和查看讨论记录。 [简化走查发布与回退记录](../../artifacts/process-review-service/meeting-walkthrough-release-20261123-083524/DEPLOYMENT-REPORT.md) · [走查安排发布与回退记录](../../artifacts/process-review-service/walk-arrangement-release-20261121-114533/DEPLOYMENT-REPORT.md) · [走查表决发布与回退记录](../../artifacts/process-review-service/walk-vote-release-20261121-095314/DEPLOYMENT-REPORT.md) · [投屏意见发布与回退记录](../../artifacts/process-review-service/projection-opinions-release-20261120-141248/DEPLOYMENT-REPORT.md) · [会议投屏发布与回退记录](../../artifacts/process-review-service/projection-layout-release-20261120-140743/DEPLOYMENT-REPORT.md) · [页面文案发布与回退记录](../../artifacts/process-review-service/review-wording-release-20261118-182311/DEPLOYMENT-REPORT.md) · [滚轮缩放发布与回退记录](../../artifacts/process-review-service/wheel-preference-release-20261118-164815/DEPLOYMENT-REPORT.md)
 
 泳道和会签提示的全轮排查见[交接待核对原因发布记录](../../artifacts/process-review-service/handoff-reasons-release-20261118-111024/DEPLOYMENT-REPORT.md)。既有布局和交接同步的发布依据见[右栏布局发布记录](../../artifacts/process-review-service/right-panel-release-20261118-101848/DEPLOYMENT-REPORT.md)及[流程走查发布记录](../../artifacts/process-review-service/walkthrough-release-20261118-090037/DEPLOYMENT-REPORT.md)。
 
@@ -42,8 +44,8 @@ Docker 运行镜像以本目录 `compose.yaml` 中的 `review.image` 为准。�
 
 界面源码沿用 Infomat 工作空间的深绿导航、浅灰绿背景和统一控件。基础样式由 `public/styles.css` 与 `public/review-layout.css` 维护，侧栏收放由 `public/panel-layout.js` 和 `public/panel-layout.css` 维护；走查画布、业务状态及未提交输入保护保留各自的实现。服务代码以已部署镜像为准。新页面的前端资源来自当前激活的版本目录，源码修改须经准备和激活后生效。
 
-- 使用 Node.js 22.13及以上版本（2026-11-17本机代录隔离验证环境为24.22.1，当前Docker运行环境为24.21.0），内置 SQLite 用于隔离运行。正式业务环境、正式数据库和真实员工身份接入尚未开启。
-- 默认监听127.0.0.1。Docker局域网运行须明确指定宿主机的局域网IPv4，并使用现有SQLite卷。应用不连接MDM平台、3001或外部API，禁止使用3000/3001端口。
+- 使用 Node.js 22.13及以上版本（2026-11-17本机代录隔离验证环境为24.22.1，当批 Docker 环境为 24.21.0），内置 SQLite 用于隔离运行。正式业务环境、正式数据库和真实员工身份接入尚未开启。
+- 直接启动默认监听 `127.0.0.1`。只有在用户授权的局域网演练中才按下文核对 Docker 绑定范围及专用 SQLite 卷。应用不连接 3000、3001 或正式业务库，禁止占用 3000 和 3001 端口。
 - 页面右上角提供“本地身份”选择，并显示“员工身份未核验”。本地身份是服务内的预设角色；门户登录尚未接入。
 - 本地材料和记录保存在仓库根 `artifacts/process-review-service/local/`。该目录被忽略，不随源码分发。退出或重启服务保留记录，勿删除该目录。
 - 浏览器图形依赖来自本应用的 `node_modules`，无CDN。新依赖Cytoscape、Dagre及其适配器用于带分支、回路的流程布局和节点/交接选择。
@@ -68,13 +70,13 @@ powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
 
 设置 `REVIEW_STORAGE=mysql`，并配置 `REVIEW_MYSQL_HOST`、`REVIEW_MYSQL_PORT`、`REVIEW_MYSQL_DATABASE`、`REVIEW_MYSQL_USER` 和 `REVIEW_MYSQL_PASSWORD`，可在独立回环端口启动候选。目标必须是已准备的隔离评审库。应用启动只检查并读取存储，建表由明确的准备步骤执行。候选账号只读取和更新状态，读取和追加材料及审计。MySQL 候选的健康接口返回 `storage=isolated-mysql`。
 
-从仓库根运行 `node .local-tests/process-review-mysql-isolated.mjs`，用临时 MySQL 8.4 容器和合成 SQLite 库复验。脚本用 `initializeMysqlReviewSchema` 准备目标，再用 `importReviewSqlite` 只读导入源库，核对状态、材料原文、摘要和审计顺序。本次验证覆盖历史读取、原文导出、并发修订冲突、应用重启后读取及 SQLite 兼容。运行中的 3090 仍使用 SQLite，现有运行数据卷的迁移和业务验收待办。
+从仓库根运行 `node .local-tests/process-review-mysql-isolated.mjs`，用临时 MySQL 8.4 容器和合成 SQLite 库复验。脚本用 `initializeMysqlReviewSchema` 准备目标，再用 `importReviewSqlite` 只读导入源库，核对状态、材料原文、摘要和审计顺序。本次验证覆盖历史读取、原文导出、并发修订冲突、应用重启后读取及 SQLite 兼容。默认 Docker 演练使用 SQLite。该项检查不迁移在用数据卷，也不代表业务验收。
 
 ### Docker 局域网运行
 
 `compose.yaml` 在容器内监听 `0.0.0.0:3090`，并发布至宿主机全部 IPv4 接口。Compose 默认使用 `REVIEW_LAN_IP=private-ipv4`，接受回环入口及使用私有 IPv4 地址访问的请求。有线或无线网卡更换私有地址后可直接使用新地址。需要限定入口时，可将该变量设为用逗号分隔的具体私有 IPv4 地址。写入请求的来源须与所访问的地址和端口一致。浏览器用 `http://<宿主机局域网IPv4>:3090/` 访问，页面显示“局域网访问”。能够访问服务的人员可选择本地身份并读取相应评审材料。
 
-当前Docker命名卷为 `infomat-review-inventory-source-decisions-20261209`，更新应用时继续使用该卷并先保留一致性备份。不要以本机默认目录或旧完整库替换本轮数据。另行授权从本机工作副本切换数据时，须先完整备份并核对材料、修订及审计。在本目录运行以下命令可启用全部局域网 IPv4 入口。
+[Compose 配置](compose.yaml)指定命名卷 `infomat-review-inventory-mdm-work-20261209`。更新前确认目标卷、清单和版本相符，保留一致性备份。历史卷 `infomat-review-inventory-source-decisions-20261209`、本机默认目录和旧完整库均不能直接替代该卷。切换数据须另获授权并核对材料、修订及审计。仅在获准开放全部私有 IPv4 入口并确认端口发布范围后，才在本目录使用以下命令。
 
 ```powershell
 $env:REVIEW_LAN_IP = 'private-ipv4'
@@ -82,9 +84,9 @@ docker compose up -d --no-deps --no-build review
 docker compose ps review
 ```
 
-从宿主机局域网地址检查首页及 `/api/health`，健康响应应显示 `network: lan`、`mode: local-isolated` 和 `formalIntegration: false`。局域网参会终端的访问情况以该终端打开页面的结果为准。停用时使用 `docker compose stop review`，保留命名卷。Docker运行期间的新记录写入命名卷。切回本机进程前须备份并核对卷内数据，再决定恢复哪个工作副本。
+从宿主机局域网地址检查首页及 `/api/health`，健康响应应显示 `network: lan`、`mode: local-isolated` 和 `formalIntegration: false`。核对健康响应中 `reviewRound` 的清单摘要、当前材料数及历史材料数，不能仅凭配置认定目标已更新。局域网参会终端的访问情况以该终端打开页面的结果为准。停用时使用 `docker compose stop review`，保留命名卷。Docker运行期间的新记录写入命名卷。切回本机进程前须备份并核对卷内数据，再决定恢复哪个工作副本。
 
-反馈回复发布的本机兼容回退镜像为 `infomat-process-review:feedback-replies-compatible-rollback-20261125`。该镜像恢复上一版页面，继续按部门过滤接口中的回复并保留版本记录。已保存回复后，回退时使用该兼容镜像和原数据卷。
+反馈回复发布的本机兼容回退镜像为 `infomat-process-review:feedback-replies-compatible-rollback-20261125`。该镜像恢复上一版页面，继续按部门过滤接口中的回复并保留版本记录。该记录仅适用于当时版本。实际回退须先核对授权、现存镜像、目标卷、清单和已保存修订的兼容性。
 
 ### 前端资源热发布
 
@@ -105,7 +107,7 @@ node scripts/frontend-release.mjs activate ../../artifacts/process-review-servic
 
 隔离演练入口可填写固化批次名称，选择一个或多个流程的表决版本，录入全部意见及逐人表决记录的正文或档案位置，核对全员赞成后点击「确认固化到演练库」。页面回显批次、记录人、版本及依据；重新打开「查阅固化回执」可按批次名称查回。填写档案位置时，外部文件由 PMO 另存。相同内容重试返回原记录，同名批次内容不同会提示冲突。写入只涉及独立演练成果库。
 
-PMO 在线下安排评审，参评人会上核对材料并形成表决结果。用户在对话中确认批次和全票通过的材料。记录端负责定位第19周共享文件夹的原件、核对版本和摘要、生成批次记录并固化。文件内容变化后重新核对通过版本。
+PMO 在线下安排评审，参评人会上核对材料并形成表决结果。用户明确确认批次和全票通过的材料，保留可定位的会议结论。记录端负责定位第19周共享文件夹的原件、核对版本和摘要、生成批次记录并固化。文件内容变化后重新核对通过版本。
 
 固化成果写入本机独立 MySQL 库 `infomat_approved_reviews`，由 `infomat-approved-review-archive-mysql` 容器提供。该容器通过本机 Docker 访问，使用单独的数据卷和凭据卷。每批保留批次标识、全票通过确认依据、原件路径、摘要及原始字节。固化批次及原件只追加。同一批次同一内容可安全重试，对已有批次的不同内容会提示冲突。
 
@@ -156,7 +158,7 @@ node scripts/archive-approved-review-batch.mjs --source '<第19周共享目录>'
 
 ## 材料导入
 
-当前3090仅保留第19周清单，页面及API不接受任意新材料。以下导入命令仅供未启用仅保留模式的旧隔离实例或另行核准的清单准备使用；目录导入先预检，明确加 `--apply` 才写隔离库：
+在第 19 周清单启用 `retainOnly=true` 时，页面及API不接受任意新材料。以下导入命令仅供未启用仅保留模式的旧隔离实例或另行核准的清单准备使用；目录导入先预检，明确加 `--apply` 才写隔离库：
 
 ```powershell
 node scripts/import-directory.mjs --source '<用户指定的材料目录>' --dry-run
@@ -191,9 +193,9 @@ node scripts/import-directory.mjs --source '<用户指定的材料目录>' --app
 
 ### 本轮数据血缘材料
 
-当前运行范围包含第19周7个提交部门的原71份流程，以及用户指定的《跨部门流程联合评审与成果交接》和《ERP存货档案管理流程》，另有从存货单体拆分的主流程和四个子流程，共78份当前材料。联合评审流程的3份历史快照保留原文、原标识和既有引用，可通过版本链及导出追溯。当前选材列表按本轮清单提供。
+本机配置所用清单包含第19周7个提交部门的原71份流程，以及用户指定的《跨部门流程联合评审与成果交接》和《ERP存货档案管理流程》，另有从存货单体拆分的主流程和四个子流程，共78份当前材料。清单另列 23 份保留快照，其中含联合评审流程的 3 份前版。保留快照仍使用原文、原标识和既有引用，可通过版本链及导出追溯。当前选材列表按本轮清单提供。
 
-本轮范围通过只读的`REVIEW_ROUND_PATH`清单提供，当前文件为`artifacts/process-review-service/inventory-source-decisions-20261209/review-round.json`，明确设置`retainOnly=true`。清单记录路径和内容摘要，以挂载的清单确定当前材料。`retainedSnapshots`仅明确列出当前同一来源文件的前版，逐份核对ID、来源路径、摘要及后续版本链。原清单没有此字段时仍执行原来的严格数量核对。可使用`node scripts/prepare-review-round.mjs --source <明确的第19周目录> --output <来源目录之外的清单文件> --label <本轮名称>`重新核对当前文件。该命令只读来源并写清单。启用新清单前须明确保留前版并验证全部引用。旧范围缩减工具遇到已明确保留的历史版本会停止。页面导入及其写入接口仍关闭。无清单的旧隔离实例保持原导入和浏览兼容，配置错误、未列明材料或匹配缺失时停止启动。
+本轮范围通过只读的`REVIEW_ROUND_PATH`清单提供，Compose 指向仓库根下的本机文件 `artifacts/process-review-service/inventory-mdm-work-20261209/review-round.json`，明确设置`retainOnly=true`。清单记录路径和内容摘要，以挂载的清单确定当前材料。`retainedSnapshots`仅明确列出当前同一来源文件的前版，逐份核对ID、来源路径、摘要及后续版本链。原清单没有此字段时仍执行原来的严格数量核对。可使用`node scripts/prepare-review-round.mjs --source <明确的第19周目录> --output <来源目录之外的清单文件> --label <本轮名称>`重新核对当前文件。该命令只读来源并写清单。启用新清单前须明确保留前版并验证全部引用。旧范围缩减工具遇到已明确保留的历史版本会停止。页面导入及其写入接口仍关闭。无清单的旧隔离实例保持原导入和浏览兼容，配置错误、未列明材料或匹配缺失时停止启动。
 
 现有血缘补充证据仍来自2026-11-14核对快照中的69份流程模型和2份补充JSON。本次新增的2份财务流程按原文导入，暂无精确匹配的血缘补充证据时明确提示待补；当前流程补充证据只保留第19周对象，移除49份第16周参考流程。第19周流程所引用的表单及系统字段线索仍作为补充依据，不另算待联合评审对象。
 
@@ -347,7 +349,7 @@ PMO 协调员可在至少一份当前材料已选入、全部当前评审版均�
 
 仅按用户明确授权收敛范围。先对原运行库作完整备份；用`node scripts/prepare-retained-round.mjs --source <完整备份.sqlite> --round <retainOnly清单.json> --output-dir <新目录>`从只读备份生成独立运行库，不在原库删除材料或审计。保留对象的正文和关联记录逐项原样复制；仅关联移出对象的意见、修订和审计随完整备份离线保存，不迁挂到本轮。遇到混合关联、待移出的前版或其他悬空引用时停止生成，须明确处理。记录范围调整依据及备份摘要并增加修订号。
 
-当前服务切换到独立的第19周数据卷；原数据卷、原镜像及完整备份不挂载到当前服务，仅用于必要恢复。恢复应连同原镜像、清单和数据卷一起核对，不将混有旧材料的库直接接入仅保留模式。
+第 19 周演练采用独立数据卷。旧卷、镜像和历史备份仅供获准的恢复任务使用，先核实其是否仍可用。恢复应连同原镜像、清单和数据卷一起核对，不将混有旧材料的库直接接入仅保留模式。
 
 ## 验证与维护
 
@@ -361,7 +363,7 @@ node --test tests/backend.test.mjs tests/walk-graph.test.mjs tests/review-round.
 
 图上连线全文布局的本机几何检查从仓库根执行`node .local-tests/verify-full-edge-layout.mjs`，覆盖完整尺寸、密集布局回退、缺少路线、空图及输入不变。页面检查和实际3090验证证据见[图上连线全文显示记录](../../artifacts/process-review-service/full-edge-labels-20261117-165321/FULL-EDGE-LABELS-REPORT.md)。
 
-本次身份与侧栏的本机浏览器检查入口为仓库根`.local-tests/verify-review-navigation.py`；专属Edge会话已打开且独立副本运行时，执行`python .local-tests/verify-review-navigation.py runtime`检查发布前端副本，执行`python .local-tests/verify-review-navigation.py local`检查本地含PMO代录的前端副本。脚本只切换内存会话、填写未提交输入及执行只读浏览，包含模拟失败；不保存意见或调用评审写入接口。目标地址、截图及实际3090验证见[身份切换与侧栏收放记录](../../artifacts/process-review-service/identity-panels-20261117-171038/IDENTITY-PANELS-REPORT.md)。
+身份切换与侧栏收放的历史检查使用 `.local-tests/verify-review-navigation.py`，该脚本未随当前工作区提供。复核时在独立副本与专用 Edge 会话中分别检查发布前端及含 PMO 代录的前端，覆盖身份切换、未提交输入及模拟失败时的保护，不保存意见或调用评审写入接口。当时的目标地址、截图和验证结果见[身份切换与侧栏收放记录](../../artifacts/process-review-service/identity-panels-20261117-171038/IDENTITY-PANELS-REPORT.md)。
 
 测试应使用临时独立目录及随机端口；真实浏览器验证使用独立候选地址，不能转向3000/3001。首次交付的验证结果保存在仓库根 `artifacts/process-review-service/`，技术检查不替代真实人员操作、人工输入法体验或业务验收。
 

@@ -1,6 +1,6 @@
 # 项目技能
 
-本目录保存随仓库分发的技能入口、必要参考和工具，不存放截图、临时附件、一次性任务提示词或历史任务包。技能指导协作与技术检查，不提供业务事实或发布授权。当前请求、已有授权和根 `AGENTS.md` 优先；`docs/` 中的资料不作为业务真源。
+本目录保存随仓库分发的技能入口、必要参考和工具，不存放截图、临时附件、一次性任务提示词或历史任务包。技能指导协作与技术检查，不提供业务事实或发布授权。当前请求、已有授权和[根指令](../AGENTS.md)优先。所有 `docs/` 文件均不作为业务真源或治理依据。业务确认和人工交接见[职责分工](../apps/README.md#职责分工)。
 
 | 入口 | 当前用途与边界 |
 |---|---|
@@ -10,6 +10,8 @@
 | [technical-chinese-writer](skills/technical-chinese-writer/SKILL.md) | 正式、受控或可执行中文内容的起草与审校；保留事实、责任、编号和执行条件 |
 | [humanizer-zh](skills/humanizer-zh/SKILL.md) | 用户明确点名时清理中文文风；不添加事实，不替代受控写作 |
 | [business-behavior-mapping](skills/business-behavior-mapping/SKILL.md)、[department-capability-mapping](skills/department-capability-mapping/SKILL.md) | 旧技能名兼容别名，仅路由至证据映射技能，无独立写回或发布流程 |
+
+[Claude 单流程入口](../.claude/skills/single-process-authoring/SKILL.md)转到同一份编制正文。各技能的隐式调用策略见相应目录的 `agents/openai.yaml`。文件随仓库分发，宿主是否已发现或加载须另行核对。
 
 ## 维护规则
 

@@ -2,11 +2,11 @@
 
 ## 真源边界
 
-- `DLV-XXX-*.md` 是交付物状态和正文的 Markdown 正本。
+- 受控编号、文件名与 frontmatter 一致的 `DLV-XXX-*.md` 是交付物状态和正文的 Markdown 正本。另存提示不能替代正本。
 - `DLV-XXX-*.docx`、`DLV-XXX-*.xlsx` 是交付物配套原件或提交件，需与对应 Markdown、清单或版本记录保持可追溯关系。
 - PMO 计划、日期、阶段门和任务字段的真源仍在 `pmo/` 根目录 Markdown，不在交付物正文里单独改口径。
 - 交付物与计划任务的绑定只认显式锚点：任务侧 `受控交付物编号`，或正本 frontmatter 的 `normalizedWbs` / `taskId`。不要依赖标题文本相似度建立关联，也不要用任务顺序推断编号。
-- `DLV-###` 编号是正本的唯一身份。新增编号前先确认未被占用（`GET /api/pmo/deliverables/ledger` 的 `suggestedNextId` 取「已有最大号 +1」，历史空缺号不回收）。
+- `DLV-###` 是正本的唯一编号。新增前按[扫描说明](README.md#扫描与正本)核对建议编号、扫描错误及历史记录，不回收历史空缺号。
 - 流程和组织口径变化核对用户指定的外部材料、业务说明及有权确认。跨应用办理和交接查[职责分工](../../apps/README.md#职责分工)。
 - 上传原件、状态快照、运行历史和临时导出默认写入被忽略的 `artifacts/pmo/deliverables/`。
 

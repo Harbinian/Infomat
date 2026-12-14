@@ -1,14 +1,14 @@
 # PMO 数字化底座
 
-测试脚本及夹具仅留本机，不随 Git 分发。原命令在仓库根 `.local-tests/commands.json` 按所属 `package` 查询；先核对脚本、依赖和隔离条件，再直接调用。该清单不代表当前 npm 入口；新检出缺少工具时记录未执行项。
+计划数据核对使用仓库内的 `scripts/check-pmo-task-data.mjs`。本机专项按工作目录查 `.local-tests/commands.json`，核实脚本、依赖、写入范围和隔离条件。清单中的历史别名不代表当前 npm 命令。
 
 [8080 工作门户](../apps/infomat-portal/README.md)通过 5173 打开 PMO 项目看板。看板提供甘特图和项目管控功能，另可查阅历史流程地图展示页。
 
-修改 PMO 目录内代码、脚本、页面、数据生成逻辑或交付物工作流前先读 `AGENTS.md`。相关行为变化必须同步更新 README、目录 `AGENTS.md` 或 PMO 真源说明。
+按[PMO 入口](AGENTS.md)区分工作内容。维护代码、脚本或操作方式时同步受影响的说明。业务真源只按已确认的业务变更维护。
 
 ## 当前真源
 
-甘特图和 PMO 看板任务数据已切换为 Markdown 真源。历史 XLSX / MPP / CSV 任务导入文件已废弃，不再保留或读取。
+任务数据从下列八份 Markdown 生成。历史 XLSX、MPP、CSV 供追溯，不作为任务输入。
 
 | 项目 | 当前口径 |
 |------|----------|
@@ -31,7 +31,7 @@
 
 ## PMO 分析模型
 
-`pmo/organization-dynamics/` 保存组织数字化参与度十六维分型模型的 Markdown 内容真源、可编辑 SVG、HTML 预览、16:9横屏单页PPT和使用说明。修改前先读该目录的 `AGENTS.md`。该模型用于 PMO 观察部门在结构化、透明化和责任明确化过程中的参与行为，并选择差异化治理策略；它不替代组织事实真源、PMO 计划真源或正式 DLV 交付物。
+[组织数字化参与度十六维分型模型](organization-dynamics/README.md)保留 Markdown 内容真源、可编辑 SVG 和 HTML 预览。横屏单页 PPT 仅有本机另存提示，需取得原件后再同步或验证。模型用于 PMO 观察与沟通，不能据此认定组织事实、计划状态或正式交付。
 
 PNG由 `pmo/scripts/export-organization-dynamics-png.mjs` 生成到被忽略的 `artifacts/pmo/organization-dynamics/`，不作为仓库正本。
 
@@ -39,30 +39,24 @@ PNG由 `pmo/scripts/export-organization-dynamics-png.mjs` 生成到被忽略的 
 
 `pmo/deliverables/` 保存受控交付物正本 Markdown 和明确纳管的配套文件。开发服务中的上传原件、状态快照和运行历史不是 PMO 正本，默认写入仓库根目录下被忽略的 `artifacts/pmo/deliverables/`。
 
-如需临时改运行产物位置，可在启动 `pmo/gantt-react` 前设置：
+在 `pmo/gantt-react/` 下可用以下 PowerShell 示例指定运行产物目录。该设置不改变正本目录，写回测试须使用[隔离副本](deliverables/AGENTS.md#验证口径)。
 
 ```powershell
 $env:PMO_DELIVERABLE_RUNTIME_DIR='E:\temp\infomat-pmo-deliverables'
 npm run dev
 ```
 
-`artifacts/pmo/deliverables/` 可在烟测或本地调试后清理；不要把其中的上传原件、截图或历史快照提交为源文件。
+保留上传原件、运行历史、在用快照及用途未明的文件。清理需另行核对授权和范围。不要把运行产物提交为源文件。
 
 ## 快速开始
 
 ### PMO 服务
 
-```bash
-cd pmo/gantt-react
-npm install
-npm run dev
-```
+开发和容器的依赖、命令、挂载与验证见[看板快速开始](gantt-react/README.md#快速开始)。开发默认使用 5174，门户通过 5173 访问看板。
 
-开发模式默认访问 `http://localhost:5174`，顶部可在“甘特图 / PMO看板 / 流程地图”之间切换。
+[周会事项](weekly-issues/README.md)在插件可用时使用文件台账。静态页或插件不可用时使用浏览器本地存储。访问空台账前先核对当前来源是否有待迁入记录。
 
-PMO 看板内的“周会事项”页签是 PMO 行动台账，登记行动项、风险、问题、变更和责任池事项，数据写入 `pmo/weekly-issues/ledger.json` 正本并随仓库版本管理。规则校验（关闭依据、期限调整同意人）在服务端执行，见 `pmo/weekly-issues/README.md`。
-
-流程地图驾驶舱的独立路由为：
+历史流程地图从看板入口或以下开发地址打开。
 
 ```text
 http://localhost:5174/#/procedure-dashboard
@@ -72,17 +66,13 @@ http://localhost:5174/#/procedure-dashboard
 
 ## 当前计划补充基准
 
-看板使用 2026-10-27 的计划记录，共 516 个 WBS 节点。VDI 与 HPC 方案已放弃。涉及虚拟桌面、仿真平台和旧版 3000 职责的计划行按原计划查阅；本地开发使用[当前范围](信息化项目_计划管控真源.md#计划记录与本地开发范围)。
+看板保留 2026-10-27 的计划记录及 516 个 WBS 节点。虚拟桌面、仿真平台和旧版 3000 职责按[计划适用范围](信息化项目_计划管控真源.md#计划记录与本地开发范围)追溯。本地开发查[应用入口](../apps/README.md#应用入口)，计划中引用的 `services.json` 只作兼容清单。
 
-本次保留原日历排程、资源、前置及受控交付物绑定；新增要求从本次基准核实现状和剩余工作，不据原日期认定完成。实际启用、业务验收和后续排程分别取得证据后办理。重新生成数据只同步本地PMO消费文件，不执行服务发布或业务验收。
+原日历排程、资源、前置及受控交付物绑定按原计划查阅。新增要求需核实现状和剩余工作，不能从日期或数据生成结果认定完成、启用或验收。
 
 ## 更新任务数据
 
-1. 修改并保存 `pmo/信息化项目_计划管控真源.md`。
-2. 如调整 WBS 编号、父子层级或排序，同步修改 `pmo/信息化项目_WBS结构真源.md`。
-3. 如调整工作包人员分配、高压窗口或推进原则，同步修改 `pmo/信息化项目_工作平衡.md`、`pmo/信息化项目_工作开展原则.md`。
-4. 如调整部门主备岗、会议、行动项、调整、升级或完成确认规则，修改 `pmo/信息化项目_协同工作规则.md`；仅调整主备岗人员时，只修改 `pmo/信息化项目_部门主备对接人名单.md`。
-5. 在 `pmo/` 下运行：
+按[真源边界](AGENTS.md#真源边界)选择获准调整的文件。调整任务时保留稳定 ID，涉及增补按批次追加变化记录。确认来源后在 `pmo/` 运行生成器。
 
 ```bash
 python build_pmo_task_data.py
@@ -92,18 +82,14 @@ python build_pmo_task_data.py
 
 | 输出 | 用途 |
 |------|------|
-| `pmo/tasks.json` | PMO 根目录备份数据 |
+| `pmo/tasks.json` | PMO 根目录任务数据，供本机核对及其他消费者读取 |
 | `pmo/gantt-react/public/tasks.json` | React 应用实际读取的数据 |
 | `pmo/pmo-source-manifest.json` | PMO 真源清单 |
 | `pmo/gantt-react/public/pmo-source-manifest.json` | React 服务可读取的真源清单 |
 | `pmo/task-amendments.json` | 按批次生成的WBS增补前后对照 |
 | `pmo/gantt-react/public/task-amendments.json` | React增补标签、筛选与详情对照数据 |
 
-运行完成后应看到 `Wrote 516 tasks from 信息化项目_计划管控真源.md`。如任务数变化，应先确认 MD 真源是否确实发生增删。
-
-可在仓库根目录运行以下命令，确认计划真源、WBS 真源、PMO 根目录备份数据与 React 应用实际读取数据的任务数量和日期一致，并检查集中休假后的关键排期节点：
-
-任务与来源一致性从仓库根运行 `node scripts/check-pmo-task-data.mjs`；页面交互及交付物专项按 `.local-tests/commands.json` 选择本机脚本，并核对输入及副作用。
+生成后从仓库根运行 `node scripts/check-pmo-task-data.mjs`，只读复核来源摘要、任务与增补数据、消费副本及关键排期。数量或字段变化须回到已授权调整及[数据更新流程](AGENTS.md#数据更新流程)核对。
 
 ## 数据字段
 
@@ -120,17 +106,22 @@ python build_pmo_task_data.py
 
 ## Console 与已知问题
 
-Console 中来自 Chrome 扩展、React 开发提示的日志不作为代码缺陷处理。
+先核对控制台日志的来源、调用栈及复现条件，再区分浏览器扩展、开发工具提示和应用缺陷。
 
-甘特图诊断中的 3 个里程碑父级误判已记录在 `pmo-gantt-known-issues.md`。MD 真源对应 WBS 数据保持不因展示误判修改。
+本机 `pmo-gantt-known-issues.md` 记录 2026-06-05 的诊断现象。当前判断见[看板说明](gantt-react/README.md#console-口径)与 `gantt-react/src/utils/dateUtils.js`，不能按旧误判清单修改当前真源。
 
 ## 目录结构
+
+以下列出主要路径。历史归档、旧问题记录、方案、评审记录、群通知和 PPT 另存提示仅本机保留。
 
 ```text
 pmo/
 ├── AGENTS.md
 ├── README.md
+├── deliverables/
+├── weekly-issues/
 ├── procedure-management/
+│   ├── README.md
 │   ├── dashboard.html
 │   └── AGENTS.md
 ├── organization-dynamics/
@@ -144,11 +135,13 @@ pmo/
 │   ├── AGENTS.md
 │   ├── README.md
 │   ├── public/tasks.json
+│   ├── public/task-amendments.json
 │   ├── public/pmo-source-manifest.json
 │   └── src/
 ├── archive/
 │   └── page-snapshots/
 ├── tasks.json
+├── task-amendments.json
 ├── pmo-source-manifest.json
 ├── build_pmo_task_data.py
 ├── pmo-gantt-known-issues.md
@@ -157,6 +150,7 @@ pmo/
 ├── 信息化项目_计划管控真源.md
 ├── 信息化项目_WBS结构真源.md
 ├── 信息化项目_执行标准真源.md
+├── 信息化项目_WBS增补记录.md
 ├── 信息化项目_工作平衡.md
 ├── 信息化项目_工作开展原则.md
 ├── 信息化项目_协同工作规则.md

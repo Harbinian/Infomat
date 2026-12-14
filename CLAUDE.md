@@ -6,7 +6,7 @@ Claude Code 从[根指令](AGENTS.md)进入主责目录，按局部入口和应�
 
 ## 开发基线
 
-开发目录由 [portal-catalog.json](apps/infomat-portal/portal-catalog.json) 维护。按角色展示查 `/api/catalog`，旧工具兼容清单查 `/api/services`。实际生效状态核对目标返回与目录摘要，生成与回退见[门户说明](apps/infomat-portal/README.md#正式目录同步与回退)。
+工作区用 `apps/infomat-portal/portal-catalog.json` 维护开发目录。按角色展示查 `/api/catalog`，兼容清单查 `/api/services`。以目标返回与目录摘要核对生效状态，见[门户说明](apps/infomat-portal/README.md)。缺少同版目录或脚本时按[应用入口](apps/README.md)定位，不手改兼容产物。
 
 主责明确时直接查局部指令、README 和包命令。其他入口查[任务路由](AGENTS.md#任务路由)。排障、兼容、验证和交付查 [CODEX.md](CODEX.md) 对应章节。历史机器名称不代表文件版本，按文件内容和应用兼容策略核对。
 
@@ -23,7 +23,7 @@ npm --prefix apps/mdm-platform/frontend run build -- --outDir "../../../artifact
 node scripts/check-pmo-task-data.mjs
 ```
 
-[3001 工作台构建](apps/structured-output-service/README.md)会写入受控的 `public/workbench/`，仅在相应任务中执行。只操作指定目标，数据库脚本先核对副作用。
+[3001 工作台构建](apps/structured-output-service/README.md#react-工作台)会清空并重建 `public/workbench/`。在全新的隔离应用副本中执行，保留原目录和在用产物。只操作指定目标，数据库脚本先核对副作用。
 
 ## 验证与交付
 
@@ -37,4 +37,4 @@ node scripts/check-pmo-task-data.mjs
 
 ### Domain docs
 
-采用 `single-context`。技术术语先查 [CONTEXT.md](CONTEXT.md)，再按需查本机 `docs/glossary.md`、`docs/adr/` 和 `docs/agents/domain.md`。资料缺失不猜业务定义，技术记录不替代业务确认。
+采用 `single-context`。技术术语先查 [CONTEXT.md](CONTEXT.md)，应用集成查本机 `architecture/README.md` 与 `architecture/decisions/`。术语及历史记录按需查本机 `docs/glossary.md`、`docs/adr/` 和 `docs/agents/domain.md`。资料缺失不猜业务定义，技术记录不替代业务确认。

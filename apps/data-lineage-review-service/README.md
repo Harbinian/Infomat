@@ -10,15 +10,15 @@
 
 独立矩阵仍通过 `/api/fields/<字段标识>/matrix` 读写，提交使用 `scope=field-responsibility-v1`、原字段目录摘要和独立修订版本号。修订绑定原目录摘要、字段标识及原联合评审版本。增加 `?history=1` 可读取该字段的两类记录；`GET /api/responsibilities/export` 导出职责修订与沿用岗位，批次 CSV 按职责确认进度导出。旧版客户端在模式切换后提交会收到 409，须保留填写并打开新版工作台。原联合评审的完整导出继续使用 `GET /api/export`。
 
-可运行 `node --test responsibility-routes.test.mjs`，用临时 SQLite 数据核对原记录、独立确认、并发冲突、幂等重试和导出。
+维护者本机有测试脚本和配套依赖时，在本目录运行 `node --test responsibility-routes.test.mjs`，用临时 SQLite 数据核对原记录、独立确认、并发冲突、幂等重试和导出。
 
 ### 正式配置和回退
 
 职责模式使用本目录的 `compose.yaml` 和 `compose.responsibility.yaml`，项目名为 `infomat-field-responsibility`。第二份配置按内容摘要固定 API 和前端镜像，引用已存在的 `infomat-data-lineage-review-data` 卷。前端沿用宿主机 9992 的 IPv4 和 IPv6 绑定，模型入口转到同一主机的 9997。原联合评审项目为 `infomat-data-lineage-review`。
 
-切换前核对 9997 的查询与治理入口，保存当前卷的一致 SQLite 备份。发布操作人停止原项目的前端和 API 后，在本目录运行 `docker compose -p infomat-field-responsibility -f compose.yaml -f compose.responsibility.yaml up -d --no-build --pull never --wait`。核对首页跳转到 `/matrix`、`/api/progress` 的 `scope` 为 `field-responsibility-v1`，以及旧链接跳转后仍携带同一字段标识。
+切换前核实目标、宿主机端口开放授权和恢复条件，核对 9997 的查询与治理入口，保存当前卷的一致 SQLite 备份。发布操作人停止原项目的前端和 API 后，在本目录运行 `docker compose -p infomat-field-responsibility -f compose.yaml -f compose.responsibility.yaml up -d --no-build --pull never --wait`。核对首页跳转到 `/matrix`、`/api/progress` 的 `scope` 为 `field-responsibility-v1`，以及旧链接跳转后仍携带同一字段标识。
 
-回退前先导出职责修订并备份当前卷，停止职责项目，再用 `docker compose -p infomat-data-lineage-review -f compose.yaml start --wait api review` 启动保留的原容器。原项目读取联合评审记录。切换后新增的职责修订保存在原卷的独立目录摘要下，恢复职责模式后可继续查看。
+仅在获准回退且原项目容器、镜像和评审卷仍在、版本相符时执行以下步骤。缺失时停止回退，不能凭旧配置重建已删除的容器。先导出职责修订并备份当前卷，停止职责项目，再用 `docker compose -p infomat-data-lineage-review -f compose.yaml start --wait api review` 启动保留的原容器。原项目读取联合评审记录。切换后新增的职责修订保存在原卷的独立目录摘要下，恢复职责模式后可继续查看。
 
 ## 三维架构浏览（9997 承接，保留原交互说明）
 
@@ -98,7 +98,7 @@ node web.mjs
 
 新字段使用独立`review-offline-fields-v1`目录摘要，标识为`offline:<28 hex>`；原字段继续使用原摘要。新增证据对已有收集分支、清单归属及已保存确认保持兼容：原评审范围保留时，新线索在右侧显示为补充证据，不追加完成必填条件。新线下字段的血缘记录随同原记录机制保存，重启后保留。模板自述由JSON派生的对应不视为独立流转证据；缺少的`GLTX-WZ-05_配套表.xlsx`保持待补。
 
-Docker通过`REVIEW_OFFLINE_CATALOG_PATH`只读加载`review-content-20261114/offline-catalog.json`，通过`REVIEW_CONTEXT_PATH`加载同目录`review-context.json`。加载时校验原目录摘要、线下摘要、字段身份和引用目标，异常阻止启动。两文件由该目录`build-content.py`从已核对快照生成，不连接业务库，不回写原文件。流程联合评审3090读取同一证据包，材料按文件摘要定位，两应用仍分别保存评审记录。
+Docker通过`REVIEW_OFFLINE_CATALOG_PATH`只读加载`review-content-20261114/offline-catalog.json`，通过`REVIEW_CONTEXT_PATH`加载同目录`review-context.json`。加载时校验原目录摘要、线下摘要、字段身份和引用目标，异常阻止启动。两文件由该目录`build-content.py`从已核对快照生成，不连接业务库，不回写原文件。该版本的联合评审曾共用证据包，材料按文件摘要定位。当前 [9992 配置](compose.yaml) 和 [3090 配置](../process-review-service/compose.yaml) 分别挂载各自的 `review-context.json`，对照时逐项核对材料摘要。两应用分别保存评审记录。
 
 `/api/health`和`/api/fields`增加`offlineCatalogDigest`及`reviewContext`摘要；健康接口另提供`offlineFieldItems`。字段保留既有`system/table/name`合同，线下`table`是文件与表格位置，不能当作SQL表名使用。`/api/fields/<URL编码字段标识>/matrix`沿用原保存及版本冲突合同。完整导出增加线下目录与证据包及其摘要，同时保留原结构、使用快照与所有历史修订；系统结构核查接口不扩大到线下标签。
 
@@ -198,7 +198,7 @@ node apps/data-lineage-review-service/prepare-field-usage.mjs <field-presentatio
 
 ## Docker 运行（正式职责模式）
 
-在本目录使用正式项目和两份配置文件。Docker 将宿主机所有地址的 9992 端口转发到前端容器。入口为 [本机评审页面](http://127.0.0.1:9992/)，局域网设备以宿主机的 IP 地址访问同一端口。
+仅在核准目标、开放范围和恢复条件后，按[正式配置和回退](#正式配置和回退)在本目录使用正式项目和两份配置文件。Docker 将宿主机所有地址的 9992 端口转发到前端容器。入口为 [本机评审页面](http://127.0.0.1:9992/)，局域网设备以宿主机的 IP 地址访问同一端口。
 
 ```powershell
 docker compose -p infomat-field-responsibility -f compose.yaml -f compose.responsibility.yaml up -d --no-build --pull never --wait

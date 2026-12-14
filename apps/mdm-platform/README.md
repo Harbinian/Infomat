@@ -59,7 +59,7 @@ MDM 管理员为已有员工开户后，账号进入待激活状态。管理员�
 
 ## 重构前的技术资料
 
-以下内容仅用于旧记录解释、技术兼容和相应版本恢复。当前 3000 功能及岗位见本页文首，当前 3130 目录维护见[组织与员工目录](../organization-directory-service/README.md)。
+以下内容仅用于旧记录解释、技术兼容和相应版本恢复。当前 3000 功能及岗位见本页文首，当前 3130 目录维护见[组织与员工目录](../organization-directory-service/README.md)。 下方的镜像、固定输出目录、开关和测试路径对应各自历史版本。核查前先确认脚本是否仍在及其适用版本，使用全新的隔离输出目录。旧评审呈现专项 `scripts/test-process-review-presentation-browser.js` 未随本次工作树提供。
 
 <details>
 <summary>查看旧版本的功能、操作和历史发布记录</summary>
@@ -111,7 +111,7 @@ npm.cmd --prefix apps/mdm-platform/frontend run build -- --outDir ../../../artif
 node artifacts/mdm-online-review-20261113/check-browser.cjs artifacts/mdm-online-review-20261113/<new-evidence-directory>
 ```
 
-第二个命令要求全新的证据目录，核对真实HTTP、权限、输入、图形及桌面渲染后，停止并移除本次自有临时服务和数据库。已有评审呈现回归入口保留在`scripts/test-process-review-presentation-browser.js`。浏览器基线为Edge 100%、1699×828 CSS像素；技术结果不替代真实人员、输入法体验或业务验收。
+第二个命令要求全新的证据目录，核对真实HTTP、权限、输入、图形及桌面渲染后，停止并移除本次自有临时服务和数据库。历史评审呈现专项的脚本路径及可用范围见[重构前的技术资料](#重构前的技术资料)。浏览器基线为Edge 100%、1699×828 CSS像素；技术结果不替代真实人员、输入法体验或业务验收。
 ## 页面入口
 
 MDM平台仅开放同源`/app/`当前前端，访问根路径`/`会转向该入口。旧版`public/index.html`及其页面脚本已经删除，`/index.html`和`/mdm-protocol.js`返回410；不再提供旧页面或未构建时的旧页回退。登录、首次改密和本人改密均在当前前端办理。既有业务API、历史正文、稳定标识、权限和数据库结构保留。服务端历史办理目标由`shared/browserProtocol.js`转到当前页面并保留案例、核对项、办公室等定位参数；该转换不开放旧UI。实际运行版本查[Docker部署说明](DOCKER.md)及健康状态。
