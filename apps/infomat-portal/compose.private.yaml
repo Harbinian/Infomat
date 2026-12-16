@@ -1,0 +1,32 @@
+# Overlay after compose.paired.yaml. The application services must not publish their source ports.
+services:
+  portal:
+    environment:
+      PORTAL_PRIVATE_UPSTREAMS: apps
+    networks:
+      - default
+      - infomat-3001_default
+      - infomat-u8-stock-order-query-3088_default
+      - infomat-process-review_default
+      - infomat-5173_default
+      - infomat-field-responsibility_default
+      - infomat-data-map-governance_default
+      - infomat-order-reconciliation-9998_default
+      - infomat-department-functions-9999_default
+networks:
+  infomat-3001_default:
+    external: true
+  infomat-u8-stock-order-query-3088_default:
+    external: true
+  infomat-process-review_default:
+    external: true
+  infomat-5173_default:
+    external: true
+  infomat-field-responsibility_default:
+    external: true
+  infomat-data-map-governance_default:
+    external: true
+  infomat-order-reconciliation-9998_default:
+    external: true
+  infomat-department-functions-9999_default:
+    external: true

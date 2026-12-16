@@ -38,6 +38,7 @@ const env = Object.fromEntries(
     .map((key) => [key, process.env[key]])
 );
 const suites = [
+  ['login', 'architecture/contracts/verify-portal-login.mjs'],
   ['portal', 'apps/infomat-portal/scripts/verify-desktop.mjs'],
   ['links', 'apps/infomat-portal/scripts/verify-deep-links.mjs'],
   ['editions', 'apps/mdm-platform/verify-edition-access.mjs'],

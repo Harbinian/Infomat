@@ -92,6 +92,14 @@ body.ui-shell {
   top: 0;
   z-index: 4;
 }
+#user-name {
+  max-width: 132px;
+  padding-left: var(--ui-space-4);
+  border-left: var(--ui-stroke);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .lookup {
   position: relative;
   width: min(70%, 820px);
@@ -186,7 +194,7 @@ main {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--ui-space-3);
 }
-.cards:has(> :last-child:nth-child(7)) > :nth-child(n + 5),
+.cards:has(> :last-child:nth-child(6)) > .app-card,
 .cards:has(> :last-child:nth-child(3)) > .app-card {
   grid-column: span 4;
 }

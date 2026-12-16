@@ -1,6 +1,6 @@
 # apps 说明
 
-本目录维护应用源码和应用内脚本。开发目录为 `apps/infomat-portal/portal-catalog.json`。8080 按角色展示的目录查 `/api/catalog`，兼容清单查 `/api/services`。实际生效状态按[门户说明](infomat-portal/README.md)核对目标返回与目录摘要。
+本目录维护应用源码和应用内脚本。局域网业务访问统一经 8080，3000 保持独立登录。文中的端口号用于标识应用，实际访问方式见[门户访问与维护](infomat-portal/PRIVATE-ACCESS.md)。开发目录为 `apps/infomat-portal/portal-catalog.json`。8080 按角色展示的目录查 `/api/catalog`，兼容清单查 `/api/services`。实际生效状态按[门户说明](infomat-portal/README.md)核对目标返回与目录摘要。
 
 下表同时列出服务和本机工具。门户内置页、PMO、部门职能参考和代码地图的入口以门户目录为准。各应用说明中的 `docs/` 技术合同、`artifacts/` 验证记录及本机接入材料按实际工作区查阅。缺少对应版本时，回到应用维护入口核对来源和适用范围。
 

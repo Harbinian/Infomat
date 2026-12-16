@@ -143,7 +143,9 @@ async function start(mode) {
   phase = 'BOOT_' + mode.toUpperCase();
   const env =
     mode === 'off' ? { PATH: process.env.PATH, PORTAL_PORT: '8080' } : { ...fixedEnv, CHANGE_MODE: mode };
-  child = spawn(process.execPath, ['server.mjs'], { env, stdio: 'ignore' });
+  // This fixture supplies separate signed change identities, without a live account provider.
+  const boot = "import { startPortal } from './server.mjs'; await startPortal({ directoryOnly: true });";
+  child = spawn(process.execPath, ['--input-type=module', '-e', boot], { env, stdio: 'ignore' });
   for (let i = 0; i < 120; i++) {
     try {
       const health = await call('/api/health');

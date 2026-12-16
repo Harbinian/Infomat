@@ -28,7 +28,7 @@ $portal = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $node = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
 $playwright = (Resolve-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'npm/node_modules/@playwright/cli/node_modules/playwright')).Path
 $runtime = (New-Item -ItemType Directory -Path (Join-Path $target 'runtime')).FullName
-foreach ($file in @('ingress.mjs','shared-kernel.mjs','scripts/prepare-code-map-socket.mjs','scripts/code-map-local/gateway.mjs')) {
+foreach ($file in @('ingress.mjs','private-transport.mjs','app-assets.mjs','map-links.mjs','lan-entry.mjs','portal-session.mjs','shared-kernel.mjs','scripts/prepare-code-map-socket.mjs','scripts/code-map-local/gateway.mjs')) {
     Copy-Item -LiteralPath (Join-Path $portal $file) -Destination $runtime
 }
 foreach ($file in @('open.mjs','check-access.ps1')) {

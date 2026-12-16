@@ -36,6 +36,7 @@ test('shared properties exist and are not redefined by workbenches', () => {
 test('approval views require a separate visibility grant even on a direct link', async (t) => {
   let allowed = false;
   const server = createPortalServer({
+    directoryOnly: true,
     changes: { visible: async () => allowed },
     statusReader: async () => ({ scope: 'webpage', services: [] }),
   });

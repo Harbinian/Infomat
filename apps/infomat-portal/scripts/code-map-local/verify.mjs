@@ -45,7 +45,16 @@ const cases = [
 ];
 try {
   await copyFile(join(base, 'gateway.mjs'), join(dir, 'gateway.mjs'));
-  for (const name of ['shared-kernel.mjs', 'ingress.mjs', 'scripts/prepare-code-map-socket.mjs'])
+  for (const name of [
+    'shared-kernel.mjs',
+    'ingress.mjs',
+    'private-transport.mjs',
+    'app-assets.mjs',
+    'map-links.mjs',
+    'lan-entry.mjs',
+    'portal-session.mjs',
+    'scripts/prepare-code-map-socket.mjs',
+  ])
     await copyFile(join(base, '../..', name), join(dir, name.split('/').at(-1)));
   await writeFile(join(dir, 'policy.json'), JSON.stringify({ sid }), { flag: 'wx' });
   const name = 'infomat-map-test-' + process.pid;
@@ -126,6 +135,11 @@ try {
     'policy.json',
     'shared-kernel.mjs',
     'ingress.mjs',
+    'private-transport.mjs',
+    'app-assets.mjs',
+    'map-links.mjs',
+    'lan-entry.mjs',
+    'portal-session.mjs',
     'prepare-code-map-socket.mjs',
     'gateway.mjs',
   ])

@@ -33,7 +33,11 @@ const id = docker(
   'no-new-privileges',
   '--mount',
   'type=bind,source=' + catalog + ',target=/app/portal-catalog.json,readonly',
-  image
+  image,
+  'node',
+  '--input-type=module',
+  '-e',
+  "import { startPortal } from './server.mjs'; await startPortal({ directoryOnly: true });"
 );
 assert.match(id, /^[a-f0-9]{64}$/);
 const probe = `
@@ -91,6 +95,7 @@ try {
     image,
     port: 8080,
     network: 'none',
+    directoryOnly: true,
     published: false,
     entries: doc.entries.length,
     ordinary: visibleCatalog(doc).entries.length,

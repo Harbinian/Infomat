@@ -1,0 +1,9 @@
+# Overlay for the paired 3000 and 3130 Docker services on this host.
+# Use with compose.yaml for configuration checks. The deployed instance
+# uses a pinned image and a read-only catalog from its cutover directory.
+services:
+  portal:
+    environment:
+      PORTAL_ACCOUNT_ORIGIN: http://host.docker.internal:3000
+      PORTAL_DIRECTORY_MODE: paired-login
+      PORTAL_LAN_HOSTS: "192.168.19.199,192.168.8.85"

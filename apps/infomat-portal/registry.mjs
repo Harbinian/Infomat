@@ -15,6 +15,8 @@ export function registry({
   identity,
   origins,
   portalAuthority,
+  portalOrigin,
+  fetcher,
   checkRoutes,
 }) {
   let current;
@@ -27,7 +29,7 @@ export function registry({
     checkRoutes?.(items);
     const readStatus =
       statusReader ||
-      createStatusReader({ items, host: probeHost, codeMapSocket, portalPort, portalAuthority });
+      createStatusReader({ items, host: probeHost, codeMapSocket, portalPort, portalAuthority, fetcher });
     const revision = createHash('sha256').update(JSON.stringify(doc)).digest('hex');
     current = { raw, doc, items, readStatus, revision };
     return current;
@@ -36,7 +38,7 @@ export function registry({
     const { doc, items, readStatus, revision } = await load();
     res.setHeader('X-Portal-Catalog', revision);
     if (path === '/api/health') return { status: 'ok', service: 'infomat-portal', version: '1.0.0' };
-    // Preserve the v1 public directory contract for inventory and migration tools.
+    // Preserve the v1 inventory shape behind the same session guard.
     if (path === '/api/services') return { services: items.map(({ pageMarker: _marker, ...e }) => e) };
     let roles = [];
     const assertion =
@@ -51,7 +53,8 @@ export function registry({
     res.setHeader('X-Portal-View', view.tiers.map((t) => t.id).join(','));
     if (origins)
       for (const entry of view.entries) {
-        if (entry.access === 'portal' && portalAuthority) entry.base_url = 'https://' + portalAuthority;
+        if (entry.access === 'portal' && portalAuthority)
+          entry.base_url = portalOrigin ?? 'https://' + portalAuthority;
         if (entry.access !== 'host') continue;
         const origin = origins.get(entry.port);
         if (!origin) throw Error('Missing gateway mapping');

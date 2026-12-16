@@ -22,13 +22,14 @@ const catalog = JSON.parse(await readFile(new URL('../portal-catalog.json', impo
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 let unexpected = false;
 const server = createPortalServer({
+  directoryOnly: true,
   identity: { issuer: 'portal-isolation', key: publicKey },
   statusReader: async () => ({
     scope: 'webpage',
     checkedAt: new Date().toISOString(),
     services: catalog.entries.map((e) => ({
       id: e.legacy_id,
-      state: unexpected && e.legacy_id === 'mdm' ? 'unexpected' : 'reachable',
+      state: unexpected && e.legacy_id === 'organization-directory' ? 'unexpected' : 'reachable',
       httpStatus: 200,
       durationMs: 1,
     })),
@@ -87,7 +88,12 @@ try {
   });
   await page.goto(origin);
   console.log('Loaded isolated portal');
-  await page.waitForSelector('[data-service="mdm"]');
+  await page.waitForSelector('[data-service="organization-directory"]');
+  assert.equal(await page.locator('[data-service="mdm"],a[href*=":3000/"]').count(), 0);
+  await page.evaluate(() => localStorage.setItem('infomat-portal.favorites.v1', JSON.stringify(['mdm'])));
+  await page.reload();
+  await page.waitForSelector('[data-service="organization-directory"]');
+  assert.equal(await page.locator('#favorites').innerText(), '我的收藏 · 0');
   const measure = await page.evaluate(() => {
     const dim = (node) => {
       const { x, y, width, height, bottom, right } = node.getBoundingClientRect();
@@ -122,20 +128,18 @@ try {
   assert.ok(measure.controls > 25 && measure.standard * 10 >= measure.controls * 9);
   assert.ok(measure.top.height <= 64 && measure.first.y <= 120);
   assert.deepEqual(measure.tiers, [
-    [7, true],
+    [6, true],
     [3, true],
     [2, false],
   ]);
-  assert.equal(measure.daily.length, 7);
+  assert.equal(measure.daily.length, 6);
   for (const e of measure.daily)
     for (const r of [e.card, e.button])
       assert.ok(r.x >= 0 && r.y >= 0 && r.right <= 1699 && r.bottom <= 828 && r.width && r.height);
   const expected = {
-    存货: '3000/app/inventory',
     调岗: '3130/',
     在制品: '9998/work-in-progress',
     字段职责: '9992/matrix',
-    版本领取: '3000/app/editions',
     周会: '5173/#/pmo',
     流程: '3001/workbench/',
     血缘: '9997/trace',
@@ -163,14 +167,16 @@ try {
   unexpected = false;
   await page.locator('#refresh-status').click();
   await page.locator('#alerts').waitFor({ state: 'hidden' });
-  await input.fill('代码地图');
-  assert.equal(await page.locator('#results a').count(), 0);
+  for (const query of ['代码地图', 'MDM', '3000', '版本领取', '存货维护']) {
+    await input.fill(query);
+    assert.equal(await page.locator('#results a').count(), 0, query);
+  }
   await input.press('Escape');
-  await page.locator('[data-service="mdm"] .favorite-button').click();
+  await page.locator('[data-service="organization-directory"] .favorite-button').click();
   await page.reload();
   await page.locator('#favorites').click();
   assert.equal(await page.locator('article').count(), 1);
-  await page.locator('[data-service="mdm"] .favorite-button').click();
+  await page.locator('[data-service="organization-directory"] .favorite-button').click();
   assert.equal(await page.locator('article').count(), 0);
   await page.getByText('数据治理专题', { exact: true }).click();
   console.log('Checked local favorites');
@@ -190,11 +196,11 @@ try {
   await page.waitForSelector('[data-service="code-map"]');
   console.log('Checked developer scope');
   await page.goto(origin + '/');
-  await page.waitForSelector('[data-service="mdm"]');
+  await page.waitForSelector('[data-service="organization-directory"]');
   const counts = await page
     .locator('.tier')
     .evaluateAll((ds) => ds.map((d) => d.querySelectorAll('article').length));
-  assert.deepEqual(counts, [7, 3, 2, 1]);
+  assert.deepEqual(counts, [6, 3, 2, 1]);
   await page.screenshot({ path: join(output, 'developer.png') });
   // Exercise the rendered controls without opening an external site or sending an assertion to it.
   const audit = await page.evaluate(
@@ -240,8 +246,8 @@ try {
     },
     visibleCatalog(catalog, ['developer']).entries
   );
-  assert.equal(audit.entries, 13);
-  assert.ok(audit.actions >= 46 && audit.keywords >= 122 && audit.clicks >= audit.keywords);
+  assert.equal(audit.entries, 12);
+  assert.ok(audit.actions >= 38 && audit.keywords >= 103 && audit.clicks >= audit.keywords);
   console.log('Rendered action links', audit);
   await input.fill('调岗');
   const composition = await input.evaluate((field) => {
@@ -259,7 +265,7 @@ try {
   await page.setExtraHTTPHeaders({});
   await page.locator('#refresh-status').click();
   await page.waitForSelector('[data-service="code-map"]', { state: 'detached' });
-  assert.equal(await page.locator('article').count(), 12);
+  assert.equal(await page.locator('article').count(), 11);
   const snapshot = JSON.parse(
     await readFile(new URL('../public/reference-data/snapshot.json', import.meta.url), 'utf8')
   );

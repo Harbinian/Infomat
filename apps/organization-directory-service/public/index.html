@@ -11,10 +11,11 @@
 </head>
 <body class="ui-shell">
   <header class="masthead"><div><strong>Infomat</strong><span>组织与员工目录</span></div><div id="session-actions" hidden>
-    <span id="signed-in-name"></span><button type="button" id="logout">退出登录</button>
+    <span id="signed-in-name"></span><!-- direct-logout --><button type="button" id="logout">退出登录</button><!-- /direct-logout -->
   </div></header>
   <main>
     <section id="login" class="login-card" aria-labelledby="login-title">
+      <!-- direct-login -->
       <h1 id="login-title">登录组织与员工目录</h1>
       <p>使用 MDM 平台账号登录。</p>
       <form id="login-form">
@@ -22,6 +23,7 @@
         <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
         <button class="primary" type="submit">登录</button>
       </form>
+      <!-- /direct-login -->
       <p id="login-status" class="message" role="status"></p>
     </section>
     <div id="workspace" class="workspace" hidden>

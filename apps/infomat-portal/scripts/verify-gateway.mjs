@@ -1,4 +1,4 @@
-// Run both production entry points on a loopback-only network. No bind mounts or published ports.
+// Run directory-only portal fixtures and the orders server on an isolated loopback network.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,7 +51,7 @@ function launch(image, net, env, init, mounts = ['/tmp']) {
   return id;
 }
 const run = (id, script, data) => docker(['exec', '-i', id, 'node', '-e', script], data);
-const start = `
+const startOrders = `
  const p=require('node:child_process').spawn(process.execPath,['server.mjs'],{stdio:'inherit'});
  process.on('SIGTERM',()=>p.kill());
  p.on('exit',code=>process.exit(code??0));
@@ -80,7 +80,8 @@ try {
  writeFileSync(file+'.sign',pair.privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600});
  writeFileSync(file+'.pub',pair.publicKey.export({type:'spki',format:'pem'}),{mode:0o600});
  }
- ` + start
+ import('./server.mjs').then(({ startPortal }) => startPortal({ directoryOnly: true }));
+ `
   );
   const pub = run(
     portal,
@@ -95,7 +96,7 @@ try {
       ORDER_OPS_PUBLIC_KEY_FILE: '/tmp/gateway.pub',
       ORDER_OPS_RECOVERY_DIR: '/recovery/verified',
     },
-    `require('node:fs').writeFileSync('/tmp/gateway.pub',Buffer.from('${pub}','base64'));` + start,
+    `require('node:fs').writeFileSync('/tmp/gateway.pub',Buffer.from('${pub}','base64'));` + startOrders,
     ['/tmp', '/data', '/recovery']
   );
   const scenario = readFileSync(folder('./gateway-scenario.mjs'), 'utf8');
@@ -136,6 +137,7 @@ try {
     portalImage,
     ordersImage,
     network: 'none + shared loopback',
+    directoryOnly: true,
     storage: 'tmpfs',
     denied,
     accepted,

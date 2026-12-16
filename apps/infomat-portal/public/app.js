@@ -1,10 +1,10 @@
 import { bindPrimaryShortcut, loadWorkspace } from '/workspace-ui.js';
 
+const prefix = location.pathname.startsWith('/workspace/') ? '/workspace' : '';
 const $ = (selector) => document.querySelector(selector);
 const icons = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   star: '<path d="m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9Z"/>',
-  layers: '<path d="m12 3 9 5-9 5-9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
   flow: '<rect x="8" y="2" width="8" height="5" rx="1"/><rect x="2" y="17" width="7" height="5" rx="1"/><rect x="15" y="17" width="7" height="5" rx="1"/><path d="M12 7v5M5.5 17v-5h13v5"/>',
   review: '<path d="M20 11V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7M7 7h9M7 11h6m2 7 3 3 5-7"/>',
   gantt: '<path d="M4 3v18h17M9 5h10M9 10h6m-4 5h10"/>',
@@ -289,7 +289,11 @@ window.addEventListener('hashchange', () => {
   if (doc) render();
 });
 async function read(path) {
-  const response = await fetch(path, { cache: 'no-store' });
+  const response = await fetch(prefix + path, { cache: 'no-store' });
+  if (response.status === 401 && $('#logout') && (await response.clone().json()).error === 'LOGIN_REQUIRED') {
+    document.body.replaceChildren();
+    location.replace(prefix + '/');
+  }
   if (!response.ok) throw Error('unavailable');
   const data = await response.json();
   if (!validators[path](data)) throw Error('invalid contract');
@@ -356,6 +360,23 @@ $('#help').addEventListener('click', () =>
     )
   )
 );
+const logout = $('#logout');
+logout?.addEventListener('click', async () => {
+  logout.disabled = true;
+  try {
+    const result = await fetch(prefix + '/api/session/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!result.ok) throw Error('logout');
+    document.body.replaceChildren();
+    location.replace(prefix + '/');
+  } catch {
+    notify('退出未确认，请检查网络后重试。');
+    logout.disabled = false;
+  }
+});
 bindPrimaryShortcut(search);
 await loadWorkspace({
   panel: $('#load-error'),

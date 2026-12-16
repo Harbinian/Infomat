@@ -161,6 +161,11 @@ process.stdout.write(content);`);
 function codeMap(run, hardened) {
   const modules = [
     'ingress.mjs',
+    'private-transport.mjs',
+    'app-assets.mjs',
+    'map-links.mjs',
+    'lan-entry.mjs',
+    'portal-session.mjs',
     'shared-kernel.mjs',
     'webpage-status.mjs',
     'scripts/prepare-code-map-socket.mjs',

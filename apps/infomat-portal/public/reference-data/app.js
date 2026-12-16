@@ -121,7 +121,7 @@ await loadWorkspace({
 });
 // Related applications are optional. A catalog failure must not block the offline snapshot.
 try {
-  const catalog=await fetch('/api/catalog').then(r=>r.json());
+  const catalog=await fetch(location.pathname.startsWith('/workspace/') ? '/workspace/api/catalog' : '/api/catalog').then(r=>r.json());
   if(validateCatalog(catalog))for(const e of catalog.entries.filter(e=>e.theme_group==='data_governance'&&e.access!=='portal')){
     const action=fieldAction(e);
     if (!action) continue;

@@ -2,6 +2,7 @@ import { batchDifferences, createBatchImport } from './batch-import.js';
 import { landing, organizationTree, paths } from './directory-navigation.mjs';
 
 const $ = id => document.getElementById(id);
+const portalSession = $('login-title').hasAttribute('data-portal-session');
 const titles = {person:'员工',department:'部门',office:'办公室',batch:'批量导入',audit:'变更记录'};
 const collections = {person:'persons',department:'departments',office:'offices'};
 const states = {active:'启用',inactive:'停用',archived:'归档'};
@@ -44,6 +45,13 @@ async function request(path,body) {
     ...(body === undefined ? {} : {method:'POST',headers:{...(!multipart ? {'Content-Type':'application/json'} : {}),'X-CSRF-Token':csrf || ''},
       body:multipart ? body : JSON.stringify(body)})});
   if (reply.status===204) return null;
+  if (portalSession && reply.status===401) {
+    user=null;
+    csrf=null;
+    switchWorkspace();
+    $('login-title').textContent='登录已失效';
+    message('请返回工作门户重新登录。',true,'login-status');
+  }
   const data = reply.headers.get('content-type')?.includes('application/json') ? await reply.json() : {};
   if (!reply.ok) throw Object.assign(new Error(data.error || '请求暂未完成，请稍后重试'),{status:reply.status,code:data.code,issues:data.issues});
   return data;
@@ -517,7 +525,7 @@ const batch=createBatchImport({request,message,fieldLabel,displayValue,onSaved:(
   await showAudit(receipt.id);
 }});
 
-$('login-form').addEventListener('submit',async event => {
+$('login-form')?.addEventListener('submit',async event => {
   event.preventDefault();
   const form=event.currentTarget, button=form.querySelector('button');
   const values=Object.fromEntries(new FormData(form));
@@ -526,7 +534,7 @@ $('login-form').addEventListener('submit',async event => {
   catch (error) { message(error.message,true,'login-status'); }
   finally { button.disabled=false; }
 });
-$('logout').addEventListener('click',async () => {
+$('logout')?.addEventListener('click',async () => {
   if (!mayLeave()) return;
   try { await request('/api/session/logout',{}); }
   catch (error) { message(error.message,true,'login-status'); }
@@ -582,4 +590,10 @@ $('refresh').addEventListener('click',async () => {
   } catch (error) { message(error.message,true); }
 });
 window.addEventListener('beforeunload',event => { if (dirty || pending || batch.hasDraft()) event.preventDefault(); });
-request('/api/session').then(enter).catch(error => { if (error.status!==401) message(error.message,true,'login-status'); });
+request('/api/session').then(enter).catch(error => {
+  if (error.status===401) return;
+  if (portalSession) {
+    $('login-title').textContent=error.status===403 ? '当前账号无权访问目录' : '暂时无法打开目录';
+    message(error.status===403 ? '请返回工作门户，或联系目录授权人员核对权限。' : '请稍后刷新页面重试。',true,'login-status');
+  } else message(error.message,true,'login-status');
+});

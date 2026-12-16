@@ -20,7 +20,6 @@ import { snapshotLink } from '../../data-lineage-review-service/public/field-pre
 import { fixture, commands } from '../../order-reconciliation-service/scripts/isolated-orders.mjs';
 import { workspaceView } from '../../../pmo/gantt-react/src/utils/workspaceRoutes.js';
 import { initialSection, responsibilityLink } from '../../process-review-service/public/workspace.js';
-import protocol from '../../mdm-platform/shared/browserProtocol.js';
 import { paths as directoryPaths } from '../../organization-directory-service/public/directory-navigation.mjs';
 const doc = JSON.parse(await readFile(new URL('../portal-catalog.json', import.meta.url), 'utf8'));
 const pair = generateKeyPairSync('ed25519');
@@ -29,6 +28,7 @@ const token = (roles, aud = 'infomat-portal') =>
   issueAssertion({ roles, sub: 'isolated-user', aud, iss: identity.issuer }, pair.privateKey);
 async function listen(t, options = {}) {
   const server = createPortalServer({
+    directoryOnly: true,
     identity,
     statusReader: async () => ({ scope: 'webpage', services: [] }),
     ...options,
@@ -116,7 +116,7 @@ test('all public operations, roles, SSOT reload, stale data rejection and recove
   const rev = response.headers.get('x-portal-catalog');
   assert.ok(rev);
   const ordinary = await response.json();
-  assert.equal(ordinary.entries.length, 12);
+  assert.equal(ordinary.entries.length, 11);
   assert.equal(
     ordinary.tiers.some((t) => t.id === 'engineering_ops'),
     false
@@ -136,9 +136,9 @@ test('all public operations, roles, SSOT reload, stale data rejection and recove
     assert.equal((await fetch(base + path, { method: 'POST' })).status, 405);
   }
   for (const [roles, count] of [
-    [['developer'], 13],
-    [['admin'], 13],
-    [['operator'], 12],
+    [['developer'], 12],
+    [['admin'], 12],
+    [['operator'], 11],
   ]) {
     const r = await fetch(base + '/api/catalog', { headers: { Authorization: 'Bearer ' + token(roles) } });
     assert.equal((await r.json()).entries.length, count);
@@ -149,7 +149,7 @@ test('all public operations, roles, SSOT reload, stale data rejection and recove
         (r) => r.json()
       )
     ).entries.length,
-    12
+    11
   );
   assert.equal(
     (
@@ -202,7 +202,7 @@ test('tier membership, boundaries, action search order and actual workspace deep
   assert.deepEqual(
     doc.tiers.map((t) => entries.filter((e) => e.tier === t.id).map((e) => e.legacy_id)),
     [
-      ['mdm', 'organization-directory', 'authoring', 'pmo', 'orders', 'material-readiness', 'u8-query'],
+      ['organization-directory', 'authoring', 'pmo', 'orders', 'material-readiness', 'u8-query'],
       ['process-review', 'data-map', 'lineage-review'],
       ['reference-data', 'functions'],
       ['code-map'],
@@ -211,11 +211,6 @@ test('tier membership, boundaries, action search order and actual workspace deep
   const find = searchIndex(entries);
   for (const e of entries) {
     for (const action of e.actions) {
-      if (e.port === 3000)
-        assert.ok(
-          protocol.pages.some((p) => p.href === action.route),
-          action.route
-        );
       if (e.port === 3130) assert.ok(Object.values(directoryPaths).includes(action.route), action.route);
       const url = new URL(destination(e, action.route, new URL('http://10.0.0.2:8080')));
       assert.equal(url.hostname, '10.0.0.2');
@@ -232,11 +227,9 @@ test('tier membership, boundaries, action search order and actual workspace deep
     }
   }
   for (const [key, path] of Object.entries({
-    存货: '/app/inventory',
     调岗: '/employees/transfer',
     在制品: '/work-in-progress',
     字段职责: '/matrix',
-    版本领取: '/app/editions',
     周会: '/weekly-meeting',
     流程: '/workbench/',
     血缘: '/trace',
@@ -259,7 +252,8 @@ test('tier membership, boundaries, action search order and actual workspace deep
   }))
     assert.equal(initialSection(new URL(find(key)[0].action.route, 'http://localhost')), view);
   assert.ok(!find('血缘').some((h) => h.entry.port === 9992));
-  assert.ok(!find('流程').some((h) => h.entry.port === 3000));
+  for (const key of ['MDM', '3000', '主数据管理平台', '版本领取', '存货维护'])
+    assert.deepEqual(find(key), [], key);
   assert.equal(find('删除批次').length, 0);
   assert.deepEqual(legacyCatalog(doc), JSON.parse(readLegacy));
 });
@@ -430,7 +424,8 @@ test('fixed gateway routes keep review CSRF and host-only sessions, reject untru
   const menu = await invoke('portal', '/api/catalog');
   assert.equal(menu.code, 200);
   const ordinary = JSON.parse(menu.body);
-  assert.equal(ordinary.entries.length, 12);
+  assert.equal(ordinary.entries.length, 11);
+  assert.equal((await invoke('mdm', '/')).code, 404);
   for (const item of ordinary.entries)
     if (item.access === 'host') {
       const id = item.legacy_id === 'material-readiness' ? 'orders' : item.legacy_id;
@@ -469,7 +464,7 @@ test('fixed gateway routes keep review CSRF and host-only sessions, reject untru
 });
 test('a malformed probe response is never served as a successful status', async (t) => {
   const base = await listen(t, {
-    statusReader: async () => ({ scope: 'webpage', services: [{ id: 'mdm', state: 'unmapped' }] }),
+    statusReader: async () => ({ scope: 'webpage', services: [{ id: 'orders', state: 'unmapped' }] }),
   });
   assert.equal((await fetch(base + '/api/status')).status, 503);
 });

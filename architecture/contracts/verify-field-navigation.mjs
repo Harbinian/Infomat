@@ -51,6 +51,7 @@ export async function verifyFieldNavigation({ map, web, id, root, table, column 
   const identity = { issuer: 'fixture', key: generateKeyPairSync('ed25519').publicKey };
   const gateway = createIngress({ domain, identity, host: '127.0.0.1', items: legacyCatalog(doc) });
   const server = createPortalServer({
+    directoryOnly: true,
     catalogFile,
     gateway,
     identity,

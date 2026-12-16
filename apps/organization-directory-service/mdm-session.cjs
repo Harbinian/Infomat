@@ -49,12 +49,22 @@ function createMdmSessionClient(origin, mdmDatabase, formal) {
       }
       return cookie;
     },
-    async current(cookie) {
+    async current(cookie, {checkPassword=false} = {}) {
       const response = await request('/api/org/session', { headers:{cookie} });
       if ([401,403].includes(response.status)) { await response.body?.cancel(); return null; }
       if (!response.ok) throw unavailable();
       const data = await response.json();
-      return data.authenticated === true ? data.user : null;
+      if (data.authenticated !== true) return null;
+      // Session lookup is also available during mandatory password changes.
+      // Delegated sessions did not pass through this client's login check.
+      if (checkPassword) {
+        if (data.user?.accountStatus !== 'active' || data.user.mustChangePassword) return null;
+        const password = await request('/api/org/me/password-status', { headers:{cookie} });
+        if ([401,403].includes(password.status)) { await password.body?.cancel(); return null; }
+        if (!password.ok) throw unavailable();
+        if ((await password.json()).is_default_password !== false) return null;
+      }
+      return data.user;
     },
     logout
   };

@@ -1,5 +1,6 @@
 // Reads a bounded HTML prefix per destination. Transport and caching are independent of navigation.
 import http from 'node:http';
+import { transportFor } from './private-transport.mjs';
 import { Readable } from 'node:stream';
 
 export function fetchWebpage(url, { signal, headers, socketPath, authority = `127.0.0.1:${url.port}` }) {
@@ -7,7 +8,13 @@ export function fetchWebpage(url, { signal, headers, socketPath, authority = `12
     // The Docker gateway is transport only; preserve the host-side entry authority for Host validation.
     const request = http.request(
       url,
-      { method: 'GET', signal, socketPath, headers: { ...headers, host: authority } },
+      {
+        ...transportFor(url.hostname, Number(url.port)),
+        method: 'GET',
+        signal,
+        socketPath,
+        headers: { ...headers, host: authority },
+      },
       (incoming) => {
         try {
           const empty = [204, 205, 304].includes(incoming.statusCode);

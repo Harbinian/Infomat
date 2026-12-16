@@ -1,5 +1,7 @@
 # 字段职责评审（9992）
 
+局域网用户从 [8080 工作门户](http://192.168.19.199:8080/) 登录。原业务端口仅供 Docker 内部转发，原有端口发布示例只适用于隔离运行或历史版本。部署前查[统一访问与回退](../infomat-portal/PRIVATE-ACCESS.md)。
+
 ## 离线目录读取
 
 只解析目录和字段元数据时使用 [catalog-reader.mjs](catalog-reader.mjs)。该入口不加载评审存储或数据库驱动。字段标识与目录摘要沿用原算法，元数据引用的目录摘要不匹配时停止。原 `store.mjs` 保留同名导出供既有调用使用。仓库根执行 `node apps/data-lineage-review-service/verify-catalog-reader.mjs`，用合成文件核对离线读取、摘要校验及导出兼容。

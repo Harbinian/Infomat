@@ -60,7 +60,7 @@
       "domain": "master-data",
       "kind": "service",
       "ports": [3000],
-      "entries": ["mdm"]
+      "entries": []
     },
     {
       "root": "apps/organization-directory-service",

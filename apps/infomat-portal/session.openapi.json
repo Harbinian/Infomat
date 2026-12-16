@@ -1,0 +1,302 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "工作门户登录与受保护目录",
+    "version": "1.1.0",
+    "description": "工作门户本机、指定局域网工作区或受控 HTTPS 网关访问。工程身份和应用权限另行校验。"
+  },
+  "security": [
+    {
+      "localSession": []
+    },
+    {
+      "secureSession": []
+    }
+  ],
+  "paths": {
+    "/api/session/login": {
+      "post": {
+        "operationId": "login",
+        "description": "仅接受同源 JSON。忽略登录名两端空白，保留密码原值。密码仅用于本次登录。",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["loginName", "password"],
+                "properties": {
+                  "loginName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "当前身份",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["name"],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式、字段类型或长度不符合要求",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "INVALID_LOGIN_FORMAT"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "账号或密码有误，不区分账号是否存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "INVALID_CREDENTIALS"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "413": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "415": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "429": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "503": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "operationId": "session",
+        "responses": {
+          "200": {
+            "description": "当前身份",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["name"],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "503": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/api/session/logout": {
+      "post": {
+        "operationId": "logout",
+        "description": "同源退出，撤销该会话的所有应用句柄。重复退出同样返回 204。",
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "门户会话已失效"
+          },
+          "403": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "415": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/api/catalog": {
+      "get": {
+        "operationId": "getCatalog",
+        "responses": {
+          "200": {
+            "$ref": "./portal.openapi.json#/paths/~1api~1catalog/get/responses/200"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "503": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "head": {
+        "operationId": "headCatalog",
+        "responses": {
+          "200": {
+            "$ref": "./portal.openapi.json#/paths/~1api~1catalog/head/responses/200"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "503": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/api/services": {
+      "get": {
+        "operationId": "getServices",
+        "responses": {
+          "200": {
+            "$ref": "./portal.openapi.json#/paths/~1api~1services/get/responses/200"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "503": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "head": {
+        "operationId": "headServices",
+        "responses": {
+          "200": {
+            "$ref": "./portal.openapi.json#/paths/~1api~1services/head/responses/200"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "503": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/api/status": {
+      "get": {
+        "operationId": "getStatus",
+        "responses": {
+          "200": {
+            "$ref": "./portal.openapi.json#/paths/~1api~1status/get/responses/200"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "503": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "head": {
+        "operationId": "headStatus",
+        "responses": {
+          "200": {
+            "$ref": "./portal.openapi.json#/paths/~1api~1status/head/responses/200"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "503": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Failure": {
+        "description": "请求被拒绝或服务暂不可用",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["error"],
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "localSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "infomat.portal"
+      },
+      "secureSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-infomat.portal"
+      }
+    }
+  }
+}

@@ -3,6 +3,13 @@
 !package-lock.json
 !changes/*.mjs
 !server.mjs
+!account-client.mjs
+!directory-client.mjs
+!lan-entry.mjs
+!private-transport.mjs
+!app-assets.mjs
+!map-links.mjs
+!portal-session.mjs
 !catalog.mjs
 !webpage-status.mjs
 !portal-catalog.json

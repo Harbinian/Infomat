@@ -1,6 +1,6 @@
 const { createRequire } = require('node:module');
 const { join } = require('node:path');
-const { randomBytes } = require('node:crypto');
+const { createHmac, randomBytes, timingSafeEqual } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const { createServer } = require('node:https');
 const { isIP } = require('node:net');
@@ -49,7 +49,7 @@ function directoryRequestOrigin(req, formal) {
   return null;
 }
 
-function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {}, retainedStream }) {
+function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {}, retainedStream, portalSession = false }) {
   const lockAuthority = db => lockDirectoryAuthority(db,formal,formal?.directoryDatabase);
   const peerCookies = new WeakMap();
   const repository = makeDirectoryRepository(pool, { lockAuthority, verifyActor:verifyMaintenance, source, personnelDetails:true });
@@ -65,17 +65,33 @@ function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {}, re
       user.roleCodes?.some(role => governanceReaderRoles.has(role)))
     : user?.permissions?.some(value => value === 'directory:read' || value === 'identity:read');
   const profile = user => ({ name:user.name, canMaintain:canMaintain(user) });
+  const portalCookie = req => req.get('X-Infomat-Directory-Session');
+  const csrfToken = req => portalCookie(req)
+    ? createHmac('sha256',secret).update('directory-portal-csrf:').update(portalCookie(req)).digest('hex')
+    : req.session.csrf;
+  const index = join(__dirname,'public','index.html');
+  const portalPage = portalSession && readFileSync(index,'utf8')
+    .replace(/<!-- direct-login -->[\s\S]*?<!-- \/direct-login -->/,
+      '<h1 id="login-title" data-portal-session>正在核对目录权限</h1>')
+    .replace(/<!-- direct-logout -->[\s\S]*?<!-- \/direct-logout -->/,'');
   const app = express();
   app.disable('x-powered-by');
   app.use((req,res,next) => {
     res.set({ 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer',
       'Content-Security-Policy':"default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'" });
+    // Only the local gateway may supply the dedicated MDM session. Never fall back
+    // to a browser session if the header is malformed, disabled or untrusted.
+    const delegated = portalCookie(req);
+    if (delegated !== undefined && (portalSession !== true ||
+        !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress) ||
+        !/^infomat\.mdm\.sid=[A-Za-z0-9%._~+/=-]{1,4096}$/.test(delegated))) return res.sendStatus(403);
+    if (delegated) res.set('X-Infomat-Directory-Session','portal');
     const origin = directoryRequestOrigin(req, formal);
     if (!origin || (!['GET','HEAD'].includes(req.method) && req.get('Origin') !== origin)) return res.sendStatus(403);
     next();
   });
   const { paths } = require('./public/directory-navigation.mjs');
-  app.get(['/',...Object.values(paths)], (_req,res) => res.sendFile(join(__dirname,'public','index.html')));
+  app.get(['/',...Object.values(paths)], (req,res) => portalCookie(req) ? res.send(portalPage) : res.sendFile(index));
   for (const filename of ['app.js','batch-import.js','directory-navigation.mjs','style.css','foundation/tokens.css','foundation/components.css']) {
     app.get('/'+filename, (_req,res) => res.sendFile(join(__dirname,'public',filename)));
   }
@@ -105,10 +121,19 @@ function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {}, re
   }));
   app.use('/api', express.json({ limit:'64kb' }));
   const sessions = new session.MemoryStore();
-  app.use('/api', session({name:cookieName, secret, store:sessions, resave:false, saveUninitialized:false,
-    cookie:{...cookieOptions, maxAge:8*60*60*1000}}));
+  const directSession = session({name:cookieName, secret, store:sessions, resave:false, saveUninitialized:false,
+    cookie:{...cookieOptions, maxAge:8*60*60*1000}});
+  app.use('/api', (req,res,next) => portalCookie(req) ? next() : directSession(req,res,next));
 
   async function current(req) {
+    const delegated = portalCookie(req);
+    if (delegated) {
+      const user = await mdm.current(delegated,{checkPassword:true});
+      if (!user || !identityInteger(user.accountId) || !identityInteger(user.authVersion)) throw signedOut();
+      if (!identityInteger(user.personId) || !canRead(user)) throw denied();
+      peerCookies.set(user,delegated);
+      return user;
+    }
     if (!req.session.mdmCookie) throw signedOut();
     const user = await mdm.current(req.session.mdmCookie);
     const subject = req.session.subject;
@@ -151,6 +176,7 @@ function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {}, re
   }
 
   app.post('/api/session/login', run(async (req,res) => {
+    if (portalCookie(req)) throw denied();
     const {loginName,password} = req.body || {};
     if (typeof loginName !== 'string' || typeof password !== 'string') throw error('请输入工号和密码','DIRECTORY_LOGIN_INPUT_INVALID',400);
     if (req.session.mdmCookie) await mdm.logout(req.session.mdmCookie).catch(() => {});
@@ -170,15 +196,19 @@ function createDirectoryApp({ pool, mdm, secret, formal, integrationEnv = {}, re
   }));
   app.get('/api/session', run(async (req,res) => {
     const user = await current(req);
-    res.json({user:profile(user), csrfToken:req.session.csrf});
+    res.json({user:profile(user), csrfToken:csrfToken(req)});
   }));
   app.use('/api', (req,res,next) => {
-    if (!['GET','HEAD'].includes(req.method) && (!req.session.csrf || req.get('X-CSRF-Token') !== req.session.csrf)) {
+    if (['GET','HEAD'].includes(req.method)) return next();
+    const expected = csrfToken(req);
+    const supplied = req.get('X-CSRF-Token') || '';
+    if (!expected || !/^[a-f0-9]{64}$/.test(supplied) || !timingSafeEqual(Buffer.from(expected),Buffer.from(supplied))) {
       return next(error('会话校验已变化，请重新登录', 'DIRECTORY_CSRF_INVALID', 403));
     }
     next();
   });
   app.post('/api/session/logout', run(async (req,res) => {
+    if (portalCookie(req)) throw denied();
     const cookie = req.session.mdmCookie;
     await destroy(req);
     res.clearCookie(cookieName,cookieOptions);
@@ -310,7 +340,7 @@ async function startDirectory(env = process.env, pairedStorage = null) {
     }
     await verifyPersonnelColumns(pool);
     const {app,clearSessions} = createDirectoryApp({pool,mdm,secret:randomBytes(32).toString('hex'),formal,integrationEnv:env,
-      retainedStream:pairedStorage?.stream});
+      retainedStream:pairedStorage?.stream,portalSession:env.DIRECTORY_PORTAL_SESSION==='1'});
     let server;
     await new Promise((resolve,reject) => {
       server = formal?.tls ? createServer(formal.tls,app).listen(port,formal.bindHost,resolve)

@@ -1,0 +1,145 @@
+* {
+  box-sizing: border-box;
+}
+body.ui-shell {
+  margin: 0;
+  background: var(--ui-surface);
+}
+.sign-in {
+  display: grid;
+  grid-template-columns: 55fr 45fr;
+  min-height: 100vh;
+}
+.brand {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 60% 58%, var(--ui-primary), var(--ui-strong) 64%, var(--ui-text));
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3-5);
+  position: absolute;
+  top: 52px;
+  left: 64px;
+  color: var(--ui-surface);
+  font: 600 32px/1 var(--ui-font);
+  letter-spacing: -0.9px;
+}
+.campus {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 36px;
+  left: 0;
+  pointer-events: none;
+}
+.access {
+  display: grid;
+  place-items: center;
+}
+.ui-form {
+  width: 402px;
+  gap: var(--ui-space-6);
+}
+.heading {
+  margin-bottom: var(--ui-space-3-5);
+}
+h1 {
+  margin: 0 0 var(--ui-space-3);
+  font-size: calc(var(--ui-display) + var(--ui-space-1-5));
+  letter-spacing: 1px;
+  line-height: 1.35;
+}
+p {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-lg);
+}
+label {
+  display: block;
+  margin-bottom: var(--ui-space-2);
+  font-weight: 600;
+  font-size: var(--ui-body);
+}
+.field {
+  position: relative;
+  color: var(--ui-muted);
+}
+.field > svg {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  pointer-events: none;
+}
+svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ui-input {
+  height: 52px;
+  font-size: var(--ui-lg);
+  width: 100%;
+  padding: 0 var(--ui-space-12);
+  border-radius: var(--ui-radius);
+  border-color: var(--ui-border);
+}
+.ui-input::placeholder {
+  color: var(--ui-muted);
+}
+.ui-input:hover {
+  border-color: var(--ui-primary);
+}
+.ui-input:focus {
+  border-color: var(--ui-primary);
+  outline: 3px solid var(--ui-accent);
+  outline-offset: 0;
+}
+.ui-input[aria-invalid] {
+  border-color: var(--ui-danger);
+}
+button {
+  cursor: pointer;
+}
+#reveal {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  top: 6px;
+  right: 6px;
+  padding: 0;
+  border: 0;
+  color: var(--ui-muted);
+}
+#reveal:active {
+  background: var(--ui-border);
+}
+#password[type='password'] + button .slash {
+  display: none;
+}
+#feedback {
+  position: absolute;
+  margin-top: var(--ui-space-1-5);
+  font-size: var(--ui-body);
+  color: var(--ui-danger);
+}
+#submit {
+  margin-top: var(--ui-space-5);
+  height: 52px;
+  background: var(--ui-primary);
+  color: var(--ui-surface);
+  font-weight: 600;
+  font-size: var(--ui-lg);
+  border: 0;
+}
+#submit:enabled:hover {
+  background: var(--ui-strong);
+}
+#submit:enabled:active {
+  background: var(--ui-text);
+}

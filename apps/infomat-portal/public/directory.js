@@ -40,8 +40,18 @@ export function searchIndex(entries) {
 /** @param {Entry} entry */
 export function destination(entry, route = entry.path, loc = location) {
   const base = new URL(entry.base_url);
+  if (
+    base.origin === loc.origin &&
+    (['/workspace', '/workspace/organization-directory'].includes(base.pathname) ||
+      /^\/workspace\/apps\/[a-z][a-z0-9-]*$/.test(base.pathname))
+  ) {
+    const target = new URL(base.pathname + route, loc.origin);
+    if (target.origin !== loc.origin || !target.pathname.startsWith(base.pathname + '/'))
+      throw Error('Invalid portal path');
+    return target.href;
+  }
   if (entry.access === 'fixed' && !entry.host) throw Error('Missing fixed host');
-  if (base.protocol === 'http:')
+  if (base.protocol === 'http:' && !base.hostname.endsWith('.localhost'))
     base.hostname =
       entry.access === 'fixed'
         ? (entry.host ?? '')

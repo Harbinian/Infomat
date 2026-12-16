@@ -179,13 +179,18 @@ if (!all && !documents.length) {
   process.exit(0);
 }
 const catalog = read(catalogPath).entries;
-const expected = ['portal-changes.openapi.json'];
+// These APIs have independent lifecycles and no application card in the portal.
+const standalonePorts = new Map([
+  ['portal-changes', 8080],
+  ['mdm-platform', 3000],
+]);
+const expected = Array.from(standalonePorts.keys(), (id) => id + '.openapi.json');
 for (const entry of catalog) {
   if (excluded.has(entry.id)) assert.equal(entry.port, excluded.get(entry.id));
   else expected.push(entry.id + '.openapi.json');
 }
-if (all) assert.deepEqual(inventory, expected.sort(), 'Portal entries and API inventory differ');
-else for (const file of documents) assert(expected.includes(file), 'Missing portal entry for ' + file);
+if (all) assert.deepEqual(inventory, expected.sort(), 'Registered applications and API inventory differ');
+else for (const file of documents) assert(expected.includes(file), 'Unregistered application API ' + file);
 
 function optionalUnavailable(id) {
   const dir = optionalSources.get(id);
@@ -272,6 +277,7 @@ function matcherPaths(raw, prefix) {
     .replace(/\(\?<\w+>/g, '(')
     .replace(/(?:\[[^\]]+\]|\\d)(?:\+|\{\d+\})/g, '{}')
     .replace(/(?:DLV-|REL-)\{\}/g, '{}')
+    .replace(/^\/api\/intake\/files\/\(draft-\{\}\)$/, '/api/intake/files/{}')
     .replaceAll('({})', '{}');
   const queue = [pattern],
     expanded = new Set();
@@ -611,9 +617,13 @@ function example(schema) {
   if (schema.type === 'string') {
     if (!schema.pattern) return 'x'.repeat(Math.max(schema.minLength ?? 0, schema.maxLength === 0 ? 0 : 1));
     const pattern = new RegExp(schema.pattern, 'u');
-    const sample = ['1', 'a'.repeat(64), '1'.repeat(13), '00000000-0000-0000-0000-000000000000'].find(
-      (value) => pattern.test(value)
-    );
+    const sample = [
+      '1',
+      'a'.repeat(64),
+      '1'.repeat(13),
+      '00000000-0000-0000-0000-000000000000',
+      'draft-ab12',
+    ].find((value) => pattern.test(value));
     assert(sample, 'Add a fixture for ' + schema.pattern);
     return sample;
   }
@@ -759,11 +769,25 @@ function smoke(spec, ajv, routes) {
   assert.throws(() => compatible(spec, updated), /Removed or renamed/);
 }
 
-function retainedPayloadChecks(id, ajv) {
+function retainedPayloadChecks(id, ajv, sources) {
   if (id === 'process-joint-review') {
     const support = ajv.getSchema('getApiReviewSupportSha256_path');
     assert(support({ sha256: 'a'.repeat(64) }));
     assert(!support({ sha256: 'invalid' }));
+  }
+  if (id === 'process-joint-review' && sources.includes('apps/process-review-service/intake.mjs')) {
+    const file = ajv.getSchema('getApiIntakeFilesId_path');
+    const download = ajv.getSchema('postApiIntakeDownload_request');
+    assert(file({ id: 'draft-ab12' }));
+    assert(!file({ id: 'material-ab12' }));
+    assert(download({ ids: ['draft-ab12'] }));
+    for (const ids of [
+      [],
+      ['draft-x'],
+      ['draft-ab12', 'draft-ab12'],
+      Array.from({ length: 101 }, (_, i) => 'draft-' + i),
+    ])
+      assert(!download({ ids }));
   }
   if (id === 'order-reconciliation') {
     const pending = { batchId: 'fixture', status: 'not-collected', message: 'retained' };
@@ -819,10 +843,7 @@ for (const file of documents) {
   assert.equal(spec.openapi, '3.1.0');
   assert.equal(spec.info.title, id);
   assert.match(spec.info.version, /^\d+\.\d+\.\d+$/);
-  assert.equal(
-    spec['x-port'],
-    id === 'portal-changes' ? 8080 : catalog.find((entry) => entry.id === id).port
-  );
+  assert.equal(spec['x-port'], standalonePorts.get(id) ?? catalog.find((entry) => entry.id === id).port);
   if (previousFiles.includes(folder + file))
     compatible(JSON.parse(git('show', base + ':' + folder + file)), spec);
   const counts = operationSchemas(spec);
@@ -854,7 +875,7 @@ for (const file of documents) {
   const { validators, source, ajv } = await clients(spec, counts.schemas);
   runtimeValidators += await verifyRuntime(validators, counts.schemas, ajv);
   if (values['self-test'] && id === 'kitting-check') smoke(spec, ajv, routes);
-  if (values['self-test']) retainedPayloadChecks(id, ajv);
+  if (values['self-test']) retainedPayloadChecks(id, ajv, spec['x-sources']);
   generated.set(id + '.mjs', validators);
   generated.set(id + '.d.mts', source);
   operations += counts.operations;

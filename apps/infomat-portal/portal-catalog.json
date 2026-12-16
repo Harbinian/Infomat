@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0",
-  "updated_at": "2026-12-12",
+  "updated_at": "2026-12-16",
   "tiers": [
     {
       "id": "daily_direct",
@@ -52,102 +52,6 @@
     }
   ],
   "entries": [
-    {
-      "id": "mdm-platform",
-      "name": "主数据管理平台（MDM）",
-      "port": 3000,
-      "base_url": "http://localhost:3000",
-      "tier": "daily_direct",
-      "summary": "企业主数据盘点、认定、标准维护、质量治理及版本发放。",
-      "boundary": {
-        "owns": [
-          "主数据标准维护",
-          "存货主数据管理",
-          "主数据版本发布与领取"
-        ],
-        "not_owns": [
-          "单流程编制",
-          "流程草稿审核",
-          "员工行政人事日常异动维护"
-        ]
-      },
-      "actions": [
-        {
-          "label": "存货维护",
-          "route": "/app/inventory",
-          "keywords": [
-            "存货",
-            "物料",
-            "存货编码",
-            "主数据维护"
-          ]
-        },
-        {
-          "label": "版本领取",
-          "route": "/app/editions",
-          "keywords": [
-            "版本领取",
-            "数据发放",
-            "主数据下载",
-            "生效版本"
-          ]
-        },
-        {
-          "label": "个人工作台与权限",
-          "route": "/app/workbench",
-          "keywords": [
-            "工作台",
-            "我的权限",
-            "主数据职责"
-          ]
-        },
-        {
-          "label": "主数据目录",
-          "route": "/app/catalog",
-          "keywords": [
-            "目录认定",
-            "主数据盘点",
-            "使用登记"
-          ]
-        },
-        {
-          "label": "质量台账",
-          "route": "/app/quality",
-          "keywords": [
-            "质量问题"
-          ]
-        },
-        {
-          "label": "标准版本",
-          "route": "/app/standards",
-          "keywords": [
-            "主数据标准"
-          ]
-        },
-        {
-          "label": "账号与领取授权",
-          "route": "/app/accounts",
-          "keywords": [
-            "账号",
-            "领取授权"
-          ]
-        },
-        {
-          "label": "组织与员工目录授权",
-          "route": "/app/directory-access",
-          "keywords": [
-            "目录权限"
-          ]
-        }
-      ],
-      "legacy_id": "mdm",
-      "access": "host",
-      "path": "/app/",
-      "icon": "layers",
-      "color": "green",
-      "pageMarker": "MDM",
-      "category": "governance"
-    },
     {
       "id": "org-directory",
       "name": "组织与员工目录",
@@ -263,7 +167,7 @@
         "not_owns": [
           "跨部门走查",
           "评审意见流转",
-          "向主数据管理平台提交草稿"
+          "向主数据系统提交草稿"
         ]
       },
       "actions": [

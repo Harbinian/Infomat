@@ -21,8 +21,6 @@ const env = Object.fromEntries(
     .map((k) => [k, process.env[k]])
 );
 const jobs = [
-  ['存货', 'mdm-platform', '/app/inventory'],
-  ['版本领取', 'mdm-platform', '/app/editions'],
   ['调岗', 'org-directory', '/employees/transfer'],
   ['在制品', 'order-reconciliation', '/work-in-progress'],
   ['字段职责', 'field-responsibility-review', '/matrix'],
@@ -512,6 +510,9 @@ if (task) {
   await checks[task]();
 } else {
   const catalog = await read(join(project, 'apps/infomat-portal/portal-catalog.json'));
+  assert(!catalog.entries.some((app) => app.id === 'mdm-platform' || app.port === 3000));
+  const { pages } = mdm('./shared/browserProtocol.js');
+  for (const route of ['/app/inventory', '/app/editions']) assert(pages.some((page) => page.href === route));
   for (const [keyword, id, route] of jobs) {
     const entry = catalog.entries.find((app) => app.id === id);
     assert(

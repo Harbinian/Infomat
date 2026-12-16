@@ -79,14 +79,16 @@ if (phase === 'missing') {
 } else {
   const live = await expect(home, '/api/catalog', 200);
   const entries = live.json().entries;
-  assert.equal(entries.length, 12);
+  assert.equal(entries.length, 11);
   assert.ok(entries.every((e) => e.port !== 18080));
   const dev = (
     await expect(home, '/api/catalog', 200, { identity: actor(['developer'], 'infomat-portal') })
   ).json();
-  assert.equal(dev.entries.length, 13);
+  assert.equal(dev.entries.length, 12);
   const v1 = (await expect(home, '/api/services', 200)).json();
-  assert.equal(v1.services.length, 13);
+  assert.equal(v1.services.length, 12);
+  assert.ok(v1.services.every((e) => e.port !== 3000));
+  await expect('mdm.qa.invalid', '/', 404);
   const orders = entries.filter((e) => e.port === 9998);
   assert.equal(orders.length, 2);
   assert.ok(orders.every((e) => e.base_url === 'https://' + regular));

@@ -14,8 +14,8 @@ import { auditCatalog, gatewayArgs, revision } from './catalog-check.mjs';
 const source = fileURLToPath(new URL('../portal-catalog.json', import.meta.url));
 const releaseRoot = fileURLToPath(new URL('../../../artifacts/portal-cutover/', import.meta.url));
 const live = new URL('http://127.0.0.1:8080/');
-const parse = (raw) => {
-  const doc = validateManifest(JSON.parse(raw));
+const parse = (raw, options) => {
+  const doc = validateManifest(JSON.parse(raw), options);
   const services = legacyCatalog(doc).map(({ pageMarker: _p, ...rest }) => rest);
   if (
     !validateServices({ services }) ||
@@ -116,7 +116,7 @@ export async function promote({ raw, base, mount, approved, gatewayDomain }) {
   const next = parse(raw);
   const target = await mount();
   const previous = await checkFile(target.file);
-  const current = parse(previous);
+  const current = parse(previous, { historical: true });
   const from = revision(current),
     to = revision(next);
   if (approved && (approved[0] !== from || approved[1] !== to)) throw Error('Revision changed since review');

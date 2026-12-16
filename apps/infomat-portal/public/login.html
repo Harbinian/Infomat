@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录工作门户 · Infomat</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/foundation/tokens.css">
+  <link rel="stylesheet" href="/foundation/components.css">
+  <link rel="stylesheet" href="/login.css">
+  <script src="/login.js" type="module"></script>
+</head>
+<body class="ui-shell">
+  <main class="sign-in">
+    <section class="brand" aria-label="Infomat">
+      <div class="wordmark"><img src="/favicon.svg" alt="" width="42" height="42">Infomat</div>
+      <img class="campus" src="/campus.svg" alt="">
+    </section>
+    <section class="access" aria-labelledby="login-title">
+      <form class="ui-form" id="login" method="post" novalidate>
+        <div class="heading">
+          <h1 id="login-title">登录工作门户</h1>
+          <p>使用统一账号登录，访问已获授权的应用。</p>
+        </div>
+        <div>
+          <label for="account">账号</label>
+          <div class="field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v1"/></svg>
+            <input class="ui-input" id="account" name="loginName" type="text" placeholder="请输入工号或登录名" autocomplete="username" autocapitalize="none" spellcheck="false" data-maxlength="128" required aria-describedby="feedback">
+          </div>
+        </div>
+        <div>
+          <label for="password">密码</label>
+          <div class="field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M7.5 10V7a4.5 4.5 0 1 1 9 0v3M12 14v3"/></svg>
+            <input class="ui-input" id="password" name="password" type="password" placeholder="请输入密码" autocomplete="current-password" data-maxlength="256" required aria-describedby="feedback">
+            <button class="ui-button" id="reveal" type="button" aria-label="显示密码" title="显示密码">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+            </button>
+          </div>
+          <p id="feedback" role="alert"></p>
+        </div>
+        <button class="ui-button" id="submit" type="submit">登录</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

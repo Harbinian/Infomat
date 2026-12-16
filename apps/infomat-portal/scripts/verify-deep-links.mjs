@@ -60,6 +60,7 @@ async function portal(upgraded) {
   await writeFile(catalogFile, JSON.stringify(doc), { flag: 'wx' });
   return bind(
     createPortalServer({
+      directoryOnly: true,
       catalogFile,
       statusReader: async () => ({
         scope: 'webpage',

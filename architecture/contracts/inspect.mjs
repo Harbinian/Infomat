@@ -135,7 +135,11 @@ function native(files, id) {
         return;
       if (shared && ['/api/lineage/relations', '/api/lineage-candidates/validate'].includes(path)) return;
       if (ts.isCallExpression(node.parent) && node.parent.expression.getText().endsWith('startsWith')) return;
-      const condition = ts.findAncestor(node, ts.isIfStatement)?.expression.getText() || '';
+      // The download route stores the path and method check in a boolean before dispatch.
+      const condition =
+        id === 'process-joint-review' && path === '/api/intake/download'
+          ? ts.findAncestor(node, ts.isVariableDeclaration)?.initializer?.getText() || ''
+          : ts.findAncestor(node, ts.isIfStatement)?.expression.getText() || '';
       let methods = condition.match(/method\s*===\s*'([A-Z]+)'/)?.[1].toLowerCase() || 'get';
       if (rewards && ['/api/session', '/api/session/logout', '/api/movements'].includes(path)) {
         methods = path === '/api/session' ? 'get post' : 'post';
@@ -153,6 +157,9 @@ function native(files, id) {
     'field-responsibility-review': ['/api/collection-batches/{id}/report.csv'],
   };
   for (const path of resources[id] ?? []) add(path);
+  // The staged review service may predate the intake module in the working tree.
+  if (id === 'process-joint-review' && files.has('apps/process-review-service/intake.mjs'))
+    add('/api/intake/files/{id}');
   if (id === 'pmo-board') {
     const root = '/project-rewards/api/';
     add(root + 'evaluation/{key}', 'get post');

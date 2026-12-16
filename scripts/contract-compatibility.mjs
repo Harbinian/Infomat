@@ -14,14 +14,26 @@ function legacyDestinations(before, after) {
   assert.ok(Array.isArray(before) && Array.isArray(after));
   const byId = new Map(after.map((row) => [row.id, row]));
   assert.equal(byId.size, after.length, 'Duplicate legacy identifiers');
+  assert(!after.some((row) => row.id === 'mdm' || row.port === 3000), 'MDM must remain standalone');
+  let preserved = 0;
   for (const old of before) {
+    // Only the former standalone login destination was withdrawn from the directory.
+    if (
+      old.id === 'mdm' &&
+      old.port === 3000 &&
+      old.path === '/app/' &&
+      old.access === 'host' &&
+      old.host === undefined
+    )
+      continue;
     const current = byId.get(old.id);
     assert.ok(current, 'Missing legacy entry ' + old.id);
     for (const key of ['access', 'host', 'port', 'path']) {
       assert.equal(current[key], old[key], 'Preserve the v1 destination for ' + old.id + ' (' + key + ')');
     }
+    preserved++;
   }
-  return before.length;
+  return preserved;
 }
 function compare(before, after) {
   if (!before.openapi) {
@@ -58,6 +70,11 @@ const args = process.argv.slice(2);
 if (args[0] === '--self-test') {
   const first = [{ id: 'sample', port: 8080, path: '/reference-data/', access: 'portal' }];
   const newRow = { id: 'second', port: 3001, path: '/workbench/', access: 'host' };
+  const mdm = { id: 'mdm', port: 3000, path: '/app/', access: 'host' };
+  assert.equal(legacyDestinations([...first, mdm], first), 1);
+  assert.throws(() => legacyDestinations(first, [...first, mdm]), /standalone/);
+  assert.throws(() => legacyDestinations(first, [...first, { ...mdm, id: 'other' }]), /standalone/);
+  assert.throws(() => legacyDestinations([{ ...mdm, path: '/other' }], first), /Missing legacy/);
   assert.equal(legacyDestinations(first, [newRow, { ...first[0], name: 'New label' }]), 1);
   assert.throws(() => legacyDestinations(first, [newRow]), /Missing legacy/);
   assert.throws(() => legacyDestinations(first, [first[0], first[0]]), /Duplicate/);

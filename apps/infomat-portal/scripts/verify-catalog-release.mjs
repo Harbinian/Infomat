@@ -51,6 +51,7 @@ async function fixture(t, { pinned = false, gatewayDomain, intercept } = {}) {
     };
   }
   const server = createPortalServer({
+    directoryOnly: true,
     gateway,
     catalogFile: mounted,
     statusReader: async () => ({ scope: 'webpage', services: [] }),
@@ -73,6 +74,30 @@ async function fixture(t, { pinned = false, gatewayDomain, intercept } = {}) {
     run: (options) => promote({ raw, base, mount, approved, gatewayDomain, ...options }),
   };
 }
+
+test('standalone MDM cannot be restored by a stale mount or a catalog-only release', async (t) => {
+  const { base, file, run } = await fixture(t);
+  const stale = structuredClone(doc);
+  stale.entries.push({
+    ...stale.entries[0],
+    id: 'mdm-platform',
+    legacy_id: 'mdm',
+    port: 3000,
+    base_url: 'http://localhost:3000',
+    path: '/app/',
+  });
+  const old = JSON.stringify(stale);
+  await assert.rejects(run({ raw: old, approved: undefined }), /standalone MDM/);
+  assert.equal((await fetch(new URL('/api/catalog', base))).status, 200);
+  await writeFile(file, old);
+  for (const path of ['/api/catalog', '/api/services', '/api/status'])
+    assert.equal((await fetch(new URL(path, base))).status, 503);
+  await assert.rejects(run({ approved: undefined }), /requires an application release/);
+  assert.equal(await readFile(file, 'utf8'), old);
+  await writeFile(file, original);
+  const { services } = await fetch(new URL('/api/services', base)).then((response) => response.json());
+  assert.ok(services.every((e) => e.id !== 'mdm' && e.port !== 3000));
+});
 
 test('gateway domain is explicit, DNS only and cannot change the transport target', async (t) => {
   const args = ['--plan'];
@@ -120,7 +145,7 @@ test('gateway audit uses all three HTTP contracts and independently checks HTTPS
   const report = JSON.parse(stdout.split('\n')[0]);
   assert.equal(report.matches, true);
   assert.equal(report.gatewayDomain, domain);
-  assert.equal(report.liveCount, 13);
+  assert.equal(report.liveCount, 12);
   assert.ok(report.statuses.every((item) => item.code === 200 && item.digest));
   assert.deepEqual(
     requests.sort(),

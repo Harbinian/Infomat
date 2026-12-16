@@ -174,9 +174,20 @@ function verifyContracts() {
     'x-signature': '',
   };
   spec['x-signature'] = inspect('fixture', spec, () => code).hash;
+  const standaloneSource = 'apps/mdm-platform/server/index.js';
+  const standaloneCode = "app.get('/api/example', (req, res) => res.json({ ok: true }));\n";
+  const standalone = {
+    ...spec,
+    info: { ...spec.info, title: 'mdm-platform' },
+    'x-port': 3000,
+    'x-sources': [standaloneSource],
+  };
+  standalone['x-signature'] = inspect('mdm-platform', standalone, () => standaloneCode).hash;
   const files = {
     [catalog]: JSON.stringify({ entries: [{ id: 'fixture', port: 8080 }] }),
     [source]: code,
+    [standaloneSource]: standaloneCode,
+    'architecture/contracts/mdm-platform.openapi.json': JSON.stringify(standalone),
     'architecture/contracts/fixture.openapi.json': JSON.stringify(spec),
     'architecture/contracts/portal-changes.openapi.json': JSON.stringify({
       ...spec,
@@ -211,7 +222,7 @@ function verifyContracts() {
     if (result.error) throw result.error;
     const report = result.stdout + '\n' + result.stderr;
     assert.equal(result.status, error ? 1 : 0, label + '\n' + report);
-    assert.match(report, error || /"checked":1/);
+    assert.match(report, error || (args.includes('--staged') ? /"checked":1/ : /"checked":2/));
     assert.equal(readFileSync(pointer, 'utf8'), head.commit + '\n');
     assert.deepEqual(readFileSync(index), staged.index);
     console.log('PASS', label);

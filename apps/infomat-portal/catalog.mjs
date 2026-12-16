@@ -100,7 +100,7 @@ export function publishedAction({ compatibility, ...action }) {
   };
 }
 
-export function validateManifest(doc) {
+export function validateManifest(doc, { historical = false } = {}) {
   const ensure = (ok, field) => {
     if (!ok) throw new Error('Invalid portal catalog (' + field + ')');
   };
@@ -130,6 +130,11 @@ export function validateManifest(doc) {
     'engineering roles'
   );
   for (const entry of doc.entries) {
+    // An old mounted directory must not restore the standalone MDM via a hot reload.
+    ensure(
+      historical || (entry.port !== 3000 && entry.legacy_id !== 'mdm' && entry.id !== 'mdm-platform'),
+      'standalone MDM'
+    );
     ensure(
       doc.tiers.some((t) => t.id === entry.tier) &&
         (!entry.theme_group || doc.themes.some((t) => t.id === entry.theme_group)),

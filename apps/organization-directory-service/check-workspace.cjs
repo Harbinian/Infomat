@@ -583,9 +583,37 @@ async function verify({ pool, port, database, password }) {
       await assert.rejects(reader.query('SELECT gender,job_title FROM person'), /denied/);
       await assert.rejects(writer.query('SELECT * FROM enterprise_editions'), /denied/);
       await assert.rejects(reader.query('SELECT * FROM ' + database + '.person'), /denied/);
+      const verifyPortal = process.argv.includes('--portal');
+      if (verifyPortal) target.DIRECTORY_PORTAL_SESSION = '1';
       const runtime = await launch(target);
       try {
         const sessions = await checkHTTP(runtime, webPassword, token, viewerPassword);
+        if (verifyPortal) {
+          const { createAccountClient } = await import('../infomat-portal/account-client.mjs');
+          const accounts = createAccountClient(runtime.master);
+          for (const [loginName, password, maintain] of [
+            [fixtureLogin, webPassword, true],
+            ['READ01', viewerPassword, false],
+          ]) {
+            const account = await accounts.login({ loginName, password });
+            const headers = { 'x-infomat-directory-session': account.cookie };
+            try {
+              const response = await fetch(runtime.directory + '/api/session', { headers });
+              assert.equal(response.status, 200);
+              assert.equal(response.headers.get('x-infomat-directory-session'), 'portal');
+              assert.equal((await response.json()).user.canMaintain, maintain);
+              assert.equal((await fetch(runtime.directory + '/api/directory/v1', { headers })).status, 200);
+            } finally {
+              await accounts.logout(account.cookie);
+            }
+            assert.equal((await fetch(runtime.directory + '/api/session', { headers })).status, 401);
+          }
+          assert.equal(
+            (await sessions.masterHr('/api/org/session').then((r) => r.json())).authenticated,
+            true
+          );
+          console.log('PAIRED_PORTAL_SESSION_PASS');
+        }
         const sync = async () => {
           const [[start]] = await admin.query(
             'SELECT CAST(synced_at AS CHAR) AS last_seen FROM enterprise_employee_sync WHERE singleton=1'
