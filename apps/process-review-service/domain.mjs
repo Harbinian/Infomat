@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { executeIntake, filterIntake } from './intake.mjs';
 import { themes, departments, suggestTheme } from './topics.mjs';
 import { materialWalkEdits, nextWalkIndex, projectWalkDocument, walkEditFields, walkEditText, walkElement, walkRelationPosition, walkRemovalBlockers } from './public/walk-edits.js';
 import { actorSelectionError } from './public/actor-selection.js';
@@ -73,6 +74,7 @@ export function getPublicState(state, actorId, { includeIssueLedger = false } = 
   const actor = record(state, 'users', actorId);
   const result = clone(state);
   result.currentUser = clone(actor);
+  filterIntake(result, actor);
   result.organizationCatalog = clone(organizationCatalog);
   result.opinions = result.opinions.filter(opinion => opinion.status === 'submitted' || opinion.authorId === actorId);
   if (includeIssueLedger && canReadAllLedgerReplies(actor)) {
@@ -361,11 +363,35 @@ function tryClose(issue) {
   }
 }
 
-export function executeCommand(store, { type, payload, expectedRevision, actorId }) {
+function planIntakeReview(state, tx, actor, task, batchId, name, content) {
+  const batch = record(state, 'batches', batchId);
+  assert(batch.status === 'planned', '请选择计划中的评审批次。');
+  assert(!batch.materialIds.length || activeBaselines(batch).length, '该批次已移入历史。');
+  const file = readMaterialFile({sourcePath:'review-intake/' + task.id + '/' + task.department + '/' + name, content});
+  assert(!state.materials.some(item => item.sha256 === file.sha256), '评审材料中已有相同内容，请核对已有版本。');
+  const {rawText: _rawText, ...metadata} = file;
+  const before = snapshot(batch);
+  metadata.themeId = batch.themeId;
+  state.materials.push(metadata);
+  const value = batchPayload(state, {...batch,materialIds:[...batch.materialIds,file.id]}, batch.id);
+  tx.putMaterial(file);
+  batch.materialIds = value.materialIds;
+  batch.coverage[file.id] = pendingCoverage();
+  history(batch, actor, 'intake.transfer', before, {after:snapshot(batch)});
+  return {materialId:file.id, batchId};
+}
+
+export function executeCommand(store, { type, payload, expectedRevision, actorId, reviewRound }) {
   assert(typeof type === 'string', '缺少操作类型');
   assert(payload && typeof payload === 'object' && !Array.isArray(payload), '操作内容必须为对象');
   return store.transaction(expectedRevision, actorId, type, (state, transaction = store) => {
     const actor = record(state, 'users', actorId);
+    if (type.startsWith('intake.')) {
+      return executeIntake(state, transaction, actor, type, payload, (task, name, content) => {
+        assert(!reviewRound?.retainOnly, '本轮材料清单已锁定，不能加入新稿。', 'REVIEW_ROUND_LOCKED', 403);
+        return planIntakeReview(state, transaction, actor, task, payload.batchId, name, content);
+      });
+    }
     if (type === 'batch.review.remove') return removeFromReview(state,actor,payload);
     const requestedBatch = state.batches.find(item=>item.id===payload.batchId);
     if (requestedBatch && requestedBatch.materialIds.length && !activeBaselines(requestedBatch).length && type.startsWith('batch.'))

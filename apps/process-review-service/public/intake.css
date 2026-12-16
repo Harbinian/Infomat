@@ -1,0 +1,210 @@
+.intake {
+  color: var(--ui-text);
+  font-size: var(--ui-body);
+}
+.in-stats {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--ui-space-3);
+  margin-bottom: var(--ui-space-4);
+}
+.in-count,
+.in-grid > * {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  min-width: 0;
+}
+.in-count {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--ui-space-3-5) var(--ui-space-4);
+  color: var(--ui-muted);
+}
+.in-count b {
+  font-size: var(--ui-title);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-strong);
+}
+.in-count:hover,
+.in-count[aria-pressed='true'] {
+  background: var(--ui-accent);
+  border-color: var(--ui-primary);
+  color: var(--ui-strong);
+}
+.in-count[aria-pressed='true'] {
+  box-shadow: inset 0 -3px var(--ui-primary);
+}
+.in-count:last-child b,
+.in-late {
+  color: var(--ui-danger);
+}
+.in-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 462px;
+  gap: var(--ui-space-4);
+  align-items: start;
+}
+.in-grid > * {
+  max-height: calc(100vh - 363px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.in-tools,
+.in-line {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+}
+.in-tools {
+  padding: var(--ui-space-4) var(--ui-space-4);
+  border-bottom: 1px solid var(--ui-border);
+}
+.in-tools select {
+  width: 178px;
+}
+.in-tools input {
+  flex: 1;
+  min-width: 100px;
+}
+.in-line {
+  justify-content: space-between;
+}
+.in-line a {
+  flex: none;
+}
+.in-total {
+  padding: var(--ui-space-3) var(--ui-space-4);
+}
+.in-table table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.in-table th,
+.in-table td {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: var(--ui-space-3) var(--ui-space-2-5);
+  font-size: var(--ui-sm);
+  border-bottom: 1px solid var(--ui-border);
+}
+.in-table th {
+  background: var(--ui-tint);
+  color: var(--ui-muted);
+  position: sticky;
+  top: 0;
+}
+.in-table tr > :first-child {
+  width: 36%;
+  padding-left: var(--ui-space-4);
+}
+.in-table tr > :last-child {
+  width: 10%;
+}
+.in-table tr.in-selected td {
+  background: var(--ui-accent);
+}
+.in-select {
+  text-align: left;
+  color: var(--ui-primary);
+  font-weight: 600;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--ui-body);
+}
+.in-select:hover {
+  text-decoration: underline;
+}
+.in-badge {
+  display: inline-block;
+  white-space: nowrap;
+  padding: var(--ui-space-1) var(--ui-space-2);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg);
+  color: var(--ui-muted);
+  font-size: var(--ui-sm);
+}
+.in-returned,
+.in-return-note {
+  background: var(--ui-warning-bg);
+  color: var(--ui-warning);
+}
+.in-submitted {
+  background: var(--ui-info-bg);
+  color: var(--ui-info);
+}
+.in-ready,
+.in-transferred {
+  background: var(--ui-accent);
+  color: var(--ui-primary);
+}
+.in-detail {
+  padding: var(--ui-space-4) var(--ui-space-4);
+  overflow-wrap: anywhere;
+}
+.in-detail h2 {
+  font-size: var(--ui-heading);
+  margin: var(--ui-space-2) 0 var(--ui-space-half);
+}
+.in-detail h3 {
+  margin: var(--ui-space-3) 0 var(--ui-space-1-5);
+  border-top: 1px solid var(--ui-border);
+  padding-top: var(--ui-space-2-5);
+  font-size: var(--ui-lg);
+}
+.in-detail p {
+  margin: var(--ui-space-1) 0 var(--ui-space-3);
+  white-space: pre-wrap;
+  color: var(--ui-muted);
+}
+.in-detail .in-remark {
+  color: var(--ui-text);
+}
+.in-event {
+  margin: var(--ui-space-2-5) 0;
+  border-left: 2px solid var(--ui-border);
+  padding-left: var(--ui-space-3);
+  font-size: var(--ui-sm);
+}
+.in-event p {
+  margin: var(--ui-space-1) 0;
+  color: var(--ui-text);
+}
+.in-detail small,
+.in-late {
+  display: block;
+  font-size: var(--ui-xs);
+}
+.in-detail small {
+  color: var(--ui-muted);
+  margin-top: var(--ui-space-half);
+}
+.in-check,
+.in-return-note {
+  border-radius: var(--ui-radius);
+  padding: var(--ui-space-3);
+  margin: var(--ui-space-2) 0 var(--ui-space-2-5);
+  white-space: pre-wrap;
+}
+.in-check {
+  white-space: normal;
+  background: var(--ui-tint);
+  font-size: var(--ui-sm);
+}
+.in-check summary {
+  cursor: pointer;
+  color: var(--ui-strong);
+  font-weight: 600;
+}
+.in-check ol {
+  margin: var(--ui-space-1-5) 0;
+  padding-left: var(--ui-space-5);
+}
+.in-check li {
+  margin-top: var(--ui-space-1);
+}

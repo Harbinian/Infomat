@@ -2,6 +2,26 @@
 
 Scope: isolated local implementation of the confirmed decisions in the 2026-11-16 joint-review handoff and audited process JSON. Existing material, batch and issue contracts remain compatible. No calls to MDM platform, 3001 or formal databases. Machine fields are English; UI is Chinese. Built-in identities are synthetic. The page indicates that employees' identities have not been verified.
 
+## Department intake (isolated rehearsal)
+
+GET `/intake` serves the active frontend. Health and session expose `intakeContract=department-facts-draft-1`. Bootstrap and successful commands return `intakeTasks` filtered by session identity. PMO sees all tasks, representatives see tasks for their department, and others see none. Identity selection is synthetic and does not provide real staff authentication. No external notifications are sent.
+
+POST `/api/commands` retains existing CSRF and expectedRevision checks. Payloads below use the session actor. Except for assignment, supply taskId and versionId (empty string for first submission, otherwise the exact latest draft id). A stale revision or draft returns 409. Operations are atomic, with an audit entry and per-task events.
+
+| Command | Actor and payload | Result |
+|---|---|---|
+| intake.assign | PMO, department, due (YYYY-MM-DD), titles (1–100 distinct nonblank lines per request), optional note | One assigned task per line. Titles are not identifiers. |
+| intake.submit | Assigned representative, file {name,content}, optional note | From assigned or returned to submitted. UTF-8 JSON up to 10 MiB, including optional BOM. Requires the draft contract and matching process.id on resubmission. Returns errors for invalid drafts. The reviewCount and up to 30 review prompts are advisory. |
+| intake.return | PMO, note | From submitted or ready to returned. |
+| intake.ready | PMO, note | From submitted to ready. No material or batch changes. |
+| intake.transfer | PMO, batchId, note, file {name,content} | From ready to transferred. Explicitly linked separate V8/V9 review input with process_ref, process_name and nonempty behaviors, subject to existing material limits and checks. Adds a pending material to a planned batch without replacing existing versions. Blocked by retainOnly. No approval, conversion or full schema certification. |
+
+GET `/api/intake/files/:id` returns an authorized original by draft id. POST `/api/intake/download` accepts {ids} with 1–100 distinct authorized version ids, up to 64 MiB total. Returns a ZIP with numbered original files and index.json listing original name, task, department, version and SHA-256. Both check the original digest before download. The general material endpoint cannot retrieve a draft. Review exports contain visible task metadata only, not draft bytes.
+
+The [1.2.0 API contract](../../architecture/contracts/process-joint-review.openapi.json) specifies both attachment formats. Both routes require the rehearsal session. Bulk download also requires the same origin, `X-Review-CSRF` and `application/json`. Missing or inaccessible drafts return 404. A digest mismatch returns 500 with `INTEGRITY` before sending any file. The JSON schema describes the draft envelope. Submission checks, including references and dictionary choices, remain in [department-facts.cjs](department-facts.cjs).
+
+Storage remains v1 with optional intakeTasks. Draft rows in the immutable materials table are referenced only by task.versions, outside state.materials and batch selection. Keep them with their task and audit metadata during backup or isolated migration.
+
 ## Transport
 
 GET `/`, `/review-home` and `/materials` serve the same active frontend entry point. The review home accepts `?view=feedback` or `?view=opinions`. Materials accepts `?view=history`. A missing or unrelated view opens the section default. After an authenticated section change renders, the browser replaces the current history entry, preserving unrelated query parameters and the fragment. These links do not set an identity or change API permissions. The version trail follows explicit `predecessorId` links in the authorized bootstrap response. Broken or cyclic links end the trail with a warning. The existing material, batch, opinion and export contracts are unchanged.

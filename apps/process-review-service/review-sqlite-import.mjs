@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
+import { intakeFiles } from './intake.mjs';
 import { decodeReviewState } from './store.mjs';
 
 const rowsFor = (db, table, columns, order) => db.prepare(`SELECT ${columns} FROM ${table} ORDER BY ${order}`).all()
@@ -18,8 +19,9 @@ export async function importReviewSqlite(store, sourcePath) {
     materials = rowsFor(source, 'materials', 'id,source_path,sha256,raw_text', 'id');
     audit = rowsFor(source, 'audit', 'CAST(sequence AS TEXT) AS sequence,id,actor_id,time,operation,detail', 'audit.sequence');
     const state = decodeReviewState(value, audit);
-    const metadata = new Map(state.materials.map(record => [record.id, record]));
-    if (metadata.size !== materials.length || metadata.size !== state.materials.length || materials.some(record => {
+    const allFiles = [...state.materials, ...intakeFiles(state)];
+    const metadata = new Map(allFiles.map(record => [record.id, record]));
+    if (metadata.size !== materials.length || metadata.size !== allFiles.length || materials.some(record => {
       const item = metadata.get(record.id);
       return item?.sourcePath !== record.source_path || item.sha256 !== record.sha256 || contentHash(record.raw_text) !== record.sha256;
     })) throw new Error('SQLITE_REVIEW_MATERIAL_MISMATCH');

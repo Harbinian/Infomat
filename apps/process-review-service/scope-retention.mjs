@@ -17,6 +17,8 @@ export function retainRoundRecords(state,audit,round){
     if(retained.length&&retained.length!==known.length)throw new Error(`记录同时关联本轮与移出对象，须明确处理：${label}`);
     return !known.length||retained.length===known.length;
   };
+  if (state.intakeTasks?.some(t=>t.materialId&&!keepMaterials.has(t.materialId)))
+    throw new Error('待移出的材料仍有关联收稿任务，请保留原库并核对转入记录。');
   const next=structuredClone(state);
   next.materials=state.materials.filter(item=>keepMaterials.has(item.id));
   for(const item of next.materials)if(item.predecessorId&&!keepMaterials.has(item.predecessorId))throw new Error('本轮材料仍关联待移出的前版，须明确处理');

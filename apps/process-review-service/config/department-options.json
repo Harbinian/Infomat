@@ -1,0 +1,229 @@
+{
+  "version": "department-options-draft-1",
+  "problems": {
+    "ROLE": {
+      "label": "职责不清",
+      "meaning": "不确定由谁负责",
+      "example": "退件无人接收",
+      "exclusive": false
+    },
+    "DUPLICATE_REVIEW": {
+      "label": "重复审批",
+      "meaning": "同一事项重复判断",
+      "example": "同一依据签两次",
+      "exclusive": false
+    },
+    "EXCEPTION": {
+      "label": "异常处理缺口",
+      "meaning": "出了例外无明确办法",
+      "example": "拒签后去向不明",
+      "exclusive": false
+    },
+    "REKEY": {
+      "label": "重复录入",
+      "meaning": "同一事实手工再填",
+      "example": "抄写实发量",
+      "exclusive": false
+    },
+    "WAIT": {
+      "label": "等待时间长",
+      "meaning": "办理中长时间等候",
+      "example": "等待集中盖章",
+      "exclusive": false
+    },
+    "HANDOFF": {
+      "label": "交接不明确",
+      "meaning": "接收条件或成果不清",
+      "example": "交接缺附件清单",
+      "exclusive": false
+    },
+    "MISMATCH": {
+      "label": "数据不一致",
+      "meaning": "同一事实的记录不同",
+      "example": "实发量抄错",
+      "exclusive": false
+    },
+    "DEFINITION": {
+      "label": "口径不统一",
+      "meaning": "统计或解释方法有差异",
+      "example": "件数是否含赠品",
+      "exclusive": false
+    },
+    "SOURCE": {
+      "label": "来源不明确",
+      "meaning": "原值出处难以确定",
+      "example": "无法找到原始单据",
+      "exclusive": false
+    },
+    "DUPLICATE_FORM": {
+      "label": "表单重复",
+      "meaning": "不同表单承载重复内容",
+      "example": "两份登记簿用途相同",
+      "exclusive": false
+    },
+    "DISCONNECTED": {
+      "label": "系统不互通",
+      "meaning": "系统之间不能按需传递",
+      "example": "库存记录靠邮件转交",
+      "exclusive": false
+    },
+    "MANUAL_SUMMARY": {
+      "label": "人工汇总",
+      "meaning": "靠人工合计明细",
+      "example": "手算日报",
+      "exclusive": false
+    },
+    "TRACE": {
+      "label": "追溯困难",
+      "meaning": "难以还原办理过程",
+      "example": "不清楚谁改过记录",
+      "exclusive": false
+    },
+    "RULE_GAP": {
+      "label": "制度与实际执行不一致",
+      "meaning": "有明确规则但做法不同",
+      "example": "规定事前登记，实际事后补记",
+      "exclusive": false
+    },
+    "OTHER": {
+      "label": "其他问题",
+      "meaning": "已有分类无法表达",
+      "example": "现场存放空间不足",
+      "exclusive": false
+    },
+    "NONE": {
+      "label": "暂未发现问题",
+      "meaning": "经询问明确没有发现",
+      "example": "本次核对无异常",
+      "exclusive": true
+    },
+    "UNKNOWN": {
+      "label": "问题尚未核实",
+      "meaning": "明确表示仍需核实",
+      "example": "尚未询问经办人",
+      "exclusive": true
+    }
+  },
+  "wishes": {
+    "CLARIFY_ROLE": {
+      "label": "明确职责",
+      "meaning": "说清谁负责",
+      "example": "确定退件接收人",
+      "exclusive": false
+    },
+    "SIMPLIFY": {
+      "label": "减少环节",
+      "meaning": "减少重复办理",
+      "example": "减少一次复核",
+      "exclusive": false
+    },
+    "HANDLE_EXCEPTION": {
+      "label": "完善异常处理",
+      "meaning": "补齐例外办法",
+      "example": "明确拒签处理",
+      "exclusive": false
+    },
+    "REDUCE_REPEAT": {
+      "label": "减少重复操作",
+      "meaning": "避免同一动作多次发生",
+      "example": "只核对一次原件",
+      "exclusive": false
+    },
+    "REUSE": {
+      "label": "已有数据直接引用",
+      "meaning": "沿用已有业务值",
+      "example": "签收时引用实发量",
+      "exclusive": false
+    },
+    "CLARIFY_HANDOFF": {
+      "label": "明确交接",
+      "meaning": "说清交给谁及交付物",
+      "example": "指定附件清单",
+      "exclusive": false
+    },
+    "UNIFY": {
+      "label": "统一定义",
+      "meaning": "统一业务含义或口径",
+      "example": "明确统计范围",
+      "exclusive": false
+    },
+    "IDENTIFY_SOURCE": {
+      "label": "明确来源",
+      "meaning": "指定可核对的出处",
+      "example": "注明原单字段",
+      "exclusive": false
+    },
+    "VALIDATE": {
+      "label": "自动校验",
+      "meaning": "希望自动发现异常",
+      "example": "提示实际值不符",
+      "exclusive": false
+    },
+    "COMBINE": {
+      "label": "合并表单",
+      "meaning": "合并重复载体",
+      "example": "两本登记簿合一",
+      "exclusive": false
+    },
+    "SHARE": {
+      "label": "跨系统共享",
+      "meaning": "允许不同系统复用数据",
+      "example": "库存信息传给登记端",
+      "exclusive": false
+    },
+    "SUMMARIZE": {
+      "label": "自动汇总",
+      "meaning": "自动合计结果",
+      "example": "生成日报合计",
+      "exclusive": false
+    },
+    "TRACK": {
+      "label": "过程追溯",
+      "meaning": "能查到历史动作",
+      "example": "留存改动原因",
+      "exclusive": false
+    },
+    "REVISE_RULE": {
+      "label": "完善制度",
+      "meaning": "补充或修订条款",
+      "example": "补充登记时限",
+      "exclusive": false
+    },
+    "DEFINE_EXCEPTION": {
+      "label": "明确例外",
+      "meaning": "讲清例外条件",
+      "example": "说明何时可补记",
+      "exclusive": false
+    },
+    "MANUAL": {
+      "label": "保留人工",
+      "meaning": "希望人工继续参与",
+      "example": "保留人工核对",
+      "exclusive": false
+    },
+    "OFFLINE": {
+      "label": "暂不信息化",
+      "meaning": "本范围暂不上系统",
+      "example": "沿用纸质签字",
+      "exclusive": false
+    },
+    "OTHER": {
+      "label": "其他诉求",
+      "meaning": "已有分类无法表达",
+      "example": "调整纸张尺寸",
+      "exclusive": false
+    },
+    "NONE": {
+      "label": "暂无诉求",
+      "meaning": "经询问没有改进要求",
+      "example": "维持现状且没有建议",
+      "exclusive": true
+    },
+    "UNKNOWN": {
+      "label": "诉求尚未核实",
+      "meaning": "明确表示仍需核实",
+      "example": "相关班组尚未反馈",
+      "exclusive": true
+    }
+  }
+}

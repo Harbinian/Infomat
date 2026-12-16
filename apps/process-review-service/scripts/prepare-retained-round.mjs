@@ -22,7 +22,7 @@ try{
   targetStore.db.exec('BEGIN IMMEDIATE');
   targetStore.db.prepare('UPDATE state SET value=? WHERE id=1').run(JSON.stringify(selection.state));
   const putMaterial=targetStore.db.prepare('INSERT INTO materials(id,source_path,sha256,raw_text) VALUES(?,?,?,?)');
-  for(const item of selection.state.materials){const row=sourceDb.prepare('SELECT * FROM materials WHERE id=?').get(item.id);putMaterial.run(row.id,row.source_path,row.sha256,row.raw_text);}
+  for(const item of [...selection.state.materials,...(selection.state.intakeTasks||[]).flatMap(t=>t.versions)]){const row=sourceDb.prepare('SELECT * FROM materials WHERE id=?').get(item.id);putMaterial.run(row.id,row.source_path,row.sha256,row.raw_text);}
   const putAudit=targetStore.db.prepare('INSERT INTO audit(sequence,id,actor_id,time,operation,detail) VALUES(?,?,?,?,?,?)');
   const keepSequences=new Set(selection.audit.map(row=>row.sequence));
   for(const row of audit.filter(row=>keepSequences.has(row.sequence)))putAudit.run(row.sequence,row.id,row.actor_id,row.time,row.operation,row.detail);

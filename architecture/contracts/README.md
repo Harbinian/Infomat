@@ -13,7 +13,7 @@
 | 9998          | [order-reconciliation](order-reconciliation.openapi.json)               |               36 | 业务核对和导出                                               |
 | 9998          | [kitting-check](kitting-check.openapi.json)                             |                1 | 即时齐套检查                                                 |
 | 3088          | [warehouse-order-trace](warehouse-order-trace.openapi.json)             |                6 | 归属反查，源码目录由当前仓库忽略                             |
-| 3090          | [process-joint-review](process-joint-review.openapi.json)               |               11 | 联合评审、材料、导出及选配固化                               |
+| 3090          | [process-joint-review](process-joint-review.openapi.json)               |               13 | 部门收稿、联合评审、材料、导出及选配固化                     |
 | 9997          | [data-map](data-map.openapi.json)                                       |               31 | 地图、血缘、字段治理和选配数据集                             |
 | 9992          | [field-responsibility-review](field-responsibility-review.openapi.json) |               20 | 职责模式与保留的兼容读取。职责之外的治理写入不在此入口办理   |
 | 8080 可选更正 | [portal-changes](portal-changes.openapi.json)                           |               14 | 默认关闭，关闭时返回 503。启用后仍需独立鉴权                 |
@@ -54,11 +54,11 @@ node scripts/check-app-contracts.mjs --staged
 | [5173](../../pmo/gantt-react/verify-workspace.mjs) | 38 | 46 | 临时正本、上传原文、发布快照、重开、历史保护、周会冲突及[演练代理](verify-rewards.mjs)。旧结果导入按约定只返回 409，演练不产生正式付款 |
 | [9998 订单及齐套](verify-orders.mjs) | 37 | 111 | 36 个订单操作和 1 个齐套操作，核对批次、历史未采集、明细、导出、同源限制及供数失败。运维另行检查 |
 | [3088](verify-warehouse.mjs) | 6 | 15 | 本机真实处理器与内嵌供数，合成查询结果，检查分页、明细、错误参数和供数中断。源码不随仓库分发 |
-| [3090](../../apps/process-review-service/verify-workspace.mjs) | 11 | 32 | 三版材料原文、前版标识、意见隔离、导出及选配固化。合成计划与回执，不写成果库 |
+| [3090](../../apps/process-review-service/verify-workspace.mjs) | 13 | 44 | 三版材料、意见隔离、部门收稿权限、原件与压缩包下载、摘要不符拒绝、导出及选配固化。使用合成计划与回执，不写成果库 |
 | [9997](verify-map-operations.mjs) | 31 | 49 | 合成模型、历史、视角、复核与导出，预装三维缓存，不验证原始三维素材解析 |
 | [9992](verify-handoffs.mjs) | 20 | 27 | 职责、岗位、修订历史、跨范围拒绝，分别检查旧联合评审导出与职责导出 |
 | [8080 可选更正](verify-changes.mjs) | 14 | 102 | 内存申请、合成目录和凭证。核对驳回、复制、文件、导出、签名回执幂等及错误响应。[目录专项](verify-change-catalog.mjs)另查三种工作模式 |
-| 合计 | 230 | 524 | 其中 229 个操作有 2xx，1 个仅拒绝。以当前检出实际报告为准 |
+| 合计 | 232 | 536 | 其中 231 个操作有 2xx，1 个仅拒绝。以当前检出实际报告为准 |
 
 [逐次核对](verify-exchange.mjs)按请求方法、路径、参数、媒体类型和状态匹配生成的校验器。负例包括格式错误的 JSON、缺少字段、未声明的查询参数、错误媒体类型及越权请求。整套检查要求每个有实现的操作都覆盖契约已列状态，核对具体操作编号与状态集合，缺少报告、重复报告或不一致均失败。检查完成后在 `artifacts/quality/http-*/coverage.json` 记录各操作与状态，不记录请求正文、凭据或文件。可选源码整目录缺失的项目列入 `schemaOnly`，从实测分母中排除。操作覆盖不能证明所有错误分支、字段语义或生产数据均已验证。
 
@@ -90,7 +90,7 @@ node scripts/check-app-contracts.mjs --staged
 
 ## 覆盖限制
 
-本地源码完整时覆盖 230 组方法和路径。媒体正文中有两处保留开放结构，按请求、响应状态和媒体类型分别统计。
+本地源码完整时覆盖 232 组方法和路径。媒体正文中有两处保留开放结构，按请求、响应状态和媒体类型分别统计。
 
 - 3090 的 `GET /api/review-support/{sha256}` 校验摘要后直接发送文件原文。路径参数按 64 位十六进制摘要检查。文件正文没有已核实的统一内部结构，响应保留开放 JSON。
 - 5173 演练的 `POST /project-rewards/api/milestones/{id}/results` 只接收 JSON 对象，旧格式导入已经停用，服务端拒绝导入。契约保留该请求的对象约束和 409 错误响应，不定义可提交的旧结果字段。

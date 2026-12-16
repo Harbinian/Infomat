@@ -25,6 +25,7 @@ export function responsibilityLink(params, origin = globalThis.location?.origin 
 }
 
 export function initialSection({ pathname, search }) {
+  if (pathname === '/intake') return 'intake';
   const sections = pathname === '/materials' ? materialSections : reviewSections;
   const requested = new URLSearchParams(search).get('view');
   return sections.find(([id]) => id === requested)?.[0] || sections[0][0];

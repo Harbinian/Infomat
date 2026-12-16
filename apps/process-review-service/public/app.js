@@ -1,3 +1,4 @@
+import {intakeAction} from './intake.js';
 import {mountInventoryOwners} from './inventory-owners.js';
 import {mountRequestChoice} from './inventory-request-choice.js';
 import {escape, array, choices, options, heading, button, empty, tag, field, dateTime, short, reviewIdentityName, dirtyDialogs, dialogOpen, openDialog, closeDialog} from './ui.js';
@@ -17,8 +18,8 @@ import {openPmoArchive} from './pmo-archive.js';
 import {planProcessNames} from './plan-departments.js';
 import {initialSection,workspaceSection} from './workspace.js';
 
-const routes = [['overview','◫','评审首页'],['joint','◉','联合评审事项'],['materials','▤','材料与版本'],['batches','▦','批次计划'],['lineage','▥','数据血缘评审'],['walk','◇','流程走查'],['issues','☷','问题台账'],['observations','◎','系统性问题观察']];
-const emptyState = {revision:0,users:[],themes:[],materials:[],batches:[],opinions:[],feedbackReplies:[],issueLedgerOpinionReplies:undefined,issueLedgerBatchReplies:undefined,issues:[],observations:[],jointReviews:[],audit:[],currentUser:null,organizationCatalog:null,reviewRound:null};
+const routes = [['overview','◫','评审首页'],['intake','▧','流程收稿箱'],['joint','◉','联合评审事项'],['materials','▤','材料与版本'],['batches','▦','批次计划'],['lineage','▥','数据血缘评审'],['walk','◇','流程走查'],['issues','☷','问题台账'],['observations','◎','系统性问题观察']];
+const emptyState = {revision:0,intakeTasks:[],users:[],themes:[],materials:[],batches:[],opinions:[],feedbackReplies:[],issueLedgerOpinionReplies:undefined,issueLedgerBatchReplies:undefined,issues:[],observations:[],jointReviews:[],audit:[],currentUser:null,organizationCatalog:null,reviewRound:null};
 const state = {...emptyState};
 let session;
 let graph;
@@ -36,7 +37,7 @@ const opinionBuffers = new Map();
 let archivedOpinionPosition;
 const loadedFrontendVersion = /^\/_frontend\/([^/]+)\/app\.js$/.exec(new URL(import.meta.url).pathname)?.[1] ?? null;
 let latestFrontendVersion = null;
-const filters = {materials:{query:'',theme:'',department:'',status:''},walk:{query:'',department:''},history:{query:'',theme:'',department:'',status:''},lineage:{query:'',department:''},opinions:{query:'',status:''},issues:{query:'',status:'',department:'',opinionDepartment:'',opinionQueue:'pending'}};
+const filters = {intake:{query:'',department:'',status:''},materials:{query:'',theme:'',department:'',status:''},walk:{query:'',department:''},history:{query:'',theme:'',department:'',status:''},lineage:{query:'',department:''},opinions:{query:'',status:''},issues:{query:'',status:'',department:'',opinionDepartment:'',opinionQueue:'pending'}};
 const wheelZoomStorageKey = 'infomat.processReview.wheelZoomSpeed';
 function readWheelZoomSpeed() {
   try {
@@ -58,6 +59,7 @@ const panels=mountPanelLayout({captureViewport:()=>graph?.viewport(),restoreView
 const context = {
   state, view, filters, documents,
   get user(){return state.currentUser;},
+  get intakeEnabled(){return session?.intakeContract==='department-facts-draft-1';},
   get archiveEnabled(){return session?.archiveMode==='rehearsal';},
   archiveRequest:(suffix,body)=>request('/api/approved-archive'+suffix,body?{method:'POST',body:JSON.stringify(body)}:{}),
   role: value=>array(state.currentUser?.roles).includes(value),
@@ -65,6 +67,12 @@ const context = {
   themeName:id=>state.themes.find(theme=>theme.id===id)?.name || '待分组',
   materialName:id=>state.materials.find(material=>material.id===id)?.name || '未指定材料',
   async command(type,payload,expectedRevision){return command(type,payload,expectedRevision);},
+  async downloadIntake(ids){
+    const response=await fetch('/api/intake/download',{method:'POST',credentials:'same-origin',
+      headers:{'Content-Type':'application/json','X-Review-CSRF':session.csrfToken},body:JSON.stringify({ids})});
+    if(!response.ok)throw new Error((await response.json()).error);
+    return response.blob();
+  },
   async importFiles(files,expectedRevision){return mutate('/api/import',{files},expectedRevision);},
   async material(id){return loadMaterial(id);},
   walkDocument: () => displayedWalk?.id===view.materialId ? displayedWalk.document : null,
@@ -157,6 +165,8 @@ function applySession(nextSession,{preserveWalk=false}={}){
   if(dialogOpen())closeDialog();
   Object.assign(state,emptyState,{users:session.users,currentUser:session.currentUser});
   view.feedbackQueue='pending';
+  view.intakeId='';
+  Object.assign(filters.intake,{query:'',department:'',status:''});
   if(!preserveWalk){view.selectedNode=null;view.selectedRelation=null;view.laneId='';archivedOpinionPosition=undefined;}
   view.follow=false;lastFollowedPosition=undefined;
   document.querySelector('#identity-select').value=session.currentUser?.id||'';
@@ -244,9 +254,12 @@ async function navigate(route){
   await rendering;
   if(!state.currentUser||identityChanging||identityUnavailable||view.route!==route)return;
   const section=workspaceSection(route);
-  if(section!=='overview'&&section!=='materials')return;
+  if(!['overview','materials','intake'].includes(section)){
+    if(location.pathname==='/intake')history.replaceState(history.state,'','/review-home'+location.search+location.hash);
+    return;
+  }
   const url=new URL(location.href);
-  url.pathname=section==='overview'?'/review-home':'/materials';
+  url.pathname=section==='overview'?'/review-home':'/'+section;
   if(route===section)url.searchParams.delete('view');
   else url.searchParams.set('view',route);
   if(url.href!==location.href)history.replaceState(history.state,'',url);
@@ -270,7 +283,7 @@ async function render({preserveWalk=false}={}){
     }
   }
   syncVersionTaskAlert();
-  const availableRoutes=routes.filter(([id])=>id!=='joint'||array(state.jointReviews).length);
+  const availableRoutes=routes.filter(([id])=>id==='intake'?context.intakeEnabled:id!=='joint'||array(state.jointReviews).length);
   const section=workspaceSection(view.route);
   document.querySelector('#navigation').innerHTML=availableRoutes.map(([id,symbol,label])=>{
     const group=({materials:'会前准备',walk:'会议进行',issues:'会后跟进'})[id];
@@ -814,7 +827,8 @@ document.addEventListener('click',async event=>{
   const target=event.target.closest('[data-action]');if(!target||target.disabled)return;
   const {action,id}=target.dataset;
   try{
-    if(action==='back-to-question-list'){view.detailTab='questions';renderDetails({resetScroll:true});}
+    if(action.startsWith('intake-'))await intakeAction(action.slice(7),id,context);
+    else if(action==='back-to-question-list'){view.detailTab='questions';renderDetails({resetScroll:true});}
     else if(action==='retry-question-list')await syncBatchQuestionList();
     else if(action==='plan-department'){
       view.planDepartment=id?{department:id,kind:target.dataset.kind}:undefined;
@@ -1115,7 +1129,7 @@ async function start(){
         const questionList=inWalk&&main.querySelector('[data-question-list]');
         if(questionList&&questionList.dataset.revision!==String(state.revision))await syncBatchQuestionList();
         if(view.route==='feedback')syncFeedbackTasks();
-        if(['joint','opinions','issues','batches','batch-versions','materials','history'].includes(view.route)&&renderedRevision!==state.revision&&!editing&&!document.activeElement?.matches('input, select'))await render();
+        if(['intake','joint','opinions','issues','batches','batch-versions','materials','history'].includes(view.route)&&renderedRevision!==state.revision&&!editing&&!document.activeElement?.matches('input, select'))await render();
         const pendingPresenter=presenterTarget();
         const presenterWaiting=pendingPresenter&&pendingPresenter.key!==lastFollowedPosition;
         if(presenterWaiting&&!editing)await followPresenter();

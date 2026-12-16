@@ -2,6 +2,22 @@
 
 3090 独立办理流程联合评审，默认入口为 `http://127.0.0.1:3090`。第 19 周材料可用于流程走查、会议投屏和意见记录。已有线上评审事项可继续查阅和兼容办理。评审结论依据线下会议记录，按用户明确确认的批次和版本固化全票通过的材料。未确认事项保持待定。当前配置、实际运行和业务验收分别核对。
 
+## 流程收稿箱
+
+本地实现，入口为左侧「流程收稿箱」或 `/intake`。前后端要一起更新。先核对 `/api/health` 和 `/api/session` 的 `intakeContract=department-facts-draft-1`。仅更新网页无法启用收稿。使用可切换的本地演练身份，尚未核验真实员工。请用虚构材料演练，不能据此开放真实业务资料。
+
+1. PMO 协调员点击「下达编制任务」，选择负责部门、提交期限，逐行填写流程名称。同一部门、同一期限可一起下达。页面内可见，不发送外部通知。
+2. 部门代表在本部门任务中选择流程，提交知识库生成的基础 JSON。原件按提交次数逐份保存，退回后可补交，流程编号须保持一致。填错格式会提示修改，待核实事项随稿保留。文件名不决定归属。
+3. PMO 通过顶部数字、部门和关键词筛选。应交任务按任务数统计，重复交稿不增加任务数。未提交或待补充且超过原期限的任务同时计入已逾期，按北京时间次日判断。办理记录可以下载历版原件。「批量下载」勾选所需任务，取得每项打开下载窗口时的最新一版和文件清单。普通「导出评审包」不包含部门来稿原文。
+4. 在任务目录审校，保留部门原件。需要补充时填写退回原因，部门补交后再次审校。完成审校仅记录办理结果。待核实项、格式检查和实际评审结论分别看。
+5. 如需转入评审计划，PMO 另选审校后的 V8/V9 文件、计划中的批次，填写说明并核对对应关系。新材料先待确认，后续仍走原有版本确认、批次冻结与评审。部门稿不自动转换，不替换现有评审版。限定清单模式 `retainOnly` 开启时仍能收稿，禁止转入。已有来源清单的“本轮材料”范围仍以该清单为准。
+
+收稿使用现有状态、原件和审计表。旧记录没有收稿分组时按空清单读取。备份须保留完整数据库和历史，不能仅备份评审包。服务内 `department-facts.cjs` 取自 Governance-Knowledge 提交 `316c27a` 的校验函数，选项来自同版 `rules/department-options.json`。换版时一起对照校验函数、选项、样例及版本，保留历史稿，不从运行服务连接知识库。
+
+[收稿接口](API.md#department-intake-isolated-rehearsal)的单份原件和批量下载列入[联合评审契约](../../architecture/contracts/process-joint-review.openapi.json)。下文的 `verify-workspace.mjs --contracts` 同时核对跨部门拒绝、原文与 ZIP 清单、摘要不符拒绝和评审包不含来稿原文。
+
+在应用目录用 `node --test tests/intake.test.mjs tests/backend.test.mjs tests/pending-batch-versions.test.mjs tests/review-round.test.mjs tests/scope-retention.test.mjs tests/workspace.test.mjs tests/import-cli.test.mjs` 复查。本地忽略的 `tests/intake-example.json` 来自上述知识库版本的虚构样稿。使用临时目录和随机回环端口验证跨部门隔离、退回补交、原件下载、重启、锁定与转入。人工在桌面 Edge 100%、1699×828 下检查不同身份的操作、筛选、保留输入和下载。
+
 ## 流程走查
 
 在仓库根运行 `node apps/process-review-service/verify-workspace.mjs`，可核对原入口和评审深链、三版材料的原文及关联顺序、循环关联拒绝、角色限制、并发冲突和退出登录后的访问拒绝。导出检查分别核对个人草稿和已提交意见的可见范围。检查只用本机回环端口和 `artifacts/review-workspace/` 下新建的合成材料库。先运行 `node scripts/check-app-contracts.mjs --generate`，再为检查命令加 `--contracts`，可逐项核对[联合评审契约](../../architecture/contracts/process-joint-review.openapi.json)列出的操作和响应状态。补充文件按摘要及原文核对。导入检查包含缺失路径、无效正文和超量等拒绝场景。成果固化使用合成优先计划和内存回执，验证选版、提交、读取与越权拒绝。未连接实际成果库。

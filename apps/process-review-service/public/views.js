@@ -1,3 +1,4 @@
+import {renderIntake} from './intake.js';
 import {escape as e,array,short,tag,button as b,empty,heading,options,choices,field,dateTime,statusNames} from './ui.js';
 import {classifyHandoffs,describeActor,actorLane,actorDisplayName} from './handoffs.js';
 import {inventoryExecutionSummary} from './inventory-actors.js';
@@ -27,6 +28,7 @@ function sections(c,title,items){
 }
 export function renderPage(c){
   const route=c.view.route;
+  if(route==='intake')return renderIntake(c);
   const section=workspaceSection(route);
   if(section==='overview'){
     const content=route==='feedback'?feedbackPage(c):route==='opinions'?myOpinions(c):

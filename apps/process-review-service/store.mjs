@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { createInitialState, ReviewError } from './domain.mjs';
+import { validateIntakeState } from './intake.mjs';
 import { validateJointState } from './joint-review.mjs';
 import { validateOpinionAttributions } from './opinion-attribution.mjs';
 import { validFeedbackReplies } from './public/feedback-tasks.js';
@@ -20,6 +21,7 @@ export function decodeReviewState(value, auditRows) {
   if (state.mode !== 'local-isolated' || !Number.isSafeInteger(state.revision) || state.revision < 0 || !['themes', 'users', 'departments', 'materials', 'batches', 'opinions', 'issues', 'observations'].every(key => Array.isArray(state[key]))) {
     throw new ReviewError('本地存储结构不完整，已停止写入并保留原数据', 'INVALID_STORAGE', 500);
   }
+  validateIntakeState(state);
   validateJointState(state);
   validateOpinionAttributions(state);
   if (!state.opinions.every(validOpinionHandlings)) {

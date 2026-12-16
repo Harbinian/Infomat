@@ -4,6 +4,8 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { downloadDrafts } from './intake.mjs';
+import facts from './department-facts.cjs';
 import { Store } from './store.mjs';
 import { createMysqlReviewStore } from './mysql-store.mjs';
 import { executeCommand, getPublicState, importMaterials, ReviewError } from './domain.mjs';
@@ -78,7 +80,7 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
   };
   const sessionResult = async (session, state) => {
     state ??= await store.read();
-    return { users: state.users, currentUser: session ? state.users.find(user => user.id === session.userId) || null : null, csrfToken: session?.csrfToken || '', mode: 'local-isolated', network, archiveMode:archive?'rehearsal':'disabled', frontendVersion: (await frontend.active())?.version ?? null };
+    return { intakeContract:facts.version, users: state.users, currentUser: session ? state.users.find(user => user.id === session.userId) || null : null, csrfToken: session?.csrfToken || '', mode: 'local-isolated', network, archiveMode:archive?'rehearsal':'disabled', frontendVersion: (await frontend.active())?.version ?? null };
   };
 
   async function staticFile(pathname, response) {
@@ -128,7 +130,7 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
       }
       if (pathname === '/api/health' && request.method === 'GET') {
         const round=withReviewRound(await store.read(),reviewRound).reviewRound;
-        json(response, 200, { service: 'process-review-service', version: '0.1.0', jointReviewContract: 'continuous-joint-review-v1', opinionEntryContract: 'pmo-scribe-v2', mode: 'local-isolated', storage: store.storage ?? 'isolated-sqlite', formalIntegration: false, network, reviewContextDigest:reviewContext?.digest, reviewContext:reviewContext?.summary,reviewRound:round?{label:round.label,digest:round.digest,retainOnly:round.retainOnly,capturedAt:round.capturedAt,currentCount:round.currentCount,historyCount:round.historyCount,departments:round.departments}:null }); return;
+        json(response, 200, { service: 'process-review-service', version: '0.1.0', jointReviewContract: 'continuous-joint-review-v1', opinionEntryContract: 'pmo-scribe-v2', intakeContract: facts.version, mode: 'local-isolated', storage: store.storage ?? 'isolated-sqlite', formalIntegration: false, network, reviewContextDigest:reviewContext?.digest, reviewContext:reviewContext?.summary,reviewRound:round?{label:round.label,digest:round.digest,retainOnly:round.retainOnly,capturedAt:round.capturedAt,currentCount:round.currentCount,historyCount:round.historyCount,departments:round.departments}:null }); return;
       }
       if (pathname === '/api/session') {
         if (request.method === 'GET') { json(response, 200, await sessionResult(session)); return; }
@@ -148,7 +150,7 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
       }
       if (!pathname.startsWith('/api/')) {
         if (request.method !== 'GET') deny('页面不存在', 'NOT_FOUND', 404);
-        const entry = pathname === '/review-home' || pathname === '/materials';
+        const entry = pathname === '/review-home' || pathname === '/materials' || pathname === '/intake';
         await staticFile(entry ? '/' : pathname, response); return;
       }
       if (!session) deny('请先选择本地演练身份', 'AUTH_REQUIRED', 401);
@@ -167,9 +169,18 @@ export function createApp({ dataDir, store = new Store({ dataDir }), publicDir =
         if (!metadata) deny('材料不存在', 'NOT_FOUND', 404);
         json(response, 200, { ...metadata, ...await store.material(metadata.id),reviewContext:reviewContext?.bySha.get(metadata.sha256) }); return;
       }
+      const draft = pathname.match(/^\/api\/intake\/files\/(draft-[a-f0-9-]+)$/);
+      const bulk = pathname === '/api/intake/download' && request.method === 'POST';
+      if ((draft && request.method === 'GET') || bulk) {
+        const ids = bulk ? (await readJson(request)).ids : [draft[1]];
+        const { bytes, name } = await downloadDrafts(store, await publicState(session.userId), ids, bulk);
+        response.writeHead(200, { 'Content-Type':bulk ? 'application/zip' : 'application/json; charset=utf-8',
+          'Content-Disposition':"attachment; filename*=UTF-8''" + encodeURIComponent(name).replace(/'/g,'%27') });
+        response.end(bytes); return;
+      }
       if (pathname === '/api/commands' && request.method === 'POST') {
         const body = await readJson(request);
-        const state = await executeCommand(store, { type: body.type, payload: body.payload, expectedRevision: body.expectedRevision, actorId: session.userId });
+        const state = await executeCommand(store, { reviewRound, type: body.type, payload: body.payload, expectedRevision: body.expectedRevision, actorId: session.userId });
         json(response, 200, { state: withReviewRound(getPublicState(state, session.userId,{includeIssueLedger:true}),reviewRound) }); return;
       }
       if (pathname === '/api/import' && request.method === 'POST') {

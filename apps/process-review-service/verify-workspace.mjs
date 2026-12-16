@@ -35,6 +35,7 @@ try {
     ['/review-home?view=opinions', 'opinions', 'overview'],
     ['/materials', 'materials', 'materials'],
     ['/materials?view=history', 'history', 'materials'],
+    ['/intake', 'intake', 'intake'],
   ]) {
     assert.equal(initialSection(new URL(path, origin)), tab);
     assert.equal(workspaceSection(tab), area);
@@ -50,7 +51,7 @@ try {
       method,
       headers: {
         Origin: origin,
-        'Content-Type': 'application/json',
+        'Content-Type': invalid === 'media' ? 'text/plain' : 'application/json',
         Cookie: session?.cookie ?? '',
         'X-Review-CSRF': session?.token ?? '',
       },
@@ -59,6 +60,14 @@ try {
     const response = await fetch(request.clone());
     assert.equal(response.status, status, path);
     await checks?.verify(request, response, { invalid });
+    if (path.startsWith('intake/') && response.ok) {
+      assert.match(response.headers.get('content-disposition'), /^attachment; filename\*=UTF-8''/);
+      assert.equal(
+        response.headers.get('content-type').split(';')[0],
+        path === 'intake/download' ? 'application/zip' : 'application/json'
+      );
+      return Buffer.from(await response.arrayBuffer());
+    }
     if (path === 'export' && status === 200)
       assert.match(
         response.headers.get('content-disposition'),
@@ -69,6 +78,10 @@ try {
       assert.equal(await response.clone().text(), support);
     }
     const result = await response.json();
+    if (['session', 'health'].includes(path) && response.ok)
+      assert.equal(result.intakeContract, 'department-facts-draft-1');
+    if (['bootstrap', 'export', 'commands', 'import'].includes(path) && response.ok)
+      assert(Array.isArray((result.state ?? result).intakeTasks));
     if (path === 'session' && body && response.ok)
       return { cookie: response.headers.get('set-cookie').split(';')[0], token: result.csrfToken };
     return result;
@@ -214,6 +227,87 @@ try {
   await api('export', actor, undefined, 401);
   await api('materials/' + prior.id, actor, undefined, 401);
   assert.equal((await api('export', peer)).revision, submitted.state.revision);
+  const coordinator = await api('session', null, { userId: 'local-pmo' });
+  const other = await api('session', null, { userId: 'local-dept-04' });
+  const department = (await api('bootstrap', peer)).currentUser.department;
+  const assigned = await api('commands', coordinator, {
+    type: 'intake.assign',
+    expectedRevision: submitted.state.revision,
+    payload: { department, titles: '隔离演练', due: '2026-12-31' },
+  });
+  const taskId = assigned.state.intakeTasks[0].id;
+  const raw =
+    '\ufeff' +
+    JSON.stringify({
+      schema_version: 'department-facts-draft-1',
+      dictionary_version: 'department-options-draft-1',
+      revision: 'demo',
+      process: {
+        id: 'P',
+        name: '隔离演练',
+        entry: 'S',
+        purpose: null,
+        scope: null,
+        trigger: null,
+        result: null,
+        terms: [],
+        sources: [],
+      },
+      steps: {
+        S: {
+          actor: null,
+          action: '仅用于校验来稿原件',
+          input: null,
+          output: null,
+          completion: null,
+          clauses: [],
+          sources: [],
+        },
+      },
+      related_processes: {},
+      sources: {},
+      clauses: {},
+      transitions: {},
+      objects: {},
+      fields: {},
+      forms: {},
+      uses: {},
+      systems: {},
+      issues: {},
+      pending: {},
+    });
+  const submit = {
+    type: 'intake.submit',
+    expectedRevision: assigned.state.revision,
+    payload: { taskId, versionId: '', file: { name: 'draft.json', content: raw } },
+  };
+  await api('commands', other, submit, 404);
+  const received = await api('commands', peer, submit);
+  const version = received.state.intakeTasks[0].versions[0];
+  const download = 'intake/download';
+  const individual = 'intake/files/' + version.id;
+  const batch = { ids: [version.id] };
+  assert.equal(version.sha256, createHash('sha256').update(raw).digest('hex'));
+  assert.equal((await api('bootstrap', other)).intakeTasks.length, 0);
+  const exportWithIntake = await api('export', coordinator);
+  assert.equal(exportWithIntake.intakeTasks[0].id, taskId);
+  assert(!JSON.stringify(exportWithIntake).includes('仅用于校验来稿原件'));
+  await api('materials/' + version.id, coordinator, undefined, 404);
+  for (const [who, status] of [
+    [null, 401],
+    [other, 404],
+  ]) {
+    await api(individual, who, undefined, status);
+    await api(download, who, batch, status);
+  }
+  await api(download, { ...peer, token: '' }, batch, 403);
+  await api(download, peer, batch, 415, 'media');
+  await api(download, peer, { ids: [version.id, version.id] }, 400, 'body');
+  assert.deepEqual(await api(individual, peer), Buffer.from(raw));
+  const zip = await api(download, coordinator, batch);
+  assert.equal(zip.readUInt32LE(0), 0x04034b50);
+  assert(zip.includes(Buffer.from(raw)) && zip.includes(Buffer.from('index.json')));
+  assert(zip.includes(Buffer.from(version.sha256)));
   // Keep the same material store read-only. Supply a single explicit rehearsal
   // plan and replace only the archive adapter with an in-memory receipt.
   const source = await service.store.read();
@@ -225,7 +319,12 @@ try {
   };
   let receipt;
   const archive = createApp({
-    store: { read: () => structuredClone(plan), material: (id) => service.store.material(id), close() {} },
+    store: {
+      read: () => structuredClone(plan),
+      // Simulate a corrupt draft read without changing the stored original.
+      material: (id) => (id === version.id ? { rawText: 'damaged' } : service.store.material(id)),
+      close() {},
+    },
     frontendRoot: null,
     reviewContext: null,
     reviewRound: {
@@ -253,6 +352,8 @@ try {
   server.on('request', archive.handler);
   try {
     const writer = await api('session', null, { userId: 'local-pmo' });
+    assert.equal((await api(individual, writer, undefined, 500)).code, 'INTEGRITY');
+    assert.equal((await api(download, writer, batch, 500)).code, 'INTEGRITY');
     await api(lookup, writer, undefined, 404);
     await api('approved-archive', writer, { ...decision, unanimous: false }, 400);
     await api(
