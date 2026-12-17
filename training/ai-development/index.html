@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infomat AI 开发实战教程 · 2026-12-17</title>
+<style>*{box-sizing:border-box}html{scroll-padding-top:28px;background:#fbfaf6;color:#182f38;--teal:#00665c;--muted:#54696d;--line:#d8dfdb}body{margin:0;font:17px/1.85 "Microsoft YaHei UI","Microsoft YaHei",sans-serif}button,select{font:inherit;cursor:pointer}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #df8236;outline-offset:4px}a{color:var(--teal);text-underline-offset:4px}a:hover{color:#b14b1c}h1,h2,h3,p,ul{margin:0}b,strong,th{font-weight:700}code,.mono,.n,.time{font-family:Consolas,"Microsoft YaHei",monospace}code{font-size:.92em;color:#15545d;background:#edf2ee;border-radius:4px;padding:2px 5px;white-space:break-spaces;overflow-wrap:anywhere}#meter{position:fixed;top:0;left:0;width:100%;z-index:6;background:#d9753b;transform-origin:left;height:4px;transform:scaleX(0)}
+aside{width:280px;position:fixed;inset:0 auto 0 0;background:#102f36;color:#fff;display:flex;flex-direction:column;padding:38px 22px 28px;overflow-y:auto}.brand{display:flex;align-items:center;gap:13px;font:600 18px Consolas;letter-spacing:3px;padding:0 12px;color:#f5f7e9}.brand svg{width:37px}.subtitle{font-size:14px;letter-spacing:2px;color:#a8cdc5;padding:10px 12px 46px}.navlabel{color:#99bcb5;font-size:13px;padding:0 12px 10px;letter-spacing:2px}aside nav a{display:grid;grid-template-columns:38px 1fr;align-items:center;text-decoration:none;color:#e2eeeb;border-radius:8px;padding:14px 12px;line-height:1.5;margin:0 0 6px}aside .n{font-size:16px;grid-row:span 2;color:#84beb1}aside nav a span:last-child{font-size:13px;margin-top:4px;color:#a6c8c1}aside nav a:hover,aside nav a[aria-current]{background:#234b50;color:#fff}aside nav a[aria-current]{box-shadow:inset 3px 0 #f2b066}aside nav a[aria-current] .n{color:#ffca8e}aside footer{margin-top:auto;padding:25px 12px 0;color:#b9d0ca;font-size:13px}aside footer a{display:inline-block;color:#fff;font-size:14px;margin-bottom:12px}aside footer a:hover{color:#ffcd90}aside footer .mono{color:#deede5}
+main{max-width:1430px;margin-left:280px;display:grid;grid-template-columns:minmax(0,960px) 238px;justify-content:space-evenly;gap:58px;padding:0 62px 80px 76px}article{min-width:0}#local{position:sticky;top:54px;align-self:start;max-height:745px;overflow:auto;padding:12px 0 12px 22px;font-size:14px;line-height:1.55;border-left:1px solid #cbd8d2;color:var(--muted)}#local b{display:block;letter-spacing:2px;font-size:13px;color:var(--teal);padding-bottom:14px}#local a{display:block;color:#486064;text-decoration:none;margin:0 0 14px}#local a[aria-current],#local a:hover{color:var(--teal);font-weight:bold}#local .count{display:block;border-top:1px solid var(--line);margin-top:26px;padding-top:18px;font-size:13px;color:#627576}#local button{font-size:14px;padding:0;background:none;border:0;color:var(--teal);margin-top:14px}
+section{padding-top:48px;overflow-wrap:anywhere}section+section{border-top:1px solid #8aa29c;margin-top:74px}.eyebrow{display:flex;gap:18px;align-items:center;color:var(--teal);font-size:14px;font-weight:700;letter-spacing:1.5px}.eyebrow:before{content:"";display:inline-block;width:38px;height:3px;background:#cb6428}h1{font-size:38px;line-height:1.34;letter-spacing:-.5px;color:#132f36;margin:14px 0 10px}#start h1{font-size:47px}section>p:first-of-type{font-size:14px;color:var(--muted);margin-bottom:24px}section>p:nth-of-type(2){font-size:19px;font-weight:500;color:#25454b}p{margin:14px 0}h2{font-size:25px;line-height:1.55;color:#143f43;margin:42px 0 16px;padding-top:22px;border-top:1px solid var(--line);text-wrap:pretty}h3{font-size:21px;line-height:1.45}table{width:100%;border-spacing:0;font-size:16px;line-height:1.7;background:#fff;border:1px solid #d7e0db;border-radius:9px;overflow:hidden;margin:18px 0 22px}th,td{padding:12px 15px;text-align:left;vertical-align:top}th{color:#f4fcf8;background:#22474c;font-size:15px;font-weight:600}td{border-top:1px solid #dfe6e1}tr:nth-child(even) td{background:#f4f7f3}td:first-child{font-weight:600}td code,th code{font-size:14px}#start table:first-of-type td:first-child{min-width:205px}#history table:last-of-type :is(td,th){padding:10px 8px;font-size:14px}#history table:first-of-type td:first-child{min-width:103px}#history table:first-of-type td:last-child{width:34%}#workshop table:first-of-type{table-layout:fixed}#workshop table:first-of-type :is(td,th):first-child{width:17%}#workshop table:first-of-type :is(td,th):last-child{width:11%}#workshop table:first-of-type td{padding:12px}blockquote{margin:18px 0;background:#eaf3ed;border-left:4px solid #338476;padding:16px 22px;color:#21473f;border-radius:0 8px 8px 0}blockquote p:first-of-type{margin-top:0}blockquote p:last-of-type{margin-bottom:0}blockquote .bar{margin-bottom:7px;color:#386962}figure{margin:20px 0;overflow:hidden;border-radius:10px;background:#112f38;color:#f0f7f4}figure .bar{padding:9px 20px;color:#a7d6ca;border-bottom:1px solid #31505a;background:#193942}.bar{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;letter-spacing:1px}.bar button{background:none;border:1px solid currentColor;color:inherit;padding:2px 12px;border-radius:5px;font:13px/1.65 "Microsoft YaHei UI"}.bar button:hover{background:#fff;color:#185c55}.bar button.ok{color:#bb4c13;background:white}pre{margin:0;padding:18px 22px;font-size:15.5px;line-height:1.65}pre code{white-space:pre-wrap;color:#f3faf8;padding:0;background:none;font-size:inherit}ul{padding-left:26px}li{margin:10px 0}
+.demo,.quiz{margin:24px 0 30px;padding:23px 27px 24px;border:1px solid #a9c8c0;border-radius:12px;background:#eef5f0;font-size:16px}.flag{font-size:13px;color:#176354;letter-spacing:1px;font-weight:700;margin:0 0 8px;display:block}.demo p{margin:7px 0}.inputs{display:flex;align-items:center;gap:17px;margin:18px 0 10px}.inputs span{color:#487c73}select{background:white;border:1px solid #adbfba;color:#12353a;border-radius:6px;padding:7px 26px 7px 13px;min-width:120px;font-size:17px}.primary{border-radius:7px;background:#02685c;color:white;padding:9px 19px;border:0;font-size:16px;font-weight:bold}.primary:hover{background:#104444}.feedback{margin:14px 0 0;padding:10px 15px;border-left:3px solid #bf632a;background:#fff8ee;color:#713715;line-height:1.65;font-size:16px}.feedback.good{border-color:#006a5c;color:#0b5747;background:#fff}.feedback:empty{display:none}.answers{display:grid;gap:9px;margin-top:16px}.answers button{border-radius:6px;text-align:left;background:white;color:#164349;border:1px solid #c0d3cb;font-size:16px;padding:8px 16px}.answers button:hover,.answers button[aria-pressed=true]{border-color:#166359;box-shadow:inset 3px 0 #166359}.next{display:flex;justify-content:space-between;margin:36px 0 0;border-top:1px solid var(--line);padding-top:18px;font-weight:600;font-size:16px}.next a{text-decoration:none}.refs{font-size:14px;color:var(--muted)}.refs summary{cursor:pointer}.ref{color:#0d625a;border-bottom:1px dotted #659f94}.printonly{display:none}
+@media print{aside,#local,#meter,.next,.bar button,.demo,.quiz{display:none}main{display:block;margin:0;padding:0}article{max-width:none}body{font-size:11pt;line-height:1.6;background:white}h1,#start h1{font-size:22pt}h2{font-size:15pt;margin-top:16px}h1,h2,h3{break-after:avoid}section+section{break-before:page;margin:0}section{padding:0}tr,blockquote,figure{break-inside:avoid}pre,table,td code,th{font-size:9pt}td,th{padding:5px 7px}figure,figure .bar,figure code,th{background:#eff3f1;color:#172e38}figure{border:1px solid #ccc}pre{padding:10px}a{color:inherit}.printonly{display:block}}
+#start h1{font-size:40px}.demo label,.demo small{font-size:15px;color:#365956;display:block}.demo small{margin-top:13px}.demo textarea{width:100%;box-sizing:border-box;border:1px solid #99b7b2;border-radius:8px;display:block;margin:12px 0 14px;font:16px/1.8 'Microsoft YaHei UI';resize:vertical;padding:10px 20px;background:#fff;color:#142e38}#reset-demo{background:transparent;color:#00665c;border:0;font-size:15px;margin-left:15px}#demo-result{white-space:pre-wrap}.extra{padding:13px 19px;margin:23px 0;background:#f0f1ed;border-radius:8px;font-size:16px}.extra summary{cursor:pointer;color:var(--teal);font-weight:bold}.extra[open]{background:white}.extra h3{margin-top:32px}#workshop table:first-of-type :is(td,th):last-child{width:36%}#workshop table:first-of-type :is(td,th):first-child{width:25%}section:not(#start)>p:first-of-type{font-size:19px;color:#25454b}section:not(#start)>p:nth-of-type(2){font-size:17px}#history table:first-of-type td:last-child{width:37%}#history table:last-of-type :is(td,th){font-size:15px;padding:10px}#history table:last-of-type td:first-child{width:24%}#history table:last-of-type td:last-child{width:50%}.jump{display:inline-block;margin:10px 0 0;text-decoration:none}.jump:hover{color:white}#start .demo{scroll-margin-top:20px}#local{top:30px;max-height:772px}#local nav a{margin-bottom:12px}
+@media print{.jump,.extra,.refs{display:none}#start h1{font-size:22pt}}
+
+</style></head>
+<body><div id="meter"></div><aside>
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="none" stroke="#9dd6c7" stroke-width="2" d="M7 8L32 20L7 32ZM7 8V32"/><circle cx="7" cy="8" r="5" fill="#91d1c2"/><circle cx="7" cy="32" r="5" fill="#91d1c2"/><circle cx="32" cy="20" r="6" fill="#ffc88a"/></svg>INFOMAT</div>
+<div class="subtitle">AI 开发实战教程</div><div class="navlabel">课程目录</div>
+<nav aria-label="课程目录"><a href="#start"><span class="n">01</span><strong>怎么跟 AI 说</strong><span>让它做个查错的小工具</span></a><a href="#history"><span class="n">02</span><strong>这个项目怎么做起来的</strong><span>从画一张图到开评审会</span></a><a href="#collaboration"><span class="n">03</span><strong>怎么检查 AI 做的活</strong><span>让两个助手分头干</span></a><a href="#workshop"><span class="n">04</span><strong>跟着改一个真问题</strong><span>漏填了，怎么提醒人</span></a><a href="#review"><span class="n">05</span><strong>该不该加个按钮</strong><span>先弄清楚同事等在哪儿</span></a></nav><footer><a href="#try">试试查错工具 ↗</a><br>编写于 2026-12-17<br>本机打开即可阅读</footer></aside>
+<main><article><section id="start"><div class="eyebrow">第 1 课　·　怎么跟 AI 说</div><h1>怎么让 AI 帮你做个好用的小工具</h1>
+<p>用 Infomat 的开发经历学做软件　·　2026 年 4 月到 12 月</p>
+<p>假设你每周都要核对一张表。车间排产用计划系统，产品验收用质检系统。有人把这两个系统填反了，你得一行一行找。</p>
+<p>你想让 AI 做个小工具，以后把表放进去，它就能告诉你哪行填错了。<strong>第一句话怎么说？</strong></p>
+<a class="primary jump" href="#try">先试试做好的工具 ↓</a><h2 id="start-1">先拿两行给它看</h2>
+<p>直接把下面这段话发给 AI。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>我每周都要查一遍表，看看大家有没有填错系统。先拿两行试试。排产应该用计划系统，验收应该用质检系统。</p>
+<p>假如第一行写着“排产用质检系统”，第二行写着“验收用质检系统”，你会提醒我哪行有错？先把我会看到的结果写出来，先别写程序。</p>
+</blockquote>
+<p>你要看到的回答很简单。<strong>第 1 行填错了。排产应该用计划系统，表里填的是质检系统。第 2 行没问题。</strong></p>
+<p>如果 AI 只说“发现一处异常”，你就接着说“我拿到的表有几百行。你得告诉我第几行、原来写的什么、应该是什么，不然我还得从头找。”</p>
+<p>这一步只花几句话，就能看出 AI 有没有听懂你要解决的麻烦。</p>
+<h2 id="start-2">再让它做出来</h2>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>就按刚才的例子，帮我做一个能在电脑上双击打开的小工具。让我从表格里复制“业务流程”和“使用系统”两列，粘贴进去，点一下“检查”，就能看见哪一行填错了。</p>
+<p>第一行数据算第 1 行。遇到我没告诉过你的流程，单独列出来让我确认，别猜。不要改原表，也不要把表发到网上。先在单独的练习文件夹里做，只用上面的例子。做完告诉我打开哪个文件、怎么试。</p>
+</blockquote>
+<p>如果 AI 只能聊天，就让它给你完整的网页文件和保存方法。如果它能直接在电脑里建文件，就让它做好以后自己先试一遍。</p>
+<h2 id="start-3">留一道它没见过的题</h2><div class="demo" id="try"><span class="flag">现在试试　·　用下面的例子就行</span><h3>哪一行填错了？</h3><p>排产用计划系统，验收用质检系统。“返工”还没说该用什么。</p>
+<label for="rows">每行填一件事和一个系统，中间用空格隔开。</label>
+<textarea id="rows" rows="3" spellcheck="false">排产　计划系统
+验收　计划系统
+返工　计划系统</textarea>
+<button class="primary" id="inspect">检查</button> <button id="reset-demo">换回原来的例子</button>
+<div class="feedback" id="demo-result" role="status"></div><small>把第二行换成“验收　质检系统”，再查一次。请用练习数据。</small></div>
+
+<p>打开它做的工具，再试下面三行。你自己拿着最右一列的答案，只把前两列交给工具。</p>
+<table>
+<thead>
+<tr>
+<th>业务流程</th>
+<th>使用系统</th>
+<th>你应该看到什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>排产</td>
+<td>计划系统</td>
+<td>第 1 行正确</td>
+</tr>
+<tr>
+<td>验收</td>
+<td>计划系统</td>
+<td>第 2 行填错了，应为质检系统</td>
+</tr>
+<tr>
+<td>返工</td>
+<td>计划系统</td>
+<td>第 3 行还没说该用哪个系统，请人确认</td>
+</tr>
+</tbody>
+</table>
+<p>第三行很重要。你只教过它排产和验收。它要是说返工也用计划系统，就算碰巧猜中了，你也得让它改。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>第 3 行你说“正确”，可是我没告诉过你返工该用哪个系统。请把这一行改成“请确认”。改完把三行一起再试一遍，让我看看原来做对的两行还对不对。</p>
+</blockquote>
+<p><strong>以后让 AI 干活，记住三句话就够了。</strong> “我现在卡在哪儿？”“做完我想看到什么？”“我拿什么例子试，才能知道它真做好了？”</p>
+<h2 id="start-4">这道题是怎么来的</h2>
+<p>2026 年 4 月，Infomat 做过一件相似的事，把一张业务关系图转成表格。我们单独试了当年的检查程序。填一个从没出现过的系统，它能发现。把图上已有的两个系统接反，它却可能一句话也不说。</p>
+<p>原因很简单。它查了“这个系统在不在图上”，还得再查“这件事用的是不是这个系统”。上面的工具就是从这个教训改编出来的练习，例子里的分工只在课堂上使用。</p>
+<h2 id="start-5">接下来学什么</h2>
+<ul>
+<li><a href="#history">第二课　看看这个项目是怎么一步步做起来的</a></li>
+<li><a href="#collaboration">第三课　让几个 AI 分头做，你怎么检查</a></li>
+<li><a href="#workshop">第四课　跟着改一个真出过的问题</a></li>
+<li><a href="#review">第五课　同事催着快点送审，要不要加个按钮</a></li>
+</ul>
+<details class="extra"><summary>想查原记录再看这里（点开看）</summary>
+<p>2026-04-29，<code>bizmapper.py</code> 先后增加识图（<code>8fe28292</code>）、解析和检查（<code>33085e3e</code>）、生成 Excel（<code>7e24be5e</code>）、从 Excel 转成 JSON（<code>048ab604</code>）。次日的 <code>75d6d5c2</code> 会在发现数据问题时打印警告，随后仍尝试生成 Excel。</p>
+<p>下表来自对当时 <code>validate_data</code> 的单独测试。练习中计划系统对应 <code>s1</code>，质检系统对应 <code>s2</code>。没有运行旧应用或调用图像模型。</p>
+<table>
+<thead>
+<tr>
+<th>给旧程序的连接</th>
+<th>旧程序的反应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>计划 → 排产 → <code>s1</code></td>
+<td>无报错，正确</td>
+</tr>
+<tr>
+<td>计划 → 验收 → <code>s1</code></td>
+<td>没发现流程归错了类</td>
+</tr>
+<tr>
+<td>计划 → 排产 → <code>s9</code></td>
+<td>提示找不到系统</td>
+</tr>
+<tr>
+<td>计划 → 排产 → <code>s2</code></td>
+<td>没发现系统连错了</td>
+</tr>
+</tbody>
+</table>
+<p>在仓库根目录打开 PowerShell，可以查看当年的几处判断。</p>
+<figure><div class="bar"><span>PowerShell</span><button class="copy" type="button">复制命令</button></div><pre><code class="language-powershell">git show 75d6d5c2:bizmapper.py | Select-String 'all_l3|sys_ids|errors = validate_data|generate_excel\(data, excel_path\)'
+</code></pre></figure>
+<p>本课的对话都是教学示例。处理真实业务时，先核对用户指定的原件和确认意见。今天的开发要求见<span class="ref" title="AGENTS.md">项目说明</span>。</p>
+</details><details class="refs"><summary>相关文件放在哪里</summary><ul><li>项目说明　<code>AGENTS.md</code></li></ul></details><div class="quiz"><span class="flag">你来选一个</span><h3>同事没告诉你返工该用哪个系统，工具应该怎么说？</h3><div class="answers"><button aria-pressed="false"  data-why="系统确实有，但还不知道返工用不用它。">A　“正确”，因为这行填了一个现成的系统。</button><button aria-pressed="false" data-right data-why="有些事得请懂这项工作的人来定。">B　“返工该用哪个系统还没说，请确认。”</button></div><div role="status" class="feedback"></div></div><div class="next"><a href="#start">↑　本课开头</a><a href="#history">下一课　这个项目怎么做起来的 →</a></div></section><section id="history"><div class="eyebrow">第 2 课　·　这个项目怎么做起来的</div><h1>从画一张图到办一场评审，怎样看出 AI 漏了什么</h1>
+<p>编写于 2026 年 12 月 17 日</p>
+<p>4 月，最早的程序把业务流程和用到的系统画在一张图上。到年底，这个项目已经有了编流程、开评审会、交接成果的工具。假如 AI 给你看了一张图、两行表格，你怎么知道它没漏掉什么？</p>
+<p>下面讲八件事，每段末尾都附了一句可以发给 AI 的话。练习用的是假数据，讲的是当时的做法。今天谁有权办什么，还得看实际授权。</p>
+<h2 id="history-1">一　4 月，表里有两行，图上该有几条线？</h2>
+<p>当时要把表格里的内容画成图。看看开发人员留下的例子就知道哪里容易出错。左边两行合成一格，只写了一次“计划管理”。右边每行各有一个流程。如果程序读到第二行，见左边空着就跳过去，图上便会少一条线。</p>
+<p>后来加了一项检查。把转换好的文件重新打开，看看两个流程是不是都在，是不是都连着“计划管理”。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>“给我画个两行的小表，左边合成一格，右边分别写甲流程和乙流程。再把程序应该画出的两条线逐条写给我看。”</p>
+</blockquote>
+<h2 id="history-2">二　5 月，屏幕上看不到的资料，下载后能看到吗？</h2>
+<p>在主数据平台上，审核人原先和管理员一样，能看到整张业务流程与系统的对照表。后来限制了审核人能看的范围，页面和下载表格两处一起改。</p>
+<p>这次编教程，我们也差点查错。原想拿列表里的编号逐条比，翻开当时的《字段台账》，发现压根没有那一列。于是给每条样本配一个不同的字段名，用名字认出它。</p>
+<table>
+<thead>
+<tr>
+<th>列表编号</th>
+<th>这条资料和审核人的关系</th>
+<th>在下载表里找什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>本部门负责</td>
+<td>应有“到货日”</td>
+</tr>
+<tr>
+<td>2</td>
+<td>外部门负责，点名交给他审核</td>
+<td>应有“送货单号”</td>
+</tr>
+<tr>
+<td>3</td>
+<td>和他、他的部门都无关</td>
+<td>不应有“库位”</td>
+</tr>
+</tbody>
+</table>
+<p>这里用的是有部门、没有管理员权限的审核人。三条资料都已发布，都填了主系统，每条只有一个字段。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>“帮我把列表和下载表逐条对一遍。如果只看到‘到货日’和‘库位’，总数也是两条。漏了哪条，又多给他看了哪条？”</p>
+</blockquote>
+<h2 id="history-3">三　5 月底到 6 月初，已经通过的材料还能退回吗？</h2>
+<p>项目进度图最初显示各项任务排到哪天。后来大家还能点开一份材料，提交、审核或退回。当时程序规定，“已提交”和“待评审”的材料可以退回整改，“通过”的就不行。页面按这个条件显示按钮，程序收到退回请求也要检查一遍。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>“给我各举一份已提交、待评审、已通过的材料。哪两份能退？最后一份就算有人绕过按钮直接要求退回，程序会怎么处理？”</p>
+</blockquote>
+<h2 id="history-4">四　6 月，两套系统里都有个 7 号部门</h2>
+<p>假设本地的 7 号是采购部，另一套系统的 7 号却是财务部。旧程序一看编号相同，就会选中采购部。</p>
+<p>改过以后，如果另一套系统能查到部门名称，程序先看本地有没有记下相同的来源系统和外部编号。两项没能同时对上，就再比名称。对方还给了部门编码的话，编码也得相同。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>“本地没记过对方的编号，两边的 7 号一个叫采购部，一个叫财务部。新旧程序各会怎么认？如果名字一样、部门编码不同呢？”</p>
+</blockquote>
+<h2 id="history-5">五　7 月到 8 月，按回车选个词，光标怎么跑了？</h2>
+<p>编流程时，同一项内容常常要出现在好几张表上。后来工具允许先把这一项定义好，别的表直接选用。填表时还有个小麻烦。人按回车是想选中文字，程序却可能以为这一格填完了。</p>
+<p>开发人员让程序分清“选好一个词”和“填完这一格”，还专门检查了选词刚结束时的那次回车。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>“我想填‘采购申请’。选好‘采购’时，光标还得留在原格，让我接着打‘申请’。等我再按回车，才算填完这一格。请写出怎么用真实中文输入法试一遍。”</p>
+</blockquote>
+<h2 id="history-6">六　9 月到 11 月初，换了新页面，旧稿还认得吗？</h2>
+<p>9 月，开发人员给流程草稿加了一项，让人写清做判断时要用哪些资料。10 月，新页面成了默认入口，可以看图，也可以填表。11 月准备的新格式还要写清流程从哪儿开始。老稿没有写的，新工具导入时会留着让人确认。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>“编一份练习用的旧稿，故意把第二步排在表格第一行。导入后请核对原文、步骤编号和连线。原稿没写起点，就标出来问我，别把第一行当起点。”</p>
+</blockquote>
+<h2 id="history-7">七　11 月，材料发给了两个人，只有一个人签收</h2>
+<p>联合评审通过后，程序把发出材料和对方确认接收分开记录。假设小王、小李都要接收，小王确认了，小李还没回，交接就还在等小李。即使两人都收到，后面答应要做的事也要另外跟进。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>“请写两句交班的话。第一句写谁收了、还等谁。第二句写还有什么事要跟。资料里没说谁负责催，就列出来让我确认。”</p>
+</blockquote>
+<h2 id="history-8">八　12 月，大家从同一个地方进去，改功能该找谁？</h2>
+<p>到了 12 月，门户把各个工具的入口放在了一起。主数据平台管企业主数据，编制工具写流程草稿，联合评审工具记会议意见和交接情况。老资料里还看得到主数据平台做流程评审的记录，照着旧记录改，就会改错地方。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>“我想让开会的人一眼看出还有谁没签收。请先查现在由哪个工具记签收，再告诉我准备改哪一页。先别改，也别发通知。”</p>
+</blockquote>
+<details class="extra"><summary>想查原记录再看这里（点开看）</summary>
+<p>从 2026 年 4 月 29 日到 12 月 14 日，沿这份教程选用的主线版本 <code>ba26df58</code> 往回查，共有 <strong>610 条提交记录</strong>。每个编号只数一次，其中 590 条是普通提交，20 条把分头做的工作合到一起。</p>
+<p>如果只沿主线往前翻，不展开合进来的分支，会看到 512 条。单看这些记录，说不清 AI 写了多少代码。</p>
+<p>下表列的是当时的文件。请 AI 帮你查时，把同一行的提交编号和文件名一起给它。</p>
+<table>
+<thead>
+<tr>
+<th>想查的事</th>
+<th>提交编号</th>
+<th>当时的文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第一张图、合并单元格</td>
+<td><code>df7b8c8e</code>、<code>75d6d5c2</code></td>
+<td>分别看 <code>index.html</code> 和 <code>tests/test_bizmapper.py</code></td>
+</tr>
+<tr>
+<td>列表和下载</td>
+<td><code>7334ebbe</code></td>
+<td><code>mdm-platform/server/access.js</code> 和 <code>mdm-platform/server/routes/export.js</code></td>
+</tr>
+<tr>
+<td>退回条件、按钮</td>
+<td><code>c628e795</code>、<code>8dad3589</code></td>
+<td>分别看 <code>pmo/gantt-react/src/utils/deliverableWorkflow.js</code> 和 <code>pmo/gantt-react/src/components/DeliverableDetail.jsx</code></td>
+</tr>
+<tr>
+<td>同号部门</td>
+<td><code>35daacec</code></td>
+<td><code>apps/mdm-platform/server/routes/processDesign.js</code></td>
+</tr>
+<tr>
+<td>同一项填多张表、中文选词</td>
+<td><code>d7c6ac2e</code>、<code>bbca2712</code></td>
+<td>分别看 <code>apps/structured-output-service/README.md</code> 和 <code>apps/structured-output-service/scripts/test-web-grid-editor.js</code></td>
+</tr>
+<tr>
+<td>判断依据、新页面、旧稿</td>
+<td><code>23b5eb57</code>、<code>969be2ec</code>、<code>35b7611a</code></td>
+<td>首尾两次看 <code>apps/structured-output-service/README.md</code>，中间一次看 <code>apps/structured-output-service/server.js</code></td>
+</tr>
+<tr>
+<td>成果交接</td>
+<td><code>9987c7f5</code></td>
+<td><code>apps/process-review-service/joint-review.mjs</code></td>
+</tr>
+<tr>
+<td>工具分工、门户入口</td>
+<td><code>16800cd4</code>、<code>cf8a9535</code></td>
+<td>两次都看 <code>apps/README.md</code></td>
+</tr>
+</tbody>
+</table>
+</details><div class="quiz"><span class="flag">你来选一个</span><h3>本来应该看到“到货日”和“送货单号”，下载后却看到“到货日”和“库位”。你怎么说？</h3><div class="answers"><button aria-pressed="false" data-right data-why="逐条看才能发现少了什么、多了什么。">A　漏了送货单号，还多看到了库位。</button><button aria-pressed="false"  data-why="数量相同，给他看的内容却换了。">B　都是两条，没问题。</button></div><div role="status" class="feedback"></div></div><div class="next"><a href="#history">↑　本课开头</a><a href="#collaboration">下一课　怎么检查 AI 做的活 →</a></div></section><section id="collaboration"><div class="eyebrow">第 3 课　·　怎么检查 AI 做的活</div><h1>AI 说做完了，我怎么知道它真做好了？</h1>
+<p>你让 AI 修一张表。它很快回了一句“已经处理好，检查通过”。你不懂程序，接下来怎么验？</p>
+<p><strong>先让它把你最担心出错的那一行，指给你看。</strong></p>
+<p>下面三件事都能在 Infomat 的开发记录里查到。对话是为这堂课编的，你可以照着说。</p>
+<h2 id="collaboration-1">表里两行都在，怎么还会错？</h2>
+<p>4 月，项目里有个工具，负责把 Excel 里的业务关系读进来。当时写检查程序的人准备了一张两行的小表。表里的字母是流程和系统的简称，记住第二行叫 MRP 就够了。</p>
+<table>
+<thead>
+<tr>
+<th>归在哪一类</th>
+<th>流程</th>
+<th>使用的系统</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>计划管理</td>
+<td>MPS</td>
+<td>ERP</td>
+</tr>
+<tr>
+<td>与上一格合并</td>
+<td>MRP</td>
+<td>ERP</td>
+</tr>
+</tbody>
+</table>
+<p>在原表里，“计划管理”四个字只写了一次，占了两行。人一眼就知道两个流程都归它。程序读到第二行时，可能只读到一个空格子。</p>
+<p><strong>AI</strong>　两条流程都读出来了，一条没少。</p>
+<p><strong>你</strong>　第二条归在哪一类？把保存好的文件重新打开，照着原表给我看。每行都写清楚，哪个流程、归哪一类、用哪个系统。</p>
+<p>你要看到的结果是“MPS 和 MRP 都归计划管理，都用 ERP”。如果第二条的类别空着，哪怕两条都在，也要退回去改。当时的检查程序就要求逐条核对，还要把存好的文件重新读一遍。</p>
+<p>再多问一句，往往就能发现原先没说清楚的地方。</p>
+<p><strong>你</strong>　把两个格子拆开，第二格故意不填。再试一次。这一次你凭什么还把第二条归到计划管理？</p>
+<p>原来的程序会沿用上一行的类别。可这里也可能是填表人漏填了。该提醒补填，还是允许沿用？请负责这张表的人定下来。下次再让 AI 检查，就把“合并了”和“漏填了”两张样表都交给它。</p>
+<h2 id="collaboration-2">图改了四遍，我能看看改完的样子吗？</h2>
+<p>5 月，开发记录里连着四次提到图里的线条超出了画面。有的说调了间距，有的说把画图的地方加高了。</p>
+<p><strong>AI</strong>　这张图前后调了四次，已经能放下了。</p>
+<p><strong>你</strong>　我担心最下面那几条线看不全。请用同一批内容、同样大小的窗口，把改前和改后的画面并排给我看。把最下面那几条线指出来。</p>
+<p>这件事追查下去，有个意外。把这四次存进仓库的文件和上一次留下的文件一比，五份完全一样。光看这些记录，弄不清当时电脑上做过哪些操作，也看不出图的下半截到底能不能看全。</p>
+<p>这时可以这样退回。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>“已经能放下了”这句话先删掉。能找到当时的画面就拿出来，找不到就写“当时的显示效果无法确认”。如果今天重新试过，把今天看到的结果另写一行。</p>
+</blockquote>
+<h2 id="collaboration-3">派了两个 AI，谁来检查最后交给我的那份？</h2>
+<p>10 月，项目给主数据平台安排过一次收尾工作。工作说明写得很具体，一个 AI 负责改，另一个 AI 要自己打开文件，检查改了什么、有无遗漏。它还得确认，最后交出来的东西，和检查时用的是不是同一份。</p>
+<p>拿前面那张表练一次。你可以把下面这段话直接发给负责带队的 AI。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>我要解决的是，第一列合并两行时，第二个流程也要归到“计划管理”。请你派两个助手。一个负责改，另一个拿我给的样表独立试一遍。只用练习材料，别碰正式数据。你最后亲自打开交给我的那份结果，逐行对照。把样表、导出文件和你发现的问题一起给我。没查清的地方单独说。</p>
+</blockquote>
+<p>假如助手上午检查过，下午又改了导出程序，带队的 AI 还拿上午的结果交差，你就抓住这一点。</p>
+<p><strong>你</strong>　上午那次我看到了。下午改过以后，谁重新导出过？请用现在准备交给我的程序再做一次。第二条归在哪儿，打开新文件给我看。</p>
+<p>看到新文件里两条都对，你就能说“这张样表通过了”。至于正式使用，哪些人用、谁同意启用、谁实际试过，还得分别核对。那份收尾说明只记下了分工，凭它看不出后来谁验收了。</p>
+<details class="extra"><summary>想查原记录再看这里（点开看）</summary>
+<p>编写于 2026-12-17。以下命令请 AI 在仓库根目录用 PowerShell 运行即可，只查看历史。</p>
+<p><strong>4 月 30 日的合并单元格样表</strong>　<code>75d6d5c2</code> 留下了检查方法，不能据此断定当时运行通过。两个旧文件已在 5 月 9 日的 <code>5eaa3547</code> 中移除。</p>
+<figure><div class="bar"><span>PowerShell</span><button class="copy" type="button">复制命令</button></div><pre><code class="language-powershell">git show 75d6d5c2:tests/test_bizmapper.py | Select-String 'ws.append|merge_cells|capName|saved'
+git show 75d6d5c2:bizmapper.py | Select-String -SimpleMatch '.ffill()'
+</code></pre></figure>
+<p><strong>5 月 9 日的四条记录</strong>　从 <code>a6707559</code> 到 <code>62182d1c</code>，五行最后一列的文件树标识完全一样，第二条命令没有列出变化的文件。四条记录都有 Claude 联合署名。截至 <code>ba26df58</code>，共有 <strong>52 条提交说明含下列署名字样</strong>，包括这四条。这个数字不能用来计算 AI 修了多少问题、写了多少代码或节省了多少工时。</p>
+<figure><div class="bar"><span>PowerShell</span><button class="copy" type="button">复制命令</button></div><pre><code class="language-powershell">git log -5 --format='%h %as %T' 62182d1c
+git diff --name-only a6707559 62182d1c
+git log -4 --format=%B 62182d1c | Select-String -SimpleMatch 'Co-Authored-By: Claude' | Measure-Object -Line
+git log --format=%h --fixed-strings --grep='Co-Authored-By: Claude' ba26df58 | Measure-Object -Line
+</code></pre></figure>
+<p><strong>10 月 12 日的分工说明</strong>　<code>84a628e2</code> 写明由 Claude CLI 或 DeepSeek 执行，Codex 独立检查。10 月 31 日的 <code>693b8053</code> 已移除这份文件。今天做什么、允许改哪里，按今天的任务确定。</p>
+<figure><div class="bar"><span>PowerShell</span><button class="copy" type="button">复制命令</button></div><pre><code class="language-powershell">git show 84a628e2:.agents/mdm-3000-closeout-prompt.md | Select-String -SimpleMatch '独立审查实际代码','复用原证据'
+git show --format='%h %as' --name-status 693b8053 -- .agents/mdm-3000-closeout-prompt.md
+</code></pre></figure>
+</details><div class="quiz"><span class="flag">你来选一个</span><h3>上午试过一次，下午又改了导出表格的程序。现在要交给你了，你要看什么？</h3><div class="answers"><button aria-pressed="false"  data-why="上午还没改，试不出下午会不会出错。">A　上午那张表就行。</button><button aria-pressed="false" data-right data-why="交给你的是哪一版，就查哪一版。">B　请用下午这版再导出一次，打开新表看看第二行。</button></div><div role="status" class="feedback"></div></div><div class="next"><a href="#collaboration">↑　本课开头</a><a href="#workshop">下一课　跟着改一个真问题 →</a></div></section><section id="workshop"><div class="eyebrow">第 4 课　·　跟着改一个真问题</div><h1>忘了填缩写，电脑却报了一屏错</h1>
+<p>同事想查一个英文缩写，还没填就按了回车。屏幕上一大串英文，他以为软件坏了。你请 AI 帮忙，想让电脑提醒他补上漏填的内容。</p>
+<p><strong>你只要在同一个对话里，按顺序把下面三段话发给能打开本库的 AI。</strong> 每次等它做完，看看结果再发下一段。你不用写代码，也不用自己找文件。</p>
+<h2 id="workshop-1">第一步　让它把同事遇到的事再做一遍</h2>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>请打开本库的 <code>training/ai-development/workshop.md</code>，照末尾“想自己动手再看这里”的前两步，在电脑的临时文件夹里准备一份旧版查询工具和练习词表。你记好位置，后面一直用这一份。先别修。分别试试忘了填、填小写 tst、填 XYZ。把三次屏幕上实际看到的结果摘给我看，每条用一句中文解释。只在新建的练习文件夹里写文件，别动项目原件，不用真实资料，不启动服务。</p>
+</blockquote>
+<p><strong>先看第一条。</strong> 要能看到原来那一屏报错里的几个字，比如 <code>TypeError</code>。另两次应该一次查得到，一次查不到。</p>
+<p>如果 AI 说“现在就能提醒了”，就告诉它“你可能试了今天的版本。请用教程里的旧版再试一次。没有实际跑过，就告诉我卡在哪一步。”</p>
+<h2 id="workshop-2">第二步　把你要的改法讲清楚</h2>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>请派一个子智能体改练习副本。忘了填，就按教程里的样子显示一行用法，让人知道该把缩写填在哪里。填了但查不到，仍然说查不到。原来能查到的还要能查到。只改漏填这一处，别改词表和检查题。改完先把漏填时的新提示原样给我看，再用一句话说它是什么意思。</p>
+</blockquote>
+<p>这时应该只剩一行 <code>Usage: node scripts/glossary.mjs --abbr &lt;ABBR&gt;</code>。最后的 <code>&lt;ABBR&gt;</code> 就是要填缩写的地方。比如把它换成 <code>tst</code>，就能查这份练习词表里的那一项。</p>
+<p>如果 AI 把报错藏起来，屏幕一片空白，或者显示“查不到”，就让它重做。<strong>人还没填，怎么知道查不到？</strong></p>
+<h2 id="workshop-3">第三步　换一个 AI 再试一遍</h2>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>请另派一个没参与修改的子智能体，用原来的三道题检查改好的副本，再亲自查这三次，别改任何文件。用第一步记下的旧结果和刚刚看到的新结果做张对照表。你再比较留着没改的原件和练习副本，告诉我有没有顺手改别的东西。</p>
+</blockquote>
+<p>你照这张表看。<strong>只有第一行应该变。</strong></p>
+<table>
+<thead>
+<tr>
+<th>同事怎么做</th>
+<th>原来看见什么</th>
+<th>改完该看见什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>忘了填就按回车</td>
+<td>一长串英文报错</td>
+<td>一行用法，末尾留出填缩写的位置</td>
+</tr>
+<tr>
+<td>用小写查 <code>tst</code></td>
+<td>查到 <code>TST</code>，全称是 <code>Trial Sample Term</code></td>
+<td>还能查到同一条</td>
+</tr>
+<tr>
+<td>查词表里没有的 <code>XYZ</code></td>
+<td>提示找不到 <code>XYZ</code></td>
+<td>仍提示找不到 <code>XYZ</code></td>
+</tr>
+</tbody>
+</table>
+<p>如果只收到一句“测试通过”，就追问这一句。</p>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>同事忘了填时，改之前和改之后屏幕上各写了什么？请把两次原话摆在一起。</p>
+</blockquote>
+<p>到这里你已经能判断这次练习有没有做对。只试了练习副本里的三种情况，没改大家平常用的工具。</p>
+<details class="extra"><summary>想自己动手再看这里（点开看）</summary>
+<p>2026-12-17 编写，历史记录查到 <code>ba26df58</code>。2026-05-27 的 <code>8d129745</code> 增加了术语查询脚本，同日的 <code>b995145c</code> 补上漏填时的提示。本课用前一版做练习。情景、对话、词表和检查题为教学设计。</p>
+<h3>一、准备一份旧版副本</h3>
+<p>从 Infomat 仓库根目录打开 <strong>PowerShell 7.4 或更高版本</strong>，在同一个窗口依次运行各段命令。这里用到新版 PowerShell 对外部命令输出的原样保存。先检查工具和历史记录。</p>
+<figure><div class="bar"><span>PowerShell</span><button class="copy" type="button">复制命令</button></div><pre><code class="language-powershell">$PSVersionTable.PSVersion
+git --version
+node --version
+git show --no-patch --format="%h %s" 8d129745 b995145c
+</code></pre></figure>
+<p>要看到版本号和两条提交标题。若 Git 找不到旧提交，需要换用包含这段历史的本地仓库。课程用 Node.js 24 验证，无需安装项目依赖。</p>
+<figure><div class="bar"><span>PowerShell</span><button class="copy" type="button">复制命令</button></div><pre><code class="language-powershell">$lab = Join-Path ([IO.Path]::GetTempPath()) ("infomat-abbr-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path "$lab/scripts", "$lab/docs" | Out-Null
+$original = "$lab/original.mjs"
+$copy = "$lab/scripts/glossary.mjs"
+git show "8d129745:scripts/glossary.mjs" &gt; $original
+if ($LASTEXITCODE -ne 0) { throw "Cannot export the historical script" }
+Copy-Item -LiteralPath $original -Destination $copy
+@'
+## 附录：缩写速查表
+| TST | Trial Sample Term | Exercise |
+'@ | Set-Content -LiteralPath "$lab/docs/glossary.md" -Encoding utf8NoBOM
+Write-Output $lab
+</code></pre></figure>
+<p>最后打印的是本次练习的文件夹。后续命令会自动找到它。旧脚本从上一级目录查找 <code>docs/glossary.md</code>，所以这里先给它准备了一张只含 <code>TST</code> 的虚构词表。查询时始终运行 <code>$copy</code>，留在外层的 <code>$original</code> 只用来比较文件内容。</p>
+<h3>二、先试旧版</h3>
+<p>把下面这段固定的检查交给自己的终端。它会在练习目录生成一个检查文件，分别核对每次查询的退出码、正常结果和出错提示。看不懂代码也可以先看它最后打印的三行。</p>
+<figure><div class="bar"><span>PowerShell</span><button class="copy" type="button">复制命令</button></div><pre><code class="language-powershell">@'
+const { spawnSync } = require('node:child_process')
+const file = require('node:path').join(__dirname, 'scripts', 'glossary.mjs')
+const cases = [
+  ['missing', [], 1, '', 'Usage: node scripts/glossary.mjs --abbr &lt;ABBR&gt;'],
+  ['known', ['tst'], 0, 'TST: Trial Sample Term  (Exercise)', ''],
+  ['unknown', ['XYZ'], 0, 'Abbreviation "XYZ" not found.', '']
+]
+for (const [name, args, code, out, err] of cases) {
+  const r = spawnSync(process.execPath, [file, '--abbr', ...args], { encoding: 'utf8' })
+  if (r.error) throw r.error
+  const line = s =&gt; s ? s + '\n' : ''
+  const ok = r.status === code &amp;&amp; r.stdout === line(out) &amp;&amp; r.stderr === line(err)
+  console.log(ok ? 'PASS' : 'FAIL', name, 'exit', r.status)
+  if (!ok) process.exitCode = 1
+}
+'@ | Set-Content -LiteralPath "$lab/check.cjs" -Encoding utf8NoBOM
+node "$lab/check.cjs"
+$LASTEXITCODE
+</code></pre></figure>
+<p>旧版应得到下列结果。最后那个单独的 <code>1</code> 是检查程序的退出码，表示还有题没答对。</p>
+<figure><div class="bar"><span>预期输出</span><button class="copy" type="button">复制内容</button></div><pre><code class="language-text">FAIL missing exit 1
+PASS known exit 0
+PASS unknown exit 0
+1
+</code></pre></figure>
+<p>再单独看漏填时屏幕上有什么。</p>
+<figure><div class="bar"><span>PowerShell</span><button class="copy" type="button">复制命令</button></div><pre><code class="language-powershell">node $copy --abbr
+$LASTEXITCODE
+</code></pre></figure>
+<p>会看到 <code>TypeError</code> 和 <code>toUpperCase</code>，退出码仍为 <code>1</code>。旧脚本试图把第二个参数转成大写，漏填时这个位置没有值。<strong>第一题失败在提示文字，退出码从一开始就符合约定。</strong> 如果三题都失败，先检查临时文件位置和词表标题。如果旧版已经全通过，先核对是否取了 <code>8d129745</code>。</p>
+<h3>三、参考答案</h3>
+<p>只改临时副本。用 <code>Write-Output $copy</code> 查看文件位置，在编辑器里打开这个文件。如果 AI 已经改过了，直接做下面的检查。</p>
+<p>在 <code>if (args[0] === '--abbr') {</code> 内，紧挨着 <code>const abbr = args[1].toUpperCase();</code> 的上方插入这一行。</p>
+<figure><div class="bar"><span>JavaScript · 参考修改</span><button class="copy" type="button">复制内容</button></div><pre><code class="language-js">  if (!args[1]) { console.error('Usage: node scripts/glossary.mjs --abbr &lt;ABBR&gt;'); process.exit(1); }
+</code></pre></figure>
+<p>再跑一次“二、先试旧版”里的第一段命令，让程序按原题重新打分。预期看到下列结果。</p>
+<figure><div class="bar"><span>预期输出</span><button class="copy" type="button">复制内容</button></div><pre><code class="language-text">PASS missing exit 1
+PASS known exit 0
+PASS unknown exit 0
+0
+</code></pre></figure>
+<h3>四、核对到底改了哪一行</h3>
+<figure><div class="bar"><span>PowerShell</span><button class="copy" type="button">复制命令</button></div><pre><code class="language-powershell">git -c core.autocrlf=false --no-pager diff --no-index -- $original $copy
+$LASTEXITCODE
+git --no-pager diff 8d129745 b995145c -- scripts/glossary.mjs
+</code></pre></figure>
+<p>第一条命令只比较两个临时文件。采用参考答案时，应只多出那个提前判断。这里 Git 返回 <code>1</code> 表示两个文件有差异。最后一条命令给出历史上的真实改动，还包含文件缺失处理和帮助文本修订。它们超出了这节课约定的范围，不能据此要求实现者把整份脚本换成新版。</p>
+<h3>五、为什么旧版和修好的版本都返回 1？</h3>
+<p>程序结束时，会给调用它的程序留一个数字，叫退出码。旧版漏填时出错中断，返回 1。改好后，它提醒你补填，这次查询依然没能完成，也返回 1。只看这个数字，分不出两种情况。</p>
+<p>检查程序还要看文字发到了哪里。正常结果送到“标准输出”，提示漏填的那句话送到“标准错误”。如果把参考答案里的 <code>console.error</code> 改成 <code>console.log</code>，你在屏幕上看见的字完全一样，第一题却会重新失败。下一个程序可能把这句提醒当成查出来的词条。</p>
+<p>三题都答对时，<strong>检查程序</strong>最后返回 0。它表示这三种情况都符合约定。</p>
+</details><div class="quiz"><span class="flag">你来选一个</span><h3>查缩写时，什么都没填就按回车。你希望看到什么？</h3><div class="answers"><button aria-pressed="false" data-right data-why="人漏填了，告诉他怎么补就行。">A　告诉我该在哪里填缩写。</button><button aria-pressed="false"  data-why="人还没填词，怎么知道查不到？">B　告诉我这个词查不到。</button></div><div role="status" class="feedback"></div></div><div class="next"><a href="#workshop">↑　本课开头</a><a href="#review">下一课　该不该加个按钮 →</a></div></section><section id="review"><div class="eyebrow">第 5 课　·　该不该加个按钮</div><h1>同事嫌送审太慢，要不要加个按钮？</h1>
+<p>这次你来决定，AI 提的办法能不能用。</p>
+<p>同事说，“我把流程写完了，想快点交给大家评审。”</p>
+<p>AI 翻了以前的开发记录，出了个主意。“以前要先把文件下载下来，再上传到主数据平台。我加一个‘提交评审’按钮，点一下就自动传过去。”</p>
+<p><strong>你准备让它开工吗？</strong></p>
+<h2 id="review-1">先问同事一句话</h2>
+<p>“上一次从写完到有人接手，你等得最久的是哪一步？”</p>
+<p>假如同事回答，“下载就几秒钟。问题是我不知道发给谁。上回我改了两次，开会时大家看的还是第一版。”</p>
+<p>现在就清楚了。即使按钮让他省了几秒钟，下次开会也可能拿错文件。</p>
+<h2 id="review-2">再看 AI 选的地方对不对</h2>
+<p>这个项目以前确实安排过把文件传到主数据平台的做法。后来分工变了。</p>
+<ul>
+<li><strong>流程编制工具（3001）</strong> 用来写流程。写完由编制人自己下载，得到一份待审稿。</li>
+<li><strong>联合评审工具（3090）</strong> 用来组织评审。评审前还得确认这次看哪一份。</li>
+<li><strong>主数据平台（3000）</strong> 现在不受理流程评审。</li>
+</ul>
+<p>所以，AI 把文件送错了地方。就算把目的地改对，现有做法也是下载后由人交接。要不要改成自动发送，得由有权决定的人确认。</p>
+<h2 id="review-3">你可以这样把活重新交给 AI</h2>
+<blockquote><div class="bar"><span>可以这样跟 AI 说</span><button class="copy" type="button">复制这段话</button></div>
+<p>先别加按钮，也别真的发文件。我们先解决两件事。文件交给谁？怎么知道对方拿的是最新版？</p>
+<p>让一个助手用假名字写一份交接记录。再让另一个助手故意找错，两份文件名字一样，旧的已经收到了，新的还没人回话。你看看这份记录能不能让开会的人选对文件。最后给我看填好的例子。</p>
+</blockquote>
+<p>下面是一份练习答案。小林和小周是虚构的人物，班里拿“样件登记”这份流程做练习。</p>
+<table>
+<thead>
+<tr>
+<th>发生了什么</th>
+<th>现在能确定什么</th>
+<th>接下来谁做什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>小林写完第一版，下载到电脑上</td>
+<td>文件还在小林手里</td>
+<td>小林先问清交给谁</td>
+</tr>
+<tr>
+<td>小周收到第一版，退回来让他补上“到哪一步算办完”</td>
+<td>小周收到过第一版</td>
+<td>小林留好第一版和退回意见，补完后注明第二版改了哪里</td>
+</tr>
+<tr>
+<td>小林发出第二版，小周还没回话</td>
+<td>第二版已发出，还不知道小周收没收到</td>
+<td>小林继续跟进，请小周说清收到的是哪一版</td>
+</tr>
+<tr>
+<td>小周回复“第二版收到了”</td>
+<td>第二版有人接手了</td>
+<td>会前还要确认这次评审用哪一版。评审结果要看会议决定</td>
+</tr>
+</tbody>
+</table>
+<p>再给 AI 出道题。“我能不能拿小周上次回复的‘收到了’，证明第二版已经送到？”</p>
+<p>好答案只需要一句话。<strong>上次他收到的是第一版，第二版得另问。</strong></p>
+<p>把这张表交给同事试读。如果他能直接指出现在该找谁、该问哪一句，再讨论值不值得把这几步做成软件。真实工作里谁负责接收、谁继续跟进，要按这次的安排确认。</p>
+<details class="extra"><summary>想查原记录再看这里（点开看）</summary>
+<p>2026-10-12，<code>84a628e2</code> 的 <code>.agents/mdm-3000-closeout-prompt.md</code> 提到从 3001 下载、人工上传 3000，当时也没有授权自动发送。今天查<span class="ref" title="apps/README.md#%E8%81%8C%E8%B4%A3%E5%88%86%E5%B7%A5">应用分工</span>、<span class="ref" title="apps/structured-output-service/AGENTS.md">编制工具说明</span>和<span class="ref" title="apps/process-review-service/AGENTS.md">评审工具说明</span>。项目管理办公室跟踪行动项，具体批次和会议决定仍要核实。</p>
+<p>在仓库根目录打开 PowerShell，可以对照早期的安排和后来写明的分工。</p>
+<figure><div class="bar"><span>PowerShell</span><button class="copy" type="button">复制命令</button></div><pre><code class="language-powershell">git show 84a628e2:.agents/mdm-3000-closeout-prompt.md | Select-String -SimpleMatch '人工上传 3000'
+git show ba26df58:apps/README.md | Select-String -SimpleMatch '3000 不受理','3001 独立','3090 独立'
+</code></pre></figure>
+</details><details class="refs"><summary>相关文件放在哪里</summary><ul><li>应用分工　<code>apps/README.md#%E8%81%8C%E8%B4%A3%E5%88%86%E5%B7%A5</code></li><li>编制工具说明　<code>apps/structured-output-service/AGENTS.md</code></li><li>评审工具说明　<code>apps/process-review-service/AGENTS.md</code></li></ul></details><div class="quiz"><span class="flag">你来选一个</span><h3>小周回复“第二版收到了”，能写成“评审通过”吗？</h3><div class="answers"><button aria-pressed="false"  data-why="还不知道会上怎么决定。">A　能，他已经收了。</button><button aria-pressed="false" data-right data-why="还得看会上审的是哪一版，决定是什么。">B　只能说第二版收到了。</button></div><div role="status" class="feedback"></div></div><div class="next"><a href="#review">↑　本课开头</a><a href="#start">回到第一课 ↑</a></div></section></article>
+<div id="local"><b>本课小节</b><nav aria-label="本课小节"></nav><span class="count"></span><button type="button" id="print">打印正文</button></div></main>
+<script>const q=(s,p=document)=>p.querySelector(s), all=(s,p=document)=>Array.from(p.querySelectorAll(s));
+let shown='';
+const sections=all('section'),pos=()=>window.scrollY+100, closestTop=a=>a.filter(n=>n.getBoundingClientRect().top<=106).at(-1)||a[0];
+function mark(a,y){if(y)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')}
+function track(){
+ const now=closestTop(sections), id=now.id, hs=all('h2',now)
+ if(shown!==id){shown=id; all('aside nav a').forEach(a=>mark(a,a.hash==='#'+id));
+ q('#local nav').replaceChildren(...hs.map(h=>{const a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;return a}))
+ q('.count').textContent='第 '+(sections.indexOf(now)+1)+' 课  /  共 5 课';
+ }
+ const cur=closestTop(hs);all('#local nav a').forEach(a=>mark(a,cur&&a.hash==='#'+cur.id))
+ q('#meter').style.transform='scaleX('+Math.min(1,scrollY/(document.documentElement.scrollHeight-innerHeight))+')'
+}
+addEventListener('scroll',track,{passive:true});addEventListener('load',track);track()
+q('#print').onclick=()=>window.print()
+all('.copy').forEach(b=>b.onclick=async()=>{
+ const p=b.closest('figure,blockquote'), code=q('pre code',p);
+ const text=code?code.textContent.replace(/\n$/,''):all('p',p).map(n=>n.textContent).join('\n\n');
+ const original=b.textContent;
+ try{await navigator.clipboard.writeText(text);b.textContent='已复制';b.classList.add('ok')}
+ catch(e){const r=document.createRange();r.setStartBefore(code||q('p',p));r.setEndAfter(code||all('p',p).at(-1));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);b.textContent='选中后按 Ctrl+C'}
+ setTimeout(()=>{b.textContent=original;b.classList.remove('ok')},2000)
+})
+function feedback(el,msg,ok){el.classList.toggle('good',!!ok);el.textContent=msg}
+const result=q('#demo-result'),input=q('#rows'),orig=input.value;
+input.oninput=()=>{feedback(result,'',false);q('#inspect').textContent='检查'};
+q('#reset-demo').onclick=()=>{input.value=orig;input.oninput()};
+q('#inspect').onclick=()=>{
+ const lines=input.value.split(/\r?\n/),expected=new Map([['排产','计划系统'],['验收','质检系统']]);
+ if(lines.length && /^业务流程\s+(使用系统|系统)$/.test(lines[0].trim()))lines.shift();
+ const messages=[];let ok=true;
+ lines.forEach((line,i)=>{
+  if(!line.trim())return;
+  const parts=line.trim().split(/\s+/), [proc,sys]=parts,should=expected.get(proc);
+  const prefix='第 '+(i+1)+' 行　';
+  if(!should && parts.length===2){messages.push(prefix+proc+'该用哪个系统还没说，请确认。');ok=false}
+  else if(parts.length!==2){messages.push(prefix+'请填两列，中间用空格隔开。');ok=false}
+  else if(should===sys)messages.push(prefix+'正确。'+proc+'用'+sys+'。');
+  else {messages.push(prefix+'填错了。'+proc+'应该用'+should+'，表里填的是'+sys+'。');ok=false}
+ });
+ feedback(result,messages.length?messages.join('\n'):'先在上面填一行再检查。',ok&&messages.length)
+};
+all('.quiz').forEach(box=>all('button',box).forEach(btn=>btn.onclick=()=>{
+ all('button',box).forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+ const ok=btn.hasAttribute('data-right');feedback(q('.feedback',box),(ok?'判断正确。':'再想一步。')+btn.dataset.why,ok)
+}));
+</script></body></html>
